@@ -13,7 +13,7 @@ import { REGIONS, REGION_ORDER, rollEncounter, shouldEncounter } from './encount
 import { itemName } from './items';
 import { DELTA, MAPS, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, tileAt, tileKey, walkable, type Scene } from './maps';
 import { guide } from './objective';
-import { makeSpawns, type Spawn } from './spawns';
+import { makeSpawns, stepSpawns, type Spawn } from './spawns';
 import { QUESTS } from './quests';
 import { BattleView, BefriendView, Btn, ChoiceBox, DialogueBox, MenuView, ShopView, StarterView, TitleCard, type BattleUi, type BefriendState } from './Overlays';
 import { advance, afterBattle, choose, evalCond, newRun, type BattleCmd, type Cmd, type Run } from './script';
@@ -51,12 +51,15 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const pendingSpawn = useRef<Spawn | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [spawns, setSpawns] = useState<Spawn[]>([]);
+  const spawnsRef = useRef<Spawn[]>([]);
+  const calm = useRef(0);
   const [toast, setToast] = useState('');
 
   const [view, setView] = useState({ map: START_POS.map, x: START_POS.x, y: START_POS.y, dir: 'down' as Dir, moving: false, snap: 'init' });
   const [ui, setUiRaw] = useState<Ui>({ k: 'explore' });
   const setUi = useCallback((u: Ui) => { uiRef.current = u; setUiRaw(u); }, []);
   useEffect(() => { sref.current = rpg; });
+  useEffect(() => { spawnsRef.current = spawns; });
 
   const commit = (fn: (s: RpgState) => RpgState) => { const next = fn(sref.current); sref.current = next; setRpg(() => next); };
   const showToast = (text: string) => { setToast(text); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 2400); };
@@ -95,7 +98,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const m = MAPS[mapId];
     if (m.region && !m.indoor && !sref.current.flags.tip_rings) {
       commit((s) => setFlag(s, 'tip_rings'));
-      startScript([{ c: 'say', who: 'Pip', text: 'See the rings? Green means a native plant: befriend it.' }, { c: 'say', who: 'Pip', text: 'Red means Blight: battle it. Walk over glowing items to grab them.' }]);
+      startScript([{ c: 'say', who: 'Pip', text: 'See the rings? Green means a native plant: befriend it.' }, { c: 'say', who: 'Pip', text: 'Red means Blight. It hunts you, so fight or run. Natives are shy.' }]);
     }
   };
   const afterRun = () => {
@@ -142,6 +145,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const { b } = ui.ui;
     if (pendingSpawn.current && (b.phase === 'won' || b.phase === 'lost')) { if (b.phase === 'won') removeSpawn(posRef.current.map, pendingSpawn.current.id); }
     pendingSpawn.current = null;
+    calm.current = Date.now() + 4000;
     if (ran) commit((s) => applyBattle(s, b, ui.ctx, Date.now()).state);
     const scripted = ui.cmd && runRef.current;
     if (b.phase === 'lost' && !b.friendly) { commit((s) => blackout(s)); runRef.current = null; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); setUi({ k: 'explore' }); return; }
@@ -255,9 +259,31 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     if (ch in OBSTACLE) clearObstacle(p.map, tx, ty, ch);
   };
 
+  // ------------------------------------------------------------ living world
+  const tick = () => {
+    const u = uiRef.current, p = posRef.current, map = MAPS[p.map];
+    if (u.k !== 'explore' || !map.region || map.indoor || !spawnsRef.current.length) return;
+    const r = sref.current;
+    const { list, ambusher } = stepSpawns(spawnsRef.current, { map, opened: new Set(r.opened), player: p, blocked: (x, y) => !!entityAt(map, x, y, (c) => evalCond(c, r)) || !!exitAt(map, x, y), r: Math.random }, walkable);
+    spawnsRef.current = list;
+    if (spawnCache.current[p.map]) spawnCache.current[p.map].list = list;
+    setSpawns(list);
+    const alive = r.party.some((id) => (r.roster.find((c) => c.uid === id)?.hp ?? 0) > 0);
+    if (ambusher && alive && Date.now() > calm.current) {
+      calm.current = Date.now() + 6000;
+      pendingSpawn.current = ambusher;
+      showToast(`${speciesOf(ambusher.speciesId).common} ambushes you!`);
+      beginBattle({ c: 'battle', name: REGIONS[map.region].title, foes: [{ speciesId: ambusher.speciesId, level: ambusher.level }], region: map.region });
+      const cur = uiRef.current;
+      if (cur.k === 'battle') setUi({ ...cur, cmd: undefined, ui: { ...cur.ui, canRun: true } });
+    }
+  };
+  useEffect(() => { api.current.tick = tick as never; });
+  useEffect(() => { const t = setInterval(() => (api.current.tick as () => void)?.(), 700); return () => clearInterval(t); }, []);
+
   // ------------------------------------------------------------ lifecycle
   useEffect(() => {
-    api.current = { move, interact } as never;
+    api.current = { ...api.current, move, interact } as never;
   });
   const onMove = useCallback((d: Dir) => (api.current.move as (d: Dir) => void)(d), []);
   const onAct = useCallback(() => (api.current.interact as () => void)(), []);

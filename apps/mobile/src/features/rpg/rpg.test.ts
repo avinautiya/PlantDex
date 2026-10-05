@@ -6,7 +6,7 @@ import { act, foeChoice, newBattle, xpFor, type Act, type Battle } from './battl
 import { REGIONS, REGION_ORDER } from './encounter';
 import { ITEMS } from './items';
 import { bearing, guide, mainTarget, nextHop } from './objective';
-import { makeSpawns } from './spawns';
+import { makeSpawns, stepSpawns, type Spawn } from './spawns';
 import { ENTRY_X, REGION_H, DELTA, MAPS, WALKABLE, OBSTACLE, tileKey, tileAt, walkable, type GameMap } from './maps';
 import { QUESTS } from './quests';
 import { rng } from './rng';
@@ -514,4 +514,18 @@ test('quests: wildflower progress counts real wildflowers only', () => {
   assert.match(QUESTS.flowers.progress!(s), /1\/3/);
   s = befriend(s, 'firewheel', 5, 2).state;
   assert.match(QUESTS.flowers.progress!(s), /2\/3/);
+});
+
+test('living world: Blight hunts and ambushes, natives shy away, nothing leaves home range or walls', () => {
+  const m = MAPS.prairie, base = { map: m, opened: new Set<string>(), blocked: () => false };
+  const blight = { id: 'b', x: 10, y: 20, kind: 'blight' as const, speciesId: 'johnsongrass', level: 5, hx: 10, hy: 20 };
+  const native = { id: 'n', x: 14, y: 20, kind: 'native' as const, speciesId: 'bluebonnet', level: 5, hx: 14, hy: 20 };
+  const player = { x: 12, y: 20 };
+  let list: Spawn[] = [blight, native], hit = false;
+  for (let i = 0; i < 12 && !hit; i++) { const r = stepSpawns(list, { ...base, player, r: () => 0.1 }, walkable); list = r.list; hit = !!r.ambusher; }
+  assert.ok(hit, 'blight reaches the player');
+  const far = stepSpawns([native], { ...base, player: { x: 13, y: 20 }, r: () => 0.1 }, walkable).list[0];
+  assert.ok(Math.abs(far.x - 13) + Math.abs(far.y - 20) >= 2, 'native flees');
+  const rr = rng(7); let w: Spawn[] = [native];
+  for (let i = 0; i < 200; i++) { w = stepSpawns(w, { ...base, player: { x: 1, y: 38 }, r: rr }, walkable).list; assert.ok(WALKABLE.has(m.tiles[w[0].y][w[0].x])); assert.ok(Math.abs(w[0].x - 14) + Math.abs(w[0].y - 20) <= 4); }
 });

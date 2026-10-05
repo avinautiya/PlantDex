@@ -24,6 +24,23 @@ function Sprite({ avatarId, frame, flip }: { avatarId: AvatarId; frame: number; 
   );
 }
 
+function SpawnView({ sp }: { sp: Spawn }) {
+  const x = useSharedValue(sp.x * TILE), y = useSharedValue(sp.y * TILE), bob = useSharedValue(0);
+  useEffect(() => {
+    x.value = withTiming(sp.x * TILE, { duration: 600, easing: Easing.linear });
+    y.value = withTiming(sp.y * TILE, { duration: 600, easing: Easing.linear });
+    bob.value = withTiming(1, { duration: 0 });
+  }, [sp.x, sp.y, x, y, bob]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }] }));
+  const hop = useAnimatedStyle(() => ({ transform: [{ translateY: Math.round(((x.value + y.value) / 6) % 2) * -3 }] }));
+  return (
+    <Animated.View style={[styles.abs, { left: 0, top: 0, width: TILE, height: TILE, alignItems: 'center', justifyContent: 'center' }, st]}>
+      <View style={[styles.ring, { borderColor: sp.kind === 'native' ? '#3FD07A' : '#E0533F', backgroundColor: sp.kind === 'native' ? 'rgba(63,208,122,0.22)' : 'rgba(224,83,63,0.25)' }]} />
+      <Animated.View style={hop}><PlantSprite species={speciesOf(sp.speciesId)} size={32} /></Animated.View>
+    </Animated.View>
+  );
+}
+
 type Props = {
   map: GameMap;
   x: number; y: number; dir: Dir; moving: boolean;
@@ -81,12 +98,7 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
           return <View key={e.id} style={[styles.abs, { left: e.x * TILE, top: e.y * TILE }]}><Sprite avatarId={e.avatar} frame={0} flip={e.x > map.w / 2} /></View>;
         })}
         {pickups.map((p) => <View key={p.id} style={[styles.abs, { left: p.x * TILE, top: p.y * TILE }]}><PickupSprite kind={p.kind} /></View>)}
-        {spawns.map((sp) => (
-          <View key={sp.id} style={[styles.abs, { left: sp.x * TILE, top: sp.y * TILE, width: TILE, height: TILE, alignItems: 'center', justifyContent: 'center' }]}>
-            <View style={[styles.ring, { borderColor: sp.kind === 'native' ? '#3FD07A' : '#E0533F', backgroundColor: sp.kind === 'native' ? 'rgba(63,208,122,0.22)' : 'rgba(224,83,63,0.25)' }]} />
-            <PlantSprite species={speciesOf(sp.speciesId)} size={32} />
-          </View>
-        ))}
+        {spawns.map((sp) => <SpawnView key={sp.id} sp={sp} />)}
         {marker && <View style={[styles.abs, styles.marker, { left: marker.x * TILE + TILE / 2 - 9, top: marker.y * TILE - 22 }]} pointerEvents="none" />}
         <Animated.View style={[styles.abs, { left: 0, top: 0 }, me]}>
           <Sprite avatarId={avatarId} frame={moving ? SHEET_FRAMES[frame] : 0} flip={dir === 'left'} />

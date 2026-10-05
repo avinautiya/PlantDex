@@ -37,7 +37,7 @@ function PixelRing({ live, color }: { live: boolean; color: string }) {
   </Svg>;
 }
 
-export function PlayerAvatar({ motion, avatarId }: { motion: PlayerMotion; avatarId: AvatarId }) {
+export function PlayerAvatar({ motion, avatarId, shiftY = 0 }: { motion: PlayerMotion; avatarId: AvatarId; shiftY?: number }) {
   const bob = useSharedValue(0);
   const [phase, setPhase] = useState(0);
   useEffect(() => { bob.value = withRepeat(withTiming(1, { duration: 900 }), -1, true); }, [bob]);
@@ -53,7 +53,7 @@ export function PlayerAvatar({ motion, avatarId }: { motion: PlayerMotion; avata
   const frameX = -(visibleFrame % 4) * 54;
   const frameY = -Math.floor(visibleFrame / 4) * 54;
   const avatar = AVATARS.find((candidate) => candidate.id === avatarId) ?? AVATARS[0];
-  return <View pointerEvents="none" style={styles.wrap}>
+  return <View pointerEvents="none" style={[styles.wrap, { transform: [{ translateY: shiftY }] }]}>
     <PixelRing live={motion.isLive} color={motion.isLive ? px.sky : avatar.accent} />
     <Animated.View style={[styles.heading, heading]}><View style={[styles.arrow, { backgroundColor: px.ink }]}><View style={[styles.arrowTip, { backgroundColor: avatar.accent }]} /></View></Animated.View>
     <View style={styles.footShadow} />

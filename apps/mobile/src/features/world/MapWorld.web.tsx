@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import { Asset } from 'expo-asset';
 import { StyleSheet, View } from 'react-native';
 import { HexReadout } from '../map/HexReadout';
-import { DISCOVERY_SOURCE, HEX_SOURCE, QUEST_SOURCE, animatedHexLayers, lowerHexLayers, markerLayers, selectionLayers } from '../map/hexLayers';
+import { MAP_PAD } from '../map/hexGrid';
+import { DISCOVERY_SOURCE, HEX_SOURCE, HOTSPOT_SOURCE, QUEST_SOURCE, animatedHexLayers, hotspotLayers, lowerHexLayers, markerLayers, selectionLayers } from '../map/hexLayers';
 import { PATTERN_SCALE, patternAssets } from '../map/patterns';
 import { buildBaseStyle, openMapTilesSchema } from '../map/pixelStyle';
 import { useMapScene } from '../map/useMapScene';
@@ -53,9 +54,9 @@ function loadImageData(uri: string): Promise<ImageData> {
 export function MapWorld({ motion }: { motion: PlayerMotion }) {
   const host = useRef<View>(null);
   const mapRef = useRef<MapLibre.Map | null>(null);
-  const { grid, selectedId, selected, select } = useMapScene();
-  const live = useRef({ grid, selectedId, select });
-  useEffect(() => { live.current = { grid, selectedId, select }; });
+  const { grid, selectedId, selected, select, selectHotspot } = useMapScene();
+  const live = useRef({ grid, selectedId, select, selectHotspot });
+  useEffect(() => { live.current = { grid, selectedId, select, selectHotspot }; });
 
   useEffect(() => {
     let disposed = false;
@@ -73,6 +74,7 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
         attributionControl: { compact: true },
       });
       mapRef.current = map;
+      map.setPadding({ top: MAP_PAD.top, bottom: MAP_PAD.bottom, left: 0, right: 0 });
       (window as any).__plantdexMap = map; // dev-preview hook for visual checks
       map.touchZoomRotate.disableRotation();
       const supply = (name: string) => { const data = images.get(name); if (data && !map.hasImage(name)) map.addImage(name, data, { pixelRatio: PATTERN_SCALE }); };
@@ -83,8 +85,11 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
         map.addSource(HEX_SOURCE, { type: 'geojson', data: g.cells as any });
         map.addSource(QUEST_SOURCE, { type: 'geojson', data: g.quests as any });
         map.addSource(DISCOVERY_SOURCE, { type: 'geojson', data: g.discoveries as any });
-        [...lowerHexLayers(), ...animatedHexLayers(0), ...selectionLayers(sel), ...markerLayers()].forEach((l) => map.addLayer(l as any));
+        map.addSource(HOTSPOT_SOURCE, { type: 'geojson', data: g.hotspots as any });
+        [...lowerHexLayers(), ...animatedHexLayers(0), ...selectionLayers(sel), ...markerLayers(), ...hotspotLayers()].forEach((l) => map.addLayer(l as any));
         map.on('click', (e: { point: MapLibre.PointLike }) => {
+          const spot = map.queryRenderedFeatures(e.point, { layers: ['hotspot-halo', 'hotspot-pin'] })[0]?.properties?.id as string | undefined;
+          if (spot) { live.current.selectHotspot(spot); return; }
           const hit = map.queryRenderedFeatures(e.point, { layers: ['hex-hit'] })[0];
           const id = hit?.properties?.id as string | undefined;
           if (id) live.current.select(id);
@@ -106,6 +111,7 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
     (map.getSource(HEX_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.cells as any);
     (map.getSource(QUEST_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.quests as any);
     (map.getSource(DISCOVERY_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.discoveries as any);
+    (map.getSource(HOTSPOT_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.hotspots as any);
   }, [grid]);
 
   useEffect(() => {

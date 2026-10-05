@@ -92,6 +92,10 @@ type Game = {
   walkedToday: number;
   /** Add plausible walking metres (already filtered for speed). Pays only on live GPS. */
   addWalk: (meters: number) => void;
+  /** Pays a one-off bonus (keyed, so it can never be farmed) and shows a toast. */
+  rewardOnce: (key: string, points: number, label: string) => boolean;
+  /** Shows a toast without points. */
+  notify: (text: string, tone?: Toast['tone']) => void;
 };
 
 const WEEK = 7 * 86_400_000;
@@ -325,6 +329,13 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
       commit(push({ ...s, walk: { day, meters: total, paid: due }, bonuses: [...s.bonuses, bonus] }, `Walked ${((due * WALK_REWARD_EVERY) / 1000).toFixed(1)} km today (+${bonus.points})`, false, 'good'));
     } else commit({ ...s, walk: { day, meters: total, paid: w.paid } });
   }, [commit, liveLocation]);
+  const rewardOnce = useCallback((key: string, points: number, label: string) => {
+    const s = ref.current;
+    if (s.claimed.includes(key)) return false;
+    commit(push({ ...s, claimed: [...s.claimed, key], bonuses: [...s.bonuses, { at: Date.now(), points, label }] }, `${label} (+${points})`, false, 'good'));
+    return true;
+  }, [commit]);
+  const notify = useCallback((text: string, tone: Toast['tone'] = 'info') => { commit(push(ref.current, text, false, tone)); }, [commit]);
   const walkedToday = state.walk.day === dayKey(new Date(now)) ? state.walk.meters : 0;
 
   const selectedCellId = state.selectedId && cells.some((c) => c.id === state.selectedId) ? state.selectedId : originId;
@@ -335,7 +346,7 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     community: { total: 612 + state.rivalLogs + state.sightings.length, goal: 1000 },
     territory: state.territory, held, myScore, leaderboard, quests, questCells, claimQuest,
     feed: state.feed, toast: state.toast, dismissToast: () => commit({ ...ref.current, toast: null }),
-    feedStatus: feedState.status, eventCount: parsed.events.length, now, lifetimeXp, walkedToday, addWalk,
+    feedStatus: feedState.status, eventCount: parsed.events.length, now, lifetimeXp, walkedToday, addWalk, rewardOnce, notify,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

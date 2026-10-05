@@ -5,6 +5,7 @@ import type { StyleLayer } from './pixelStyle';
 export const HEX_SOURCE = 'plantdex-hex';
 export const QUEST_SOURCE = 'plantdex-quest';
 export const DISCOVERY_SOURCE = 'plantdex-discoveries';
+export const HOTSPOT_SOURCE = 'plantdex-hotspots';
 
 const z = (...stops: [number, number][]) => ['interpolate', ['linear'], ['zoom'], ...stops.flat()];
 const fogged = ['==', ['get', 'fog'], 1];
@@ -67,5 +68,15 @@ export function markerLayers(): StyleLayer[] {
   return [
     { id: 'discoveries', type: 'symbol', source: DISCOVERY_SOURCE, minzoom: 14.2, layout: { 'icon-image': ['match', ['get', 'rarity'], 'legendary', 'icon-bloom', 'rare', 'icon-fern', 'icon-sprout'], 'icon-size': iconSize, 'icon-anchor': 'bottom', 'icon-allow-overlap': true }, paint: { 'icon-opacity': ['case', ['==', ['get', 'hint'], 1], 0.5, 1] } },
     { id: 'quest-marker', type: 'symbol', source: QUEST_SOURCE, minzoom: 12, layout: { 'icon-image': 'icon-quest', 'icon-size': z([12, 0.8], [17, 1.3]), 'icon-allow-overlap': true } },
+  ];
+}
+
+/** Real plant hotspots from iNaturalist: a halo sized by variety, a pin, and a gold ring on the one being guided to. */
+export function hotspotLayers(): StyleLayer[] {
+  const kinds = ['min', ['get', 'kinds'], 12];
+  return [
+    { id: 'hotspot-halo', type: 'circle', source: HOTSPOT_SOURCE, paint: { 'circle-radius': ['+', 10, ['*', kinds, 1.6]], 'circle-color': ['case', ['==', ['get', 'guided'], 1], '#F5B83D', '#3FD07A'], 'circle-opacity': 0.28, 'circle-stroke-width': 2, 'circle-stroke-color': ['case', ['==', ['get', 'guided'], 1], '#F5B83D', '#2F8A4A'], 'circle-stroke-opacity': 0.8 } },
+    { id: 'hotspot-pin', type: 'circle', source: HOTSPOT_SOURCE, paint: { 'circle-radius': ['case', ['==', ['get', 'selected'], 1], 9, 7], 'circle-color': ['case', ['==', ['get', 'guided'], 1], '#F5B83D', '#3FD07A'], 'circle-stroke-width': 3, 'circle-stroke-color': '#14231B' } },
+    { id: 'hotspot-icon', type: 'symbol', source: HOTSPOT_SOURCE, layout: { 'icon-image': 'icon-bloom', 'icon-size': z([13, 0.6], [17, 0.95]), 'icon-anchor': 'bottom', 'icon-offset': [0, -6], 'icon-allow-overlap': true } },
   ];
 }

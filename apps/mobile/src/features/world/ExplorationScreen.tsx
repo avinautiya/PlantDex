@@ -9,8 +9,14 @@ import { AdventureScreen } from '../rpg/AdventureScreen';
 import { DexScreen } from '../dex/DexScreen';
 import { PlantSprite } from '../dex/PlantSprite';
 import { fieldLevel, lookForNow, walkStep } from '../game/progress';
+import { NearbyProvider, useNearby, type Spot } from '../field/NearbyProvider';
+import { fmtDistance } from '../field/nearby';
+import { WIND_SEEDERS, compass, isWindy, windStrength } from '../field/wind';
+import { WindLayer } from '../../components/WindLayer';
+import { SPECIES } from '../dex/species';
+import Svg, { Polygon } from 'react-native-svg';
 import { GameProvider, useGame } from '../game/GameProvider';
-import { H3_RES } from '../map/hexGrid';
+import { AVATAR_SHIFT, H3_RES } from '../map/hexGrid';
 import { ProfileScreen } from '../profile/ProfileScreen';
 import { RanksScreen } from '../profile/RanksScreen';
 import { ScanScreen } from '../scan/ScanScreen';
@@ -38,7 +44,45 @@ function Toast() {
 export function ExplorationScreen() {
   const motion = usePlayerMotion();
   const originId = latLngToCell(motion.coordinate[1], motion.coordinate[0], H3_RES);
-  return <GameProvider originId={originId} liveLocation={motion.isLive}><Screen motion={motion} /></GameProvider>;
+  return <GameProvider originId={originId} liveLocation={motion.isLive}><NearbyProvider coordinate={motion.coordinate} live={motion.isLive}><Screen motion={motion} /></NearbyProvider></GameProvider>;
+}
+
+/** Compass arrow: `deg` is a bearing (0 = north). Rotated on a View because SVG transforms are unreliable on web. */
+const Arrow = ({ deg, color }: { deg: number; color: string }) => <View style={{ width: 16, height: 16, transform: [{ rotate: `${deg - 90}deg` }] }}><Svg width={16} height={16} viewBox="-8 -8 16 16"><Polygon points="7,0 -6,-6 -6,6" fill={color} /></Svg></View>;
+const DEX_BY_ID = new Map(SPECIES.map((x) => [x.id, x]));
+const titleCase = (t: string) => t.replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** A real place where people have recorded plants: what grows there, and a way to get there. */
+function HotspotPanel({ spot, accent, onClose }: { spot: Spot; accent: string; onClose: () => void }) {
+  const { guide, guided } = useNearby();
+  const { entries } = useGame();
+  const on = guided?.id === spot.id;
+  return <PixelBox style={styles.gap} padding={8} t={2}>
+    <View style={styles.cardRow}>
+      <Text style={styles.eyebrow}>PLANT HOTSPOT</Text>
+      <View style={styles.dirRow}><Arrow deg={spot.deg} color={accent} /><Text style={[styles.cardCount, { color: accent }]}>{fmtDistance(spot.m)} {spot.dir}</Text></View>
+    </View>
+    <Text style={styles.cardTitle}>{spot.species.length} kinds · {spot.count} sightings</Text>
+    <View style={styles.spList}>{spot.species.slice(0, 6).map((x) => {
+      const dex = x.dexId ? DEX_BY_ID.get(x.dexId) : undefined;
+      return <View key={x.sci} style={styles.spItem}>
+        {dex ? <PlantSprite species={dex} size={30} /> : x.photo ? <Image source={{ uri: x.photo }} style={styles.thumb} accessibilityLabel={x.common} /> : <View style={styles.thumb} />}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.spName} numberOfLines={1}>{dex ? dex.common : titleCase(x.common)}</Text>
+          <Text style={styles.spMeta} numberOfLines={1}>{dex ? (entries[dex.id] ? 'IN YOUR DEX' : 'NEW FOR YOUR DEX') : 'SEEN HERE'} · {x.n}x</Text>
+        </View>
+      </View>;
+    })}</View>
+    <View style={[styles.cardRow, { gap: 6, marginTop: 8 }]}>
+      <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={on ? 'Stop guiding' : 'Guide me'} onPress={() => guide(on ? null : spot.id)}>
+        <PixelBox t={2} depth={1} padding={9} fill={on ? px.creamDeep : accent}><Text style={[styles.btnText, on && { color: px.ink }]}>{on ? 'STOP GUIDING' : 'GUIDE ME'}</Text></PixelBox>
+      </Pressable>
+      <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose}>
+        <PixelBox t={2} depth={1} padding={9} fill={px.creamDeep}><Text style={[styles.btnText, { color: px.ink }]}>CLOSE</Text></PixelBox>
+      </Pressable>
+    </View>
+    <Text style={styles.credit}>Verified sightings from the iNaturalist community. Your location is rounded to about 1 km.</Text>
+  </PixelBox>;
 }
 
 /** The field's job in one card: today's goal, what to look for right now, and how far you walked. */
@@ -47,6 +91,9 @@ function FieldCard({ accent, onQuests, onDex }: { accent: string; onQuests: () =
   const open = quests.filter((q) => !q.claimed);
   const q = open.find((x) => x.done) ?? open.find((x) => x.scope === 'daily') ?? open[0];
   const look = lookForNow(new Date(now).getMonth() + 1, new Set(Object.keys(entries)));
+  const { spots, guided, status, wind, select } = useNearby();
+  const target = guided ?? spots[0];
+  const windy = isWindy(wind);
   return <PixelBox style={styles.gap} padding={7} t={2}>
     {q && <Pressable accessibilityRole="button" accessibilityLabel={`Quest ${q.title}`} onPress={onQuests}>
       <View style={styles.cardRow}>
@@ -56,13 +103,23 @@ function FieldCard({ accent, onQuests, onDex }: { accent: string; onQuests: () =
       <Text style={styles.cardTitle} numberOfLines={1}>{q.title}</Text>
       <View style={{ marginTop: 4 }}><PixelBar value={q.goal ? Math.min(1, q.value / q.goal) : 0} color={q.done ? px.gold : accent} segments={16} /></View>
     </Pressable>}
+    <Pressable accessibilityRole="button" accessibilityLabel="Nearest plant hotspot" onPress={() => target && select(target.id)} style={[styles.hotRow, guided && { backgroundColor: '#FFF1C9' }]}>
+      {target ? <>
+        <Arrow deg={target.deg} color={guided ? '#C98A1B' : '#2F8A4A'} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.eyebrow}>{guided ? 'GUIDING TO HOTSPOT' : 'NEAREST PLANT HOTSPOT'}</Text>
+          <Text style={styles.hotText} numberOfLines={1}>{fmtDistance(target.m)} {target.dir} · {target.species.length} kinds of plant</Text>
+        </View>
+        <Text style={[styles.cardCount, { color: accent }]}>VIEW</Text>
+      </> : <Text style={styles.hotText}>{status === 'loading' ? 'Finding real plant hotspots near you...' : status === 'offline' ? 'Plant hotspots need internet.' : 'No hotspots recorded nearby yet.'}</Text>}
+    </Pressable>
     {look.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Plants to look for now" onPress={onDex} style={{ marginTop: 8 }}>
-      <Text style={styles.eyebrow}>IN SEASON NEAR YOU · NOT FOUND YET</Text>
+      <Text style={styles.eyebrow}>{windy ? `WINDY: SEEDS ARE FLYING. TRY ${WIND_SEEDERS.slice(0, 2).map((id) => DEX_BY_ID.get(id)?.common.toUpperCase()).join(', ')}` : 'IN SEASON NEAR YOU · NOT FOUND YET'}</Text>
       <View style={styles.lookRow}>{look.map((sp) => <View key={sp.id} style={styles.lookItem}><PlantSprite species={sp} size={34} /><Text style={styles.lookName} numberOfLines={2}>{sp.common}</Text></View>)}</View>
     </Pressable>}
     <View style={[styles.cardRow, { marginTop: 6 }]}>
-      <Text style={styles.stat}>{liveLocation ? `WALKED ${(walkedToday / 1000).toFixed(2)} KM · +5 PER 0.5` : 'WALKING COUNTS WITH GPS'}</Text>
-      <Text style={styles.stat}>STREAK {streak} {streak === 1 ? 'DAY' : 'DAYS'}</Text>
+      <Text style={styles.stat}>{liveLocation ? `WALKED ${(walkedToday / 1000).toFixed(2)} KM` : 'WALK: GPS ONLY'}</Text>
+      <Text style={styles.stat}>WIND {Math.round(wind.kmh)} KM/H {compass(wind.fromDeg)} · {streak}D</Text>
     </View>
   </PixelBox>;
 }
@@ -72,6 +129,7 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
   const [activeNav, setActiveNav] = useState('MAP');
   const [mode, setMode] = useState<'field' | 'adventure'>('field');
   const { leaderboard, lifetimeXp, addWalk } = useGame();
+  const { wind, selected: spot, select: selectSpot } = useNearby();
   const lv = fieldLevel(lifetimeXp);
   // count real walking: speed-filtered steps, flushed every ~25 m so the store is not hammered every frame
   const walkRef = useRef<{ at: [number, number]; t: number; pending: number } | null>(null);
@@ -88,7 +146,8 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
   const selected = AVATARS.find((a) => a.id === avatarId) ?? AVATARS[0];
   return <View style={styles.screen}>
     <MapWorld motion={motion} />
-    <PlayerAvatar motion={motion} avatarId={avatarId} />
+    {activeNav === 'MAP' && mode === 'field' && <WindLayer fromDeg={wind.fromDeg} strength={windStrength(wind.kmh)} />}
+    <PlayerAvatar motion={motion} avatarId={avatarId} shiftY={activeNav === 'MAP' && mode === 'field' ? AVATAR_SHIFT : 0} />
     {(activeNav !== 'MAP' || mode === 'adventure') && <View style={styles.dexBackdrop} />}
     <SafeAreaView pointerEvents="box-none" style={styles.safeOuter}>
     <View pointerEvents="box-none" style={styles.safe}>
@@ -129,7 +188,7 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
         {activeNav === 'PROFILE' && <ProfileScreen accent={selected.accent} avatarId={avatarId} onPickAvatar={setAvatarId} />}
       </View>
       <View>
-        {activeNav === 'MAP' && mode === 'field' && <FieldCard accent={selected.accent} onQuests={() => setActiveNav('QUESTS')} onDex={() => setActiveNav('DEX')} />}
+        {activeNav === 'MAP' && mode === 'field' && (spot ? <HotspotPanel spot={spot} accent={selected.accent} onClose={() => selectSpot(null)} /> : <FieldCard accent={selected.accent} onQuests={() => setActiveNav('QUESTS')} onDex={() => setActiveNav('DEX')} />)}
         <PixelBox padding={4} style={styles.navBox} fill={px.cream}>
           <View style={styles.nav}>{navItems.map((item) => {
             const on = item.label === activeNav;
@@ -159,6 +218,11 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: pixelFont, fontSize: 14, letterSpacing: 1, color: px.inkSoft },
   cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, cardTitle: { fontFamily: pixelFont, fontSize: 15, color: px.ink, marginTop: 2 }, cardCount: { fontFamily: pixelFont, fontSize: 14 },
   lookRow: { flexDirection: 'row', gap: 6, marginTop: 3 }, lookItem: { flex: 1, alignItems: 'center', backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: px.ink, paddingVertical: 2 }, lookName: { fontFamily: pixelFont, fontSize: 14, color: px.ink, marginTop: 1, paddingHorizontal: 2 },
+  hotRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, padding: 5, borderWidth: 2, borderColor: px.ink, backgroundColor: '#E8F6D8' }, hotText: { fontFamily: pixelFont, fontSize: 14, color: px.ink },
+  dirRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  spList: { marginTop: 6, gap: 4 }, spItem: { flexDirection: 'row', alignItems: 'center', gap: 8 }, thumb: { width: 30, height: 30, backgroundColor: '#DDD3B0', borderWidth: 2, borderColor: px.ink },
+  spName: { fontFamily: pixelFont, fontSize: 14, color: px.ink }, spMeta: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft },
+  btnText: { fontFamily: pixelFont, fontSize: 15, color: '#FFFFFF', textAlign: 'center' }, credit: { fontFamily: pixelFontRegular, fontSize: 11, lineHeight: 14, color: px.inkSoft, marginTop: 6 },
   stat: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: px.inkSoft },
   navBox: {}, nav: { flexDirection: 'row' }, navSlot: { flex: 1 }, navActive: { alignSelf: 'stretch' },
   navItem: { alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 2 }, navText: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: px.inkSoft },

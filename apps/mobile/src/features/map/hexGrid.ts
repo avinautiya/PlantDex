@@ -5,6 +5,9 @@ import { rivalName } from '../game/rivals';
 import { cellView, type Territory } from '../game/territory';
 
 /** H3 resolution 10: ~76 m edge (~150 m across), matching the original mock ids. See docs/PIXEL_MAP_DIRECTION.md. */
+/** The field HUD covers the top and the Field Card the bottom; the map centres the player in the gap between. */
+export const MAP_PAD = { top: 150, bottom: 330 };
+export const AVATAR_SHIFT = (MAP_PAD.top - MAP_PAD.bottom) / 2;
 export const H3_RES = 10;
 export const GRID_RADIUS = 12;
 

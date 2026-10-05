@@ -470,7 +470,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
               {quest && !g ? <Text style={styles.hudSub} numberOfLines={2}>{quest}</Text> : null}
               {g && (
                 <View style={styles.goRow}>
-                  <Svg width={12} height={12} viewBox="-6 -6 12 12" style={{ transform: [{ rotate: `${(Math.atan2(g.y - view.y, g.x - view.x) * 180) / Math.PI}deg` }] }}><Polygon points="6,0 -5,-5 -5,5" fill="#C98A1B" /></Svg>
+                  <View style={{ width: 12, height: 12, transform: [{ rotate: `${(Math.atan2(g.y - view.y, g.x - view.x) * 180) / Math.PI}deg` }] }}><Svg width={12} height={12} viewBox="-6 -6 12 12"><Polygon points="6,0 -5,-5 -5,5" fill="#C98A1B" /></Svg></View>
                   <Text style={[styles.hudSub, { flex: 1 }]} numberOfLines={2}>{g.label} · {g.dist} {g.dist === 1 ? "step" : "steps"}</Text>
                 </View>
               )}
@@ -480,7 +480,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
                 {outdoorsRegion && map.region && !rpg.restored.includes(map.region) && <Text style={[styles.hudSub, { color: '#B0392A' }]}>  BLIGHT {Math.min(rpg.blight[map.region] ?? 0, blightNeeded(map.region))}/{blightNeeded(map.region)}</Text>}
               </View>
               {nearest && <View style={styles.goRow}>
-                <Svg width={12} height={12} viewBox="-6 -6 12 12" style={{ transform: [{ rotate: `${(Math.atan2(nearest.y - view.y, nearest.x - view.x) * 180) / Math.PI}deg` }] }}><Polygon points="6,0 -5,-5 -5,5" fill="#2F7FB5" /></Svg>
+                <View style={{ width: 12, height: 12, transform: [{ rotate: `${(Math.atan2(nearest.y - view.y, nearest.x - view.x) * 180) / Math.PI}deg` }] }}><Svg width={12} height={12} viewBox="-6 -6 12 12"><Polygon points="6,0 -5,-5 -5,5" fill="#2F7FB5" /></Svg></View>
                 <Text style={styles.hudSub}>{loot.length} {loot.length === 1 ? 'ITEM' : 'ITEMS'} HERE · NEAREST {nearest.d} STEPS</Text>
               </View>}
             </PixelBox>

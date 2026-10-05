@@ -1,8 +1,9 @@
-import Mapbox, { Camera, FillLayer, Images, LineLayer, MapView, ShapeSource, SymbolLayer } from '@rnmapbox/maps';
+import Mapbox, { Camera, CircleLayer, FillLayer, Images, LineLayer, MapView, ShapeSource, SymbolLayer } from '@rnmapbox/maps';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { HexReadout } from '../map/HexReadout';
-import { DISCOVERY_SOURCE, HEX_SOURCE, QUEST_SOURCE, animatedHexLayers, lowerHexLayers, markerLayers, selectionLayers } from '../map/hexLayers';
+import { MAP_PAD } from '../map/hexGrid';
+import { DISCOVERY_SOURCE, HEX_SOURCE, HOTSPOT_SOURCE, QUEST_SOURCE, animatedHexLayers, hotspotLayers, lowerHexLayers, markerLayers, selectionLayers } from '../map/hexLayers';
 import { PATTERN_SCALE, patternAssets } from '../map/patterns';
 import { buildBaseStyle, mapboxSchema, type StyleLayer } from '../map/pixelStyle';
 import { useMapScene } from '../map/useMapScene';
@@ -20,6 +21,7 @@ function SpecLayer({ spec }: { spec: StyleLayer }) {
   const props: any = { id: spec.id, style, ...(spec.filter ? { filter: spec.filter } : {}), ...(spec.minzoom != null ? { minZoomLevel: spec.minzoom } : {}), ...(spec.maxzoom != null ? { maxZoomLevel: spec.maxzoom } : {}) };
   if (spec.type === 'fill') return <FillLayer {...props} />;
   if (spec.type === 'line') return <LineLayer {...props} />;
+  if (spec.type === 'circle') return <CircleLayer {...props} />;
   return <SymbolLayer {...props} />;
 }
 
@@ -31,7 +33,8 @@ function AnimatedHexLayers() {
 }
 
 export function MapWorld({ motion }: { motion: PlayerMotion }) {
-  const { grid, selectedId, selected, select } = useMapScene();
+  const { grid, selectedId, selected, select, selectHotspot } = useMapScene();
+  const spots = useMemo(() => hotspotLayers(), []);
   useEffect(() => { if (mapboxToken) Mapbox.setAccessToken(mapboxToken); }, []);
   const lower = useMemo(() => lowerHexLayers(), []);
   const upper = useMemo(() => selectionLayers(selectedId), [selectedId]);
@@ -43,7 +46,7 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
   return <View style={StyleSheet.absoluteFill}>
     <MapView style={StyleSheet.absoluteFill} styleJSON={baseStyleJSON} logoEnabled={false} compassEnabled={false} scaleBarEnabled={false} rotateEnabled={false} pitchEnabled={false}>
       <Images images={patternImages as any} />
-      <Camera centerCoordinate={camera} zoomLevel={16.1} minZoomLevel={14} maxZoomLevel={18.5} animationMode="flyTo" animationDuration={900} />
+      <Camera centerCoordinate={camera} padding={{ paddingTop: MAP_PAD.top, paddingBottom: MAP_PAD.bottom, paddingLeft: 0, paddingRight: 0 }} zoomLevel={16.1} minZoomLevel={14} maxZoomLevel={18.5} animationMode="flyTo" animationDuration={900} />
       <ShapeSource id={HEX_SOURCE} shape={grid.cells} onPress={pick}>
         <>
           {lower.map((s) => <SpecLayer key={s.id} spec={s} />)}
@@ -53,6 +56,9 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
       </ShapeSource>
       <ShapeSource id={QUEST_SOURCE} shape={grid.quests}><SpecLayer spec={markers[1]} /></ShapeSource>
       <ShapeSource id={DISCOVERY_SOURCE} shape={grid.discoveries}><SpecLayer spec={markers[0]} /></ShapeSource>
+      <ShapeSource id={HOTSPOT_SOURCE} shape={grid.hotspots as any} onPress={(e: PressEvent) => { const id = (e.features[0]?.properties as { id?: string } | undefined)?.id; if (id) selectHotspot(id); }}>
+        <>{spots.map((s) => <SpecLayer key={s.id} spec={s} />)}</>
+      </ShapeSource>
     </MapView>
     <HexReadout cell={selected} />
   </View>;

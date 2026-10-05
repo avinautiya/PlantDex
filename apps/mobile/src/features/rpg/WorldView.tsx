@@ -9,9 +9,12 @@ import { visibleEntities, type Entity, type GameMap, type Pickup } from './maps'
 import { REGIONS } from './encounter';
 import type { Cond } from './script';
 import { MapSvg, PickupSprite, TILE, type Mood } from './tiles';
+import { WindLayer } from '../../components/WindLayer';
 import type { Spawn } from './spawns';
 import type { Dir, RegionId } from './types';
 
+/** Each place has its own weather: the open prairie is breezy, the woods are sheltered. */
+const WIND: Record<string, { from: number; strength: number }> = { prairie: { from: 200, strength: 0.75 }, timbers: { from: 240, strength: 0.25 }, creek: { from: 160, strength: 0.4 }, town: { from: 300, strength: 0.5 }, seedhaven: { from: 220, strength: 0.35 } };
 const SHEET_FRAMES = [0, 1, 2, 3, 7, 6, 5, 4];
 export const STEP_MS = 140;
 const PAD_TOP = 100, PAD_BOTTOM = 180;
@@ -214,6 +217,7 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
           <Sprite avatarId={avatarId} frame={moving ? SHEET_FRAMES[frame] : 0} flip={dir === 'left'} />
         </Animated.View>
       </Animated.View>
+      {!map.indoor && <WindLayer fromDeg={(WIND[map.region ?? map.id] ?? WIND.seedhaven).from} strength={(WIND[map.region ?? map.id] ?? WIND.seedhaven).strength * (mood === 'bloom' ? 0.6 : 1)} />}
     </View>
   );
 }

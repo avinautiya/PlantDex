@@ -3,10 +3,19 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import type { PlayerMotion } from './usePlayerMotion.native';
 
-const foxWalkCycle = require('../../../assets/avatars/fox-scout-anime-walk-8.png');
+export const AVATARS = [
+  { id: 'fox', name: 'Fox Scout', accent: '#D9843C', source: require('../../../assets/avatars/fox-scout-pixel-walk-8.png') },
+  { id: 'panda', name: 'Red Panda', accent: '#C95E38', source: require('../../../assets/avatars/red-panda-pixel-walk-8.png') },
+  { id: 'otter', name: 'River Otter', accent: '#299FA1', source: require('../../../assets/avatars/otter-pixel-walk-8.png') },
+  { id: 'rabbit', name: 'Night Rabbit', accent: '#6379D8', source: require('../../../assets/avatars/rabbit-pixel-walk-8.png') },
+  { id: 'tabby', name: 'Trail Tabby', accent: '#D86E5B', source: require('../../../assets/avatars/tabby-pixel-walk-8.png') },
+  { id: 'shiba', name: 'Shiba Guide', accent: '#8B5A83', source: require('../../../assets/avatars/shiba-pixel-walk-8.png') },
+] as const;
+
+export type AvatarId = (typeof AVATARS)[number]['id'];
 const walkFrames = [0, 1, 2, 3, 7, 6, 5, 4];
 
-export function PlayerAvatar({ motion }: { motion: PlayerMotion }) {
+export function PlayerAvatar({ motion, avatarId }: { motion: PlayerMotion; avatarId: AvatarId }) {
   const bob = useSharedValue(0);
   const [phase, setPhase] = useState(0);
   useEffect(() => { bob.value = withRepeat(withTiming(1, { duration: 900 }), -1, true); }, [bob]);
@@ -21,7 +30,8 @@ export function PlayerAvatar({ motion }: { motion: PlayerMotion }) {
   const visibleFrame = motion.speed <= 0.08 ? 0 : walkFrames[phase];
   const frameX = -(visibleFrame % 4) * 72;
   const frameY = -Math.floor(visibleFrame / 4) * 72;
-  return <View pointerEvents="none" style={styles.wrap}><View style={[styles.range, motion.isLive && styles.liveRange]} /><Animated.View style={[styles.heading, heading]}><Text style={styles.headingText}>▲</Text></Animated.View><Animated.View style={[styles.avatar, animated]}><View style={styles.frame}><Image source={foxWalkCycle} style={[styles.sheet, { transform: [{ translateX: frameX }, { translateY: frameY }] }]} /></View></Animated.View><View style={styles.tag}><View style={[styles.dot, motion.isLive && styles.liveDot]} /><Text style={styles.tagText}>{motion.isLive ? 'EXPLORING' : 'DEMO WALK'}</Text></View></View>;
+  const avatar = AVATARS.find((candidate) => candidate.id === avatarId) ?? AVATARS[0];
+  return <View pointerEvents="none" style={styles.wrap}><View style={[styles.range, motion.isLive && styles.liveRange]} /><Animated.View style={[styles.heading, heading]}><Text style={styles.headingText}>▲</Text></Animated.View><Animated.View style={[styles.avatar, animated]}><View style={styles.frame}><Image source={avatar.source} style={[styles.sheet, { transform: [{ translateX: frameX }, { translateY: frameY }] }]} /></View></Animated.View><View style={styles.tag}><View style={[styles.dot, motion.isLive && styles.liveDot]} /><Text style={styles.tagText}>{motion.isLive ? 'EXPLORING' : 'DEMO WALK'}</Text></View></View>;
 }
 
 const styles = StyleSheet.create({

@@ -55,13 +55,13 @@ export function RanksScreen({ accent }: { accent: string }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingTop: 8 }, gap: { marginBottom: 6 },
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 1, color: px.inkSoft },
+  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft },
   sumRow: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 6 }, big: { fontFamily: pixelFont, fontSize: 26, color: px.ink, textAlign: 'center' },
   big2: { fontFamily: pixelFont, fontSize: 17, color: px.ink, marginTop: 2 },
   line: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, marginTop: 3 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingHorizontal: 4, marginTop: 2, gap: 6 },
   rank: { fontFamily: pixelFont, fontSize: 13, width: 18, color: px.inkSoft }, name: { fontFamily: pixelFont, fontSize: 14, color: px.ink, flex: 1 },
-  cells: { fontFamily: pixelFontRegular, fontSize: 10, color: px.inkSoft }, score: { fontFamily: pixelFont, fontSize: 14, color: px.ink, minWidth: 40, textAlign: 'right' }, me: { color: '#FFFFFF' },
-  note: { fontFamily: pixelFontRegular, fontSize: 10, color: px.inkSoft, marginTop: 6 },
-  feedRow: { flexDirection: 'row', gap: 8, marginTop: 4 }, ago: { fontFamily: pixelFont, fontSize: 10, color: px.inkSoft, width: 30 }, feedText: { fontFamily: pixelFontRegular, fontSize: 12, lineHeight: 15, color: px.ink, flex: 1 },
+  cells: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft }, score: { fontFamily: pixelFont, fontSize: 14, color: px.ink, minWidth: 40, textAlign: 'right' }, me: { color: '#FFFFFF' },
+  note: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft, marginTop: 6 },
+  feedRow: { flexDirection: 'row', gap: 8, marginTop: 4 }, ago: { fontFamily: pixelFont, fontSize: 12, color: px.inkSoft, width: 30 }, feedText: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, flex: 1 },
 });

@@ -70,5 +70,5 @@ const styles = StyleSheet.create({
   footShadow: { position: 'absolute', bottom: RING_SIZE / 2 - 26, width: 28, height: 6, backgroundColor: 'rgba(40,60,40,0.3)' },
   avatar: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center' }, frame: { width: 54, height: 54, overflow: 'hidden' }, sheet: { position: 'absolute', width: 216, height: 108 },
   tag: { position: 'absolute', bottom: -14 }, tagRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, dot: { width: 6, height: 6 },
-  tagText: { fontFamily: pixelFont, fontSize: 10, letterSpacing: 0.5, color: px.ink },
+  tagText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.5, color: px.ink },
 });

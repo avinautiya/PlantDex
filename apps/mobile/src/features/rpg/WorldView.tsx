@@ -14,6 +14,7 @@ import type { Dir, RegionId } from './types';
 
 const SHEET_FRAMES = [0, 1, 2, 3, 7, 6, 5, 4];
 export const STEP_MS = 140;
+const PAD_TOP = 110, PAD_BOTTOM = 120;
 
 function Sprite({ avatarId, frame, flip }: { avatarId: AvatarId; frame: number; flip?: boolean }) {
   const a = AVATARS.find((x) => x.id === avatarId) ?? AVATARS[0];
@@ -99,7 +100,8 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
 
   const cam = useAnimatedStyle(() => {
     const cx = mw <= size.w ? (size.w - mw) / 2 : Math.min(0, Math.max(size.w - mw, size.w / 2 - (px.value + TILE / 2)));
-    const cy = mh <= size.h ? (size.h - mh) / 2 : Math.min(0, Math.max(size.h - mh, size.h / 2 - (py.value + TILE / 2)));
+    // the HUD covers the top and the controls the bottom, so the camera may slide past the map edge by that much
+    const cy = Math.min(PAD_TOP, Math.max(size.h - mh - PAD_BOTTOM, size.h / 2 - (py.value + TILE / 2)));
     return { transform: [{ translateX: cx }, { translateY: cy }] };
   });
   const me = useAnimatedStyle(() => ({ transform: [{ translateX: px.value }, { translateY: py.value }] }));

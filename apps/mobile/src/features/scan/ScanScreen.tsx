@@ -84,7 +84,7 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
           <PixelChip accent={accent} small label="IN SEASON" on={seasonOnly} onPress={() => setSeasonOnly((v) => !v)} />
         </ScrollView>
         <View style={styles.grid}>{list.map((s) => <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Pick ${s.common}`} onPress={() => setPicked(s.id)} style={styles.cand}>
-          <PixelBox t={2} depth={1} padding={2} fill={px.cream}><View style={{ alignItems: 'center' }}><PlantSprite species={s} size={40} /><Text numberOfLines={2} style={styles.candName}>{s.common}</Text></View></PixelBox>
+          <PixelBox t={2} depth={1} padding={2} fill={px.cream}><View style={{ alignItems: 'center' }}><PlantSprite species={s} size={44} /><Text numberOfLines={2} style={styles.candName}>{s.common}</Text></View></PixelBox>
         </Pressable>)}</View>
         {list.length === 0 && <Text style={styles.small}>No match.</Text>}
       </> : <>
@@ -240,15 +240,15 @@ export function ScanScreen({ accent }: { accent: string }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingTop: 8 }, gap: { marginBottom: 6 }, segRow: { flexDirection: 'row', gap: 4, marginBottom: 6, alignItems: 'center' },
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 1, color: px.inkSoft, marginBottom: 4 }, label: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 1, color: px.inkSoft, marginTop: 8, marginBottom: 3 },
-  big: { fontFamily: pixelFont, fontSize: 19, color: px.ink }, sci: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft }, cardTitle: { fontFamily: pixelFont, fontSize: 15, color: px.ink },
+  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft, marginBottom: 4 }, label: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft, marginTop: 8, marginBottom: 3 },
+  big: { fontFamily: pixelFont, fontSize: 19, color: px.ink }, sci: { fontFamily: pixelFontRegular, fontSize: 13, color: px.inkSoft }, cardTitle: { fontFamily: pixelFont, fontSize: 15, color: px.ink },
   body: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, marginTop: 3 }, bullet: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, paddingLeft: 4 },
-  small: { fontFamily: pixelFontRegular, fontSize: 11, lineHeight: 15, color: px.inkSoft, marginTop: 3 }, link: { fontFamily: pixelFont, fontSize: 10, letterSpacing: 0.6, marginTop: 6 },
-  btn: { fontFamily: pixelFont, fontSize: 11, letterSpacing: 0.6, textAlign: 'center' }, btnRow: { flexDirection: 'row', gap: 6, marginTop: 6 }, rowC: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  small: { fontFamily: pixelFontRegular, fontSize: 12, lineHeight: 15, color: px.inkSoft, marginTop: 3 }, link: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.6, marginTop: 6 },
+  btn: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.6, textAlign: 'center' }, btnRow: { flexDirection: 'row', gap: 6, marginTop: 6 }, rowC: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { fontFamily: pixelFontRegular, fontSize: 14, color: px.ink, paddingHorizontal: 6, paddingVertical: 5 },
   chipsRow: { gap: 4, marginTop: 6, paddingRight: 8 }, chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }, cand: { width: '23.6%' }, candName: { fontFamily: pixelFont, fontSize: 9, color: px.ink, textAlign: 'center', minHeight: 24 },
-  banner: { backgroundColor: px.gold, paddingVertical: 3, alignItems: 'center', marginBottom: 6 }, bannerText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 1, color: px.ink },
-  chip: { paddingHorizontal: 6, paddingVertical: 2, marginTop: 4 }, chipText: { fontFamily: pixelFont, fontSize: 10, letterSpacing: 0.5, color: '#FFFFFF' }, thumb: { width: 46, height: 46, backgroundColor: '#DDD3B0' },
-  result: { padding: 6, marginTop: 6 }, resultTitle: { fontFamily: pixelFont, fontSize: 12, color: px.ink },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }, cand: { width: '31.9%' }, candName: { fontFamily: pixelFont, fontSize: 12, lineHeight: 15, color: px.ink, textAlign: 'center', minHeight: 30, marginTop: 2 },
+  banner: { backgroundColor: px.gold, paddingVertical: 3, alignItems: 'center', marginBottom: 6 }, bannerText: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 1, color: px.ink },
+  chip: { paddingHorizontal: 6, paddingVertical: 2, marginTop: 4 }, chipText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.5, color: '#FFFFFF' }, thumb: { width: 46, height: 46, backgroundColor: '#DDD3B0' },
+  result: { padding: 6, marginTop: 6 }, resultTitle: { fontFamily: pixelFont, fontSize: 13, color: px.ink },
 });

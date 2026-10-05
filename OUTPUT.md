@@ -105,6 +105,17 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
   - Tests: barn in map list; reachability ignores conditional (`visible`) blockers; full playthrough includes gate, crew, barn, valve; new `chapter 1` test (fence, barn door, ledges, sight). 45 tests.
   - Verified live in the web preview (375x812): gate ambush, rival battle, crew sight + battles, barn layout, vines, Thorn (lost: he is tough), valve scene, ledge art.
   - Known: in the browser's mobile emulation, mouse clicks on the D-pad/RUN sometimes do not register (keyboard and real taps fine); not reproduced on device.
+- **Field audit + app-wide readability pass**:
+  - Field progress now **persists** (`game/fieldSave.ts`, key `plantdex.field.v1`, validated by `sanitizeField`): sightings, bonuses, claimed quests, territory, rival scores, review votes, privacy, walking. Before this, all field progress reset on every reload.
+  - Real field rank (`game/progress.ts` `fieldLevel`): XP = all logs (weighted by verification) + quests + reviews + walks; titles SEEDLING to BOTANIST. Header shows `LV 02 · SEEDLING · 38/140 XP` (was hard-coded LV 07 / 62%).
+  - **Field Card** (bottom of the field map) replaces the fake 62% bar: next quest (READY TO CLAIM first, tap -> QUESTS), "In season near you, not found yet" (3 species via `lookForNow`, tap -> DEX), walked today + streak.
+  - **Walking counts** on live GPS: `walkStep` speed-filters (max 3 m/s, ignore <2 m jitter); +5 XP per 0.5 km (`addWalk` in GameProvider). The web demo walks in place, so it shows "WALKING COUNTS WITH GPS".
+  - Cell readout rewritten in plain words (YOUR BLOCK / RIVAL BLOCK / CONTESTED + what to do).
+  - Quests tab: new READY TO CLAIM section on top.
+  - **Type scale**: no text under 10px; 8->10, 9->11, 10->12, 11->12, 12->13 across all .tsx; clipped line heights fixed.
+  - **Layout bug fixed**: `SafeAreaView` drops custom padding (web and iOS), so every tab ran edge to edge; the 12px gutter now lives on an inner View (`styles.safeOuter` / `styles.safe` in ExplorationScreen).
+  - Dex grid: `minWidth: 0` so long names cannot widen cards. Scan picker: 3 columns so names do not break mid-word.
+  - Adventure: camera may slide past map edges by the HUD/controls height (`PAD_TOP`/`PAD_BOTTOM` in WorldView) so the player is never hidden; objective line wraps to 2 lines; menu tabs use `Btn tight`; focus/toast label moved above the D-pad.
 - Still stationary: town NPCs, trainers, bosses. Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
 
 ## Status and honest limits

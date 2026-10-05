@@ -19,10 +19,10 @@ import type { Companion, Difficulty, Fighter, RpgState, Type } from './types';
 export const TYPE_COLOR: Record<Type, string> = { ROOT: '#8C6A3F', LEAF: '#4FA85A', BLOOM: '#D9709A' };
 const hpColor = (r: number) => (r > 0.5 ? '#6BC46A' : r > 0.25 ? '#EBB838' : '#E8684A');
 
-export function Btn({ label, onPress, fill, color = '#FFFFFF', flex, disabled }: { label: string; onPress: () => void; fill: string; color?: string; flex?: boolean; disabled?: boolean }) {
+export function Btn({ label, onPress, fill, color = '#FFFFFF', flex, disabled, tight }: { label: string; onPress: () => void; fill: string; color?: string; flex?: boolean; disabled?: boolean; /** Narrow tab: less padding, one line. */ tight?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={disabled ? undefined : onPress} style={[flex && { flex: 1 }, disabled && { opacity: 0.4 }]}>
-      <PixelBox t={2} depth={disabled ? 0 : 1} padding={6} fill={fill}><Text style={[s.btn, { color }]}>{label}</Text></PixelBox>
+      <PixelBox t={2} depth={disabled ? 0 : 1} padding={tight ? 4 : 6} fill={fill}><Text numberOfLines={1} style={[s.btn, { color }, tight && s.btnTight]}>{label}</Text></PixelBox>
     </Pressable>
   );
 }
@@ -212,7 +212,7 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose, onDuel }:
   return (
     <View style={s.scrim}>
       <PixelBox padding={8}>
-        <View style={s.row}>{(['TEAM', 'HERBARIUM', 'QUESTS', 'BAG', 'DUEL'] as MenuTab[]).map((t) => <Btn key={t} flex label={t === 'HERBARIUM' ? 'PLANTS' : t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} />)}</View>
+        <View style={[s.row, { gap: 4 }]}>{(['TEAM', 'HERBARIUM', 'QUESTS', 'BAG', 'DUEL'] as MenuTab[]).map((t) => <Btn key={t} flex tight label={t === 'HERBARIUM' ? 'PLANTS' : t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} />)}</View>
         <ScrollView style={{ maxHeight: 360, marginTop: 6 }} showsVerticalScrollIndicator={false}>
           {tab === 'TEAM' && rpg.roster.map((c: Companion) => {
             const inParty = rpg.party.includes(c.uid), max = maxHpOf(c.speciesId, c.level);
@@ -282,18 +282,19 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose, onDuel }:
 const s = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,27,19,0.78)', justifyContent: 'center', padding: 6, zIndex: 10 },
   battle: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B', padding: 6, gap: 6, zIndex: 10 },
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 1, color: px.inkSoft }, title: { fontFamily: pixelFont, fontSize: 18, color: px.ink },
-  line: { fontFamily: pixelFontRegular, fontSize: 14, lineHeight: 18, color: px.ink, marginTop: 4 }, more: { fontFamily: pixelFont, fontSize: 10, color: px.inkSoft, textAlign: 'right', marginTop: 4 },
-  small: { fontFamily: pixelFontRegular, fontSize: 11, lineHeight: 15, color: px.inkSoft, marginTop: 2 }, name: { fontFamily: pixelFont, fontSize: 13, color: px.ink },
-  btn: { fontFamily: pixelFont, fontSize: 11, letterSpacing: 0.4, textAlign: 'center' }, chip: { paddingHorizontal: 5, paddingVertical: 1, marginRight: 4, alignSelf: 'flex-start' }, chipText: { fontFamily: pixelFont, fontSize: 9, color: '#FFFFFF' },
+  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft }, title: { fontFamily: pixelFont, fontSize: 18, color: px.ink },
+  line: { fontFamily: pixelFontRegular, fontSize: 14, lineHeight: 18, color: px.ink, marginTop: 4 }, more: { fontFamily: pixelFont, fontSize: 12, color: px.inkSoft, textAlign: 'right', marginTop: 4 },
+  small: { fontFamily: pixelFontRegular, fontSize: 12, lineHeight: 15, color: px.inkSoft, marginTop: 2 }, name: { fontFamily: pixelFont, fontSize: 13, color: px.ink },
+  btnTight: { fontSize: 11, letterSpacing: 0 },
+  btn: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.4, textAlign: 'center' }, chip: { paddingHorizontal: 5, paddingVertical: 1, marginRight: 4, alignSelf: 'flex-start' }, chipText: { fontFamily: pixelFont, fontSize: 11, color: '#FFFFFF' },
   row: { flexDirection: 'row', gap: 6, marginTop: 6 }, rowC: { flexDirection: 'row', alignItems: 'center', gap: 8 }, rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, col: { gap: 5, marginTop: 6 },
-  eyebrowL: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 1, color: '#9DB8A5' },
+  eyebrowL: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: '#9DB8A5' },
   stage: { height: 190, backgroundColor: '#BFE6A0', overflow: 'hidden', borderWidth: 3, borderColor: px.ink }, sky: { position: 'absolute', left: 0, right: 0, top: 0, height: 70, backgroundColor: '#CDEBF2' },
   ground: { position: 'absolute', height: 14, backgroundColor: '#8FCB62' }, abs: { position: 'absolute' },
   log: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }, logLine: { fontFamily: pixelFontRegular, fontSize: 13, color: '#E8F3EA', lineHeight: 17 }, menu: { gap: 0 }, moveGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, moveCell: { width: '48.5%' }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 1 },
-  herb: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginVertical: 3 }, herbCell: { width: 64, alignItems: 'center', borderWidth: 2, paddingVertical: 2, backgroundColor: '#FFF8E6' }, herbName: { fontFamily: pixelFont, fontSize: 8, color: px.ink, marginTop: 1 }, herbForm: { fontFamily: pixelFontRegular, fontSize: 8, color: px.inkSoft },
-  code: { fontFamily: pixelFontRegular, fontSize: 12, color: px.ink, backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 }, input: { fontFamily: pixelFontRegular, fontSize: 13, color: px.ink, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 },
+  herb: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginVertical: 3 }, herbCell: { width: 64, alignItems: 'center', borderWidth: 2, paddingVertical: 2, backgroundColor: '#FFF8E6' }, herbName: { fontFamily: pixelFont, fontSize: 10, color: px.ink, marginTop: 1 }, herbForm: { fontFamily: pixelFontRegular, fontSize: 10, color: px.inkSoft },
+  code: { fontFamily: pixelFontRegular, fontSize: 13, color: px.ink, backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 }, input: { fontFamily: pixelFontRegular, fontSize: 13, color: px.ink, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 },
   quest: { marginBottom: 8 }, title2: { ...StyleSheet.absoluteFill, backgroundColor: '#0E1B13', alignItems: 'center', justifyContent: 'center', zIndex: 20, padding: 16 },
-  cardTitle: { fontFamily: pixelFont, fontSize: 30, color: '#F5D58A', textAlign: 'center', letterSpacing: 2 }, cardSub: { fontFamily: pixelFontRegular, fontSize: 12, color: '#9DB8A5', letterSpacing: 2, marginBottom: 10 },
+  cardTitle: { fontFamily: pixelFont, fontSize: 30, color: '#F5D58A', textAlign: 'center', letterSpacing: 2 }, cardSub: { fontFamily: pixelFontRegular, fontSize: 13, color: '#9DB8A5', letterSpacing: 2, marginBottom: 10 },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
 });

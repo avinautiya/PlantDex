@@ -66,10 +66,10 @@ function Stat({ n, l }: { n: string; l: string }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingTop: 8 }, gap: { marginBottom: 6 },
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 1, color: px.inkSoft, marginBottom: 4 },
-  stats: { flexDirection: 'row', marginTop: 4 }, stat: { flex: 1, alignItems: 'center' }, statN: { fontFamily: pixelFont, fontSize: 20, color: px.ink }, statL: { fontFamily: pixelFontRegular, fontSize: 9, letterSpacing: 0.6, color: px.inkSoft, textAlign: 'center' },
-  small: { fontFamily: pixelFontRegular, fontSize: 11, lineHeight: 15, color: px.inkSoft, marginTop: 4 }, body: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink },
+  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft, marginBottom: 4 },
+  stats: { flexDirection: 'row', marginTop: 4 }, stat: { flex: 1, alignItems: 'center' }, statN: { fontFamily: pixelFont, fontSize: 20, color: px.ink }, statL: { fontFamily: pixelFontRegular, fontSize: 11, letterSpacing: 0.6, color: px.inkSoft, textAlign: 'center' },
+  small: { fontFamily: pixelFontRegular, fontSize: 12, lineHeight: 15, color: px.inkSoft, marginTop: 4 }, body: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, badgeWrap: { width: '31.5%' },
-  badgeTitle: { fontFamily: pixelFont, fontSize: 11, color: px.ink, minHeight: 28 }, badgeDesc: { fontFamily: pixelFontRegular, fontSize: 10, lineHeight: 12, color: px.inkSoft, minHeight: 36 }, badgeCount: { fontFamily: pixelFont, fontSize: 10, color: px.ink, marginTop: 2 },
-  rowBtns: { flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }, btn: { fontFamily: pixelFont, fontSize: 10, letterSpacing: 0.5, textAlign: 'center' },
+  badgeTitle: { fontFamily: pixelFont, fontSize: 12, color: px.ink, minHeight: 28 }, badgeDesc: { fontFamily: pixelFontRegular, fontSize: 12, lineHeight: 15, color: px.inkSoft, minHeight: 36 }, badgeCount: { fontFamily: pixelFont, fontSize: 12, color: px.ink, marginTop: 2 },
+  rowBtns: { flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }, btn: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.5, textAlign: 'center' },
 });

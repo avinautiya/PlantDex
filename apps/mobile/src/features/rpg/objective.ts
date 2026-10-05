@@ -12,9 +12,9 @@ export function mainTarget(s: RpgState): Target | null {
   const at = (map: string, id: string, label: string): Target | null => { const p = entityPos(map, id); return p ? { map, ...p, label } : null; };
   if (!s.flags.seed1 && !(s.flags['tr:prairie-grunt-0'] && s.flags['tr:prairie-grunt-1'])) return at('prairie', 'prairie-grunt-0', 'Everbloom checkpoint');
   if (!s.flags.seed1 && !s.flags.pump_off) return s.flags['tr:barn-foreman'] ? { map: 'barn', x: 6, y: 1, label: 'Shut the feed valve' } : at('barn', 'barn-foreman', 'Beat Foreman Thorn');
-  if (!s.flags.seed1) return at('prairie', 'prairie-boss', (s.blight.prairie ?? 0) < BLIGHT_NEEDED ? 'Johnsongrass King (clear 4 Blight first)' : 'Johnsongrass King');
-  if (!s.flags.seed2) return at('hollow', 'timbers-boss', (s.blight.timbers ?? 0) < BLIGHT_NEEDED ? 'Privet Thicket (clear 4 Blight first)' : 'Privet Thicket');
-  if (!s.flags.seed3) return at('creek', 'creek-boss', (s.blight.creek ?? 0) < BLIGHT_NEEDED ? 'Tallow Tyrant (clear 4 Blight first)' : 'Tallow Tyrant');
+  if (!s.flags.seed1) return at('prairie', 'prairie-boss', (s.blight.prairie ?? 0) < BLIGHT_NEEDED ? 'Johnsongrass King (after 4 Blight)' : 'Johnsongrass King');
+  if (!s.flags.seed2) return at('hollow', 'timbers-boss', (s.blight.timbers ?? 0) < BLIGHT_NEEDED ? 'Privet Thicket (after 4 Blight)' : 'Privet Thicket');
+  if (!s.flags.seed3) return at('creek', 'creek-boss', (s.blight.creek ?? 0) < BLIGHT_NEEDED ? 'Tallow Tyrant (after 4 Blight)' : 'Tallow Tyrant');
   if (!s.flags.seed4) return s.items.nurserykey ? at('nursery', 'mayor', 'Mayor Bright') : at('town', 'town-guide', 'Clerk Dot');
   if (!s.flags.vault_open) return at('hall', 'elder', 'Elder Moss');
   return at('vault', 'heart', 'The Blight Heart');
@@ -56,5 +56,5 @@ export function guide(s: RpgState, here: { map: string; x: number; y: number }):
   if (t.map === here.map) return { x: t.x, y: t.y, label: t.label, local: true, ...bearing(here.x, here.y, t.x, t.y) };
   const hop = nextHop(here.map, t.map);
   if (!hop) return null;
-  return { x: hop.x, y: hop.y, label: `${t.label} · via ${MAPS[t.map].name}`, local: false, ...bearing(here.x, here.y, hop.x, hop.y) };
+  return { x: hop.x, y: hop.y, label: `${t.label}, in ${MAPS[t.map].name}`, local: false, ...bearing(here.x, here.y, hop.x, hop.y) };
 }

@@ -14,6 +14,8 @@ import { toCsv } from './export';
 import { cellTag, describeOutcome } from './messages';
 import { RIVALS, rivalMove, rivalName, seedTerritory } from './rivals';
 import { sightingPoints } from './scoring';
+import { WALK_REWARD, WALK_REWARD_EVERY } from './progress';
+import { FIELD_SAVE_KEY, sanitizeField, type FieldSave } from './fieldSave';
 import { ME, addInfluence, buildLeaderboard, cellView, holdings, outcomeOf, type Outcome, type Row, type Territory } from './territory';
 import type { Abundance, Bonus, Confidence, Sighting, Stage } from './types';
 import { communityReview, judge, verifyQueue, type Judgement, type VerifyItem, type Vote } from './verify';
@@ -40,6 +42,8 @@ type State = {
   votes: Record<string, { vote: Vote; correct: boolean | null }>;
   privacy: boolean;
   rivalLogs: number;
+  /** Metres walked today (local day) and how many walk rewards were paid. */
+  walk: { day: string; meters: number; paid: number };
 };
 
 type Game = {
@@ -83,6 +87,11 @@ type Game = {
   feedStatus: FeedStatus;
   eventCount: number;
   now: number;
+  /** All-time XP: every log (weighted by verification), quest, review and walk bonus. */
+  lifetimeXp: number;
+  walkedToday: number;
+  /** Add plausible walking metres (already filtered for speed). Pays only on live GPS. */
+  addWalk: (meters: number) => void;
 };
 
 const WEEK = 7 * 86_400_000;
@@ -96,7 +105,7 @@ const Ctx = createContext<Game | null>(null);
 function initial(originId: string): State {
   const t0 = Date.now();
   const sightings: Sighting[] = SEED_LOG.map(([id, hoursAgo], i) => ({ id: `seed-${i}`, status: 'confirmed' as const, speciesId: id, cellId: originId, at: t0 - hoursAgo * HOUR, points: sightingPoints(BY_ID[id], true), first: true, newCell: false }));
-  return { sightings, bonuses: [], claimed: [], territory: seedTerritory(gridCells(originId)), rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0 };
+  return { sightings, bonuses: [], claimed: [], territory: seedTerritory(gridCells(originId)), rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0, walk: { day: '', meters: 0, paid: 0 } };
 }
 
 export function GameProvider({ originId, liveLocation, children }: { originId: string; liveLocation: boolean; children: ReactNode }) {
@@ -130,6 +139,32 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     const t = setTimeout(() => { void saveText(SAVE_KEY, JSON.stringify(rpg)); }, 500);
     return () => clearTimeout(t);
   }, [rpg, rpgReady]);
+
+  // Field save: sightings, quests, territory, reviews and walking survive restarts.
+  const [fieldReady, setFieldReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void loadText(FIELD_SAVE_KEY).then((txt) => {
+      if (!alive) return;
+      if (txt) {
+        try {
+          const saved = sanitizeField(JSON.parse(txt), KNOWN);
+          if (saved) { const s = ref.current; commit({ ...s, ...saved, territory: { ...s.territory, ...saved.territory }, rivalScores: { ...s.rivalScores, ...saved.rivalScores } }); }
+        } catch { /* ignore a bad save */ }
+      }
+      setFieldReady(true);
+    });
+    return () => { alive = false; };
+  }, [commit]);
+  useEffect(() => {
+    if (!fieldReady) return;
+    const t = setTimeout(() => {
+      const s = ref.current;
+      const save: FieldSave = { v: 1, sightings: s.sightings, bonuses: s.bonuses, claimed: s.claimed, territory: s.territory, rivalScores: s.rivalScores, votes: s.votes, privacy: s.privacy, rivalLogs: s.rivalLogs, walk: s.walk };
+      void saveText(FIELD_SAVE_KEY, JSON.stringify(save));
+    }, 800);
+    return () => clearTimeout(t);
+  }, [state.sightings, state.bonuses, state.claimed, state.territory, state.rivalScores, state.votes, state.privacy, state.walk, fieldReady]);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
 
@@ -280,6 +315,18 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     commit(push({ ...s, claimed: [...s.claimed, id], bonuses: [...s.bonuses, bonus] }, `Quest complete: ${q.title} (+${q.reward})`, false, 'good'));
   }, [quests, commit]);
 
+  const lifetimeXp = useMemo(() => Math.round(state.sightings.reduce((a, x) => a + x.points * valueFactor(x.status), 0) + state.bonuses.reduce((a, b) => a + b.points, 0)), [state.sightings, state.bonuses]);
+  const addWalk = useCallback((meters: number) => {
+    const s = ref.current, day = dayKey(new Date());
+    const w = s.walk.day === day ? s.walk : { day, meters: 0, paid: 0 };
+    const total = w.meters + meters, due = liveLocation ? Math.floor(total / WALK_REWARD_EVERY) : 0;
+    if (due > w.paid) {
+      const bonus: Bonus = { at: Date.now(), points: WALK_REWARD * (due - w.paid), label: 'Walked' };
+      commit(push({ ...s, walk: { day, meters: total, paid: due }, bonuses: [...s.bonuses, bonus] }, `Walked ${((due * WALK_REWARD_EVERY) / 1000).toFixed(1)} km today (+${bonus.points})`, false, 'good'));
+    } else commit({ ...s, walk: { day, meters: total, paid: w.paid } });
+  }, [commit, liveLocation]);
+  const walkedToday = state.walk.day === dayKey(new Date(now)) ? state.walk.meters : 0;
+
   const selectedCellId = state.selectedId && cells.some((c) => c.id === state.selectedId) ? state.selectedId : originId;
   const value: Game = {
     originId, selectedCellId, selectCell: (id) => commit({ ...ref.current, selectedId: id }),
@@ -288,7 +335,7 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     community: { total: 612 + state.rivalLogs + state.sightings.length, goal: 1000 },
     territory: state.territory, held, myScore, leaderboard, quests, questCells, claimQuest,
     feed: state.feed, toast: state.toast, dismissToast: () => commit({ ...ref.current, toast: null }),
-    feedStatus: feedState.status, eventCount: parsed.events.length, now,
+    feedStatus: feedState.status, eventCount: parsed.events.length, now, lifetimeXp, walkedToday, addWalk,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

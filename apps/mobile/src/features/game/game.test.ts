@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { fieldLevel, lookForNow, metres, walkStep } from './progress';
+import { sanitizeField } from './fieldSave';
 import { test } from 'node:test';
 import { SPECIES } from '../dex/species';
 import { RIVALS, seedTerritory } from './rivals';
@@ -138,4 +140,54 @@ test('anti-cheat: speed, hourly cap, duplicates, provisional value', () => {
   assert.deepEqual(checkLog([s('liveoak', T - 3_600_000)], 'liveoak', 'c2', T), { allowed: true, duplicate: false });
   assert.deepEqual(checkLog([s('liveoak', T - 7 * 3_600_000)], 'liveoak', 'c1', T), { allowed: true, duplicate: false });
   assert.deepEqual([valueFactor('confirmed'), valueFactor(undefined), valueFactor('pending'), valueFactor('disputed')], [1, 1, 0.5, 0.5]);
+});
+
+// ---------------------------------------------------------------- field progress
+
+test('field level: curve, titles and progress', () => {
+  assert.deepEqual(fieldLevel(0), { level: 1, title: 'SEEDLING', into: 0, need: 100, progress: 0 });
+  assert.equal(fieldLevel(99).level, 1);
+  assert.equal(fieldLevel(100).level, 2);
+  assert.equal(fieldLevel(100 + 140).level, 3);
+  assert.equal(fieldLevel(100 + 140).title, 'SPROUT');
+  assert.ok(fieldLevel(100000).title === 'BOTANIST');
+  assert.ok(fieldLevel(170).progress > 0 && fieldLevel(170).progress < 1);
+});
+
+test('look for now: in season, unlogged, natives and common ones first', () => {
+  const april = lookForNow(4, new Set());
+  assert.equal(april.length, 3);
+  assert.ok(april.every((s) => s.season.includes(4)));
+  assert.ok(april[0].status === 'native');
+  const logged = new Set(april.map((s) => s.id));
+  assert.ok(lookForNow(4, logged).every((s) => !logged.has(s.id)));
+});
+
+test('walking: real steps count, jitter and driving do not', () => {
+  const a: [number, number] = [-96.7736532, 33.1029959];
+  const b: [number, number] = [-96.7736532, 33.1030959]; // ~11 m north
+  assert.ok(Math.abs(metres(a, b) - 11.1) < 0.5);
+  assert.ok(walkStep(a, b, 10_000) > 10);          // 1.1 m/s walk
+  assert.equal(walkStep(a, b, 1_000), 0);          // 11 m/s: a car
+  assert.equal(walkStep(a, [a[0], a[1] + 0.000005], 5_000), 0); // < 2 m jitter
+});
+
+test('field save: keeps good records, drops junk and unknown species', () => {
+  const known = new Set(['liveoak']);
+  assert.equal(sanitizeField(null, known), null);
+  assert.equal(sanitizeField({ v: 2 }, known), null);
+  const s = sanitizeField({
+    v: 1,
+    sightings: [{ id: 'a', speciesId: 'liveoak', cellId: 'c', at: 1, points: 10 }, { id: 'b', speciesId: 'gone', cellId: 'c', at: 1, points: 10 }, { id: 'c', speciesId: 'liveoak', cellId: 'c', at: 1, points: 99999 }, 'junk'],
+    bonuses: [{ at: 1, points: 5, label: 'Walked' }, { at: 1, points: -3, label: 'x' }],
+    claimed: ['q1', 7], territory: { c: { me: 30, bad: 'x' } }, votes: { v1: { vote: 'agree', correct: true }, v2: 'nope' },
+    walk: { day: '2026-10-05', meters: 820, paid: 1 }, privacy: false,
+  }, known)!;
+  assert.deepEqual(s.sightings.map((x) => x.id), ['a']);
+  assert.equal(s.bonuses.length, 1);
+  assert.deepEqual(s.claimed, ['q1']);
+  assert.deepEqual(s.territory, { c: { me: 30 } });
+  assert.deepEqual(Object.keys(s.votes), ['v1']);
+  assert.equal(s.walk.meters, 820);
+  assert.equal(s.privacy, false);
 });

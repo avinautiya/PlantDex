@@ -18,6 +18,6 @@ export function AvatarPicker({ avatarId, onPick }: { avatarId: AvatarId; onPick:
   </View>;
 }
 const styles = StyleSheet.create({
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 1, color: px.inkSoft, marginBottom: 4 }, grid: { flexDirection: 'row', gap: 4 }, wrap: { flex: 1 },
-  choice: { alignItems: 'center' }, frame: { width: 36, height: 36, overflow: 'hidden' }, sheet: { position: 'absolute', width: 144, height: 72, left: 0, top: 0 }, name: { fontFamily: pixelFont, fontSize: 8, color: px.ink, marginTop: 2 },
+  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft, marginBottom: 4 }, grid: { flexDirection: 'row', gap: 4 }, wrap: { flex: 1 },
+  choice: { alignItems: 'center' }, frame: { width: 36, height: 36, overflow: 'hidden' }, sheet: { position: 'absolute', width: 144, height: 72, left: 0, top: 0 }, name: { fontFamily: pixelFont, fontSize: 10, color: px.ink, marginTop: 2 },
 });

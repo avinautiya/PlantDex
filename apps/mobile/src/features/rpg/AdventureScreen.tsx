@@ -401,7 +401,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
               {g && (
                 <View style={styles.goRow}>
                   <Svg width={12} height={12} viewBox="-6 -6 12 12" style={{ transform: [{ rotate: `${(Math.atan2(g.y - view.y, g.x - view.x) * 180) / Math.PI}deg` }] }}><Polygon points="6,0 -5,-5 -5,5" fill="#C98A1B" /></Svg>
-                  <Text style={styles.hudSub} numberOfLines={1}>{g.label} · {g.dist}</Text>
+                  <Text style={[styles.hudSub, { flex: 1 }]} numberOfLines={2}>{g.label} · {g.dist} steps</Text>
                 </View>
               )}
               {outdoorsRegion && (
@@ -453,9 +453,9 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
 const styles = StyleSheet.create({
   root: { flex: 1, marginTop: 6, marginBottom: 6, overflow: 'hidden' },
   goRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }, dot: { width: 8, height: 8, borderWidth: 1, borderColor: px.ink },
-  focus: { position: 'absolute', left: 6, right: 6, bottom: 120, alignItems: 'center' },
+  focus: { position: 'absolute', left: 6, right: 6, bottom: 172, alignItems: 'center' },
   hud: { position: 'absolute', top: 4, left: 4, right: 4, flexDirection: 'row', alignItems: 'flex-start' },
-  hudTitle: { fontFamily: pixelFont, fontSize: 13, color: px.ink }, hudSub: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 0.4, color: px.inkSoft },
+  hudTitle: { fontFamily: pixelFont, fontSize: 13, color: px.ink }, hudSub: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 0.4, color: px.inkSoft },
   controls: { position: 'absolute', left: 6, right: 6, bottom: 6, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   dialogue: { position: 'absolute', left: 6, right: 6, bottom: 6 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,27,19,0.8)', justifyContent: 'center', padding: 6, zIndex: 10 },

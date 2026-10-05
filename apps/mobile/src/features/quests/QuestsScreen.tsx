@@ -37,6 +37,7 @@ export function QuestsScreen({ accent, onShowMap }: { accent: string; onShowMap:
   const { quests, claimQuest, selectCell, feedStatus, eventCount, now } = useGame();
   const dailyEnd = generateDaily(new Date(now), SPECIES)[0].endsAt;
   const done = quests.filter((q) => q.claimed).length;
+  const ready = quests.filter((q) => q.done && !q.claimed);
   const feedLine = feedStatus === 'ok' ? `${eventCount} LIVE EVENT${eventCount === 1 ? '' : 'S'}` : feedStatus === 'loading' ? 'LOADING...' : feedStatus === 'error' ? 'OFFLINE' : 'AUTO QUESTS';
   return <View style={styles.root}>
     <PixelBox padding={6} style={styles.gap}>
@@ -44,8 +45,12 @@ export function QuestsScreen({ accent, onShowMap }: { accent: string; onShowMap:
       <Text style={styles.eyebrow}>RESET {left(dailyEnd - now)} · {feedLine}</Text>
     </PixelBox>
     <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
+      {ready.length > 0 && <View>
+        <Text style={styles.section}>READY TO CLAIM</Text>
+        {ready.map((q) => <QuestCard key={q.id} q={q} accent={accent} now={now} onClaim={() => claimQuest(q.id)} onShow={() => { if (q.targetCell) selectCell(q.targetCell); onShowMap(); }} />)}
+      </View>}
       {(['event', 'daily', 'weekly'] as const).map((scope) => {
-        const list = quests.filter((q) => q.scope === scope);
+        const list = quests.filter((q) => q.scope === scope && !(q.done && !q.claimed));
         if (!list.length) return null;
         return <View key={scope}>
           <Text style={styles.section}>{SCOPE_LABEL[scope]}</Text>
@@ -58,11 +63,11 @@ export function QuestsScreen({ accent, onShowMap }: { accent: string; onShowMap:
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingTop: 8 }, gap: { marginBottom: 6 }, card: { marginBottom: 6 },
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 1, color: px.inkSoft, marginTop: 2 }, title: { fontFamily: pixelFont, fontSize: 20, color: px.ink },
-  section: { fontFamily: pixelFont, fontSize: 11, letterSpacing: 1.2, color: '#B7D7BE', marginVertical: 6 },
+  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft, marginTop: 2 }, title: { fontFamily: pixelFont, fontSize: 20, color: px.ink },
+  section: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 1.2, color: '#B7D7BE', marginVertical: 6 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }, qTitle: { fontFamily: pixelFont, fontSize: 15, color: px.ink, flex: 1 }, reward: { fontFamily: pixelFont, fontSize: 15 },
-  desc: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, marginTop: 2 }, clue: { fontFamily: pixelFontRegular, fontSize: 12, lineHeight: 16, color: '#8A5A12', marginTop: 3 },
-  barRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }, count: { fontFamily: pixelFont, fontSize: 12, color: px.ink, minWidth: 30, textAlign: 'right' },
-  foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 }, meta: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 0.5, color: px.inkSoft, flex: 1 },
-  actions: { flexDirection: 'row', gap: 4 }, btn: { fontFamily: pixelFont, fontSize: 10, letterSpacing: 0.6, color: '#FFFFFF', paddingHorizontal: 4 },
+  desc: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, marginTop: 2 }, clue: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 16, color: '#8A5A12', marginTop: 3 },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }, count: { fontFamily: pixelFont, fontSize: 13, color: px.ink, minWidth: 30, textAlign: 'right' },
+  foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 }, meta: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 0.5, color: px.inkSoft, flex: 1 },
+  actions: { flexDirection: 'row', gap: 4 }, btn: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.6, color: '#FFFFFF', paddingHorizontal: 4 },
 });

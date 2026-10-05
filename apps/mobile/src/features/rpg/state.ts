@@ -1,6 +1,6 @@
 import type { Battle } from './battle';
 import { xpFor } from './battle';
-import { BLIGHT_NEEDED, REGIONS, REGION_ORDER } from './encounter';
+import { REGIONS, REGION_ORDER, blightNeeded } from './encounter';
 import { MAPS } from './maps';
 import { isBloomed, maxHpOf, speciesOf, typeOf, xpNeeded } from './stats';
 import type { Companion, Difficulty, Dir, QuestState, RegionId, RpgState, Type } from './types';
@@ -115,7 +115,7 @@ export function restoreRegion(s: RpgState, region: RegionId): RpgState {
 export const allRestored = (s: RpgState) => REGION_ORDER.every((r) => s.restored.includes(r));
 
 /** Blight left to clear before a region's Blight Lord can be challenged. */
-export const blightLeft = (s: RpgState, region: RegionId) => Math.max(0, BLIGHT_NEEDED - (s.blight[region] ?? 0));
+export const blightLeft = (s: RpgState, region: RegionId) => Math.max(0, blightNeeded(region) - (s.blight[region] ?? 0));
 
 /** Blackout: back to the hub with everyone healed. */
 export const blackout = (s: RpgState): RpgState => ({ ...healAll(s), pos: { ...START_POS } });

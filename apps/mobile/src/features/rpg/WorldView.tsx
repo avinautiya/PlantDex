@@ -8,7 +8,7 @@ import { AVATARS, type AvatarId } from '../world/PlayerAvatar';
 import { visibleEntities, type Entity, type GameMap, type Pickup } from './maps';
 import { REGIONS } from './encounter';
 import type { Cond } from './script';
-import { MapSvg, PickupSprite, TILE } from './tiles';
+import { MapSvg, PickupSprite, TILE, type Mood } from './tiles';
 import type { Spawn } from './spawns';
 import type { Dir, RegionId } from './types';
 
@@ -161,6 +161,7 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
   const mw = map.w * TILE, mh = map.h * TILE;
   const t = useSharedValue(0);
   useEffect(() => { t.value = withRepeat(withTiming(1, { duration: 2400, easing: Easing.linear }), -1, false); }, [t]);
+  const mood: Mood = !map.region || map.indoor ? 'normal' : restored.includes(map.region) ? 'bloom' : 'blight';
   const openedKey = [...opened].filter((k) => k.startsWith(`${map.id}:`)).sort().join('|');
 
   useEffect(() => {
@@ -178,7 +179,9 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
   const cam = useAnimatedStyle(() => {
     const cx = mw <= size.w ? (size.w - mw) / 2 : Math.min(0, Math.max(size.w - mw, size.w / 2 - (px.value + TILE / 2)));
     // the HUD covers the top and the controls the bottom, so the camera may slide past the map edge by that much
-    const cy = Math.min(PAD_TOP, Math.max(size.h - mh - PAD_BOTTOM, size.h / 2 - (py.value + TILE / 2)));
+    const free = size.h - PAD_TOP - PAD_BOTTOM;
+    // small rooms sit centred in the space between HUD and controls; big maps follow the player
+    const cy = mh <= free ? PAD_TOP + (free - mh) / 2 : Math.min(PAD_TOP, Math.max(size.h - mh - PAD_BOTTOM, size.h / 2 - (py.value + TILE / 2)));
     return { transform: [{ translateX: cx }, { translateY: cy }] };
   });
   const me = useAnimatedStyle(() => ({ transform: [{ translateX: px.value }, { translateY: py.value }] }));
@@ -186,7 +189,7 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
   return (
     <View style={styles.view} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       <Animated.View style={[{ width: mw, height: mh }, cam]}>
-        <MapSvg map={map} opened={opened} openedKey={openedKey} />
+        <MapSvg map={map} opened={opened} openedKey={openedKey} mood={mood} />
         {visibleEntities(map, show).map((e, idx) => {
           if (e.kind === 'boss') {
             const saved = e.region && restored.includes(e.region);

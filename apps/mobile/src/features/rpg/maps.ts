@@ -13,6 +13,7 @@ import type { Dir, RegionId, Type } from './types';
  *  props:    C chest (closed)  c chest (open)
  *  scenery (solid): B bush  L log  T fence  Z campfire  N lamp post  O fountain  Y hay bale  U valve
  *  J ledge: hop down over it (two tiles), never up
+ *  interior props (solid): V window  K table  G planter box  Q potted plant
  *  obstacles that a plant type clears: v vines (LEAF)  b boulder (ROOT)  w lily bed (BLOOM)
  */
 export const WALKABLE = new Set(['.', ',', '=', 'F', 'E', 'd', 'f', 'r']);
@@ -48,6 +49,8 @@ export type GameMap = {
 export const REGION_W = 26;
 export const REGION_H = 40;
 export const ENTRY_X = 13;
+/** Row of the thorn wall that seals the Johnsongrass King's corner of the prairie. */
+export const THORN_ROW = 4;
 
 // ---------------------------------------------------------------- grid helpers
 
@@ -113,9 +116,12 @@ function hall(): GameMap {
   const g = grid(12, 10, 'f');
   border(g, 'W'); rect(g, 5, 2, 6, 8, 'r'); rect(g, 1, 1, 2, 1, 'k'); rect(g, 9, 1, 10, 1, 'k');
   g[0][6] = 'X'; g[9][6] = 'd';
+  g[0][3] = 'V'; g[0][9] = 'V';
+  [[1, 8], [10, 8], [1, 2], [10, 2]].forEach(([x, y]) => { g[y][x] = 'Q'; });
+  rect(g, 8, 4, 9, 4, 'K'); rect(g, 1, 5, 1, 6, 'G'); rect(g, 10, 5, 10, 6, 'G');
   const m = blank('hall', "Elder's Hall", null, true, g);
   m.spawn = { x: 6, y: 8 };
-  m.entities = [npc('elder', 'Elder Moss', 'panda', 4, 3)];
+  m.entities = [npc('elder', 'Elder Moss', 'panda', 4, 3), npc('apprentice', 'Apprentice Sage', 'rabbit', 9, 6), npc('scribe', 'Scribe Linden', 'otter', 3, 7)];
   m.exits = [
     { x: 6, y: 9, to: 'seedhaven', tx: 12, ty: 5, dir: 'down' },
     { x: 6, y: 0, to: 'vault', tx: 10, ty: 26, dir: 'up' },
@@ -128,9 +134,12 @@ function library(): GameMap {
   const g = grid(12, 9, 'f');
   border(g, 'W'); rect(g, 1, 1, 4, 1, 'k'); rect(g, 7, 1, 10, 1, 'k'); rect(g, 5, 2, 6, 7, 'r');
   g[8][6] = 'd';
+  g[0][2] = 'V'; g[0][9] = 'V';
+  rect(g, 2, 5, 3, 5, 'K'); rect(g, 8, 5, 9, 5, 'K');
+  [[1, 7], [10, 7], [1, 3], [10, 3]].forEach(([x, y]) => { g[y][x] = 'Q'; });
   const m = blank('library', 'Seed Library', null, true, g);
   m.spawn = { x: 6, y: 7 };
-  m.entities = [npc('fern', 'Librarian Fern', 'otter', 4, 3)];
+  m.entities = [npc('fern', 'Librarian Fern', 'otter', 4, 3), npc('reader1', 'Student Ivy', 'tabby', 3, 6), npc('reader2', 'Old Pecan', 'panda', 9, 4)];
   m.exits = [{ x: 6, y: 8, to: 'seedhaven', tx: 18, ty: 4, dir: 'down' }];
   return m;
 }
@@ -159,12 +168,16 @@ function nursery(): GameMap {
   const g = grid(16, 12, 'f');
   border(g, 'W'); rect(g, 2, 3, 4, 3, 'k'); rect(g, 11, 3, 13, 3, 'k'); rect(g, 7, 2, 8, 9, 'r');
   g[11][8] = 'd';
+  g[0][4] = 'V'; g[0][11] = 'V';
+  rect(g, 2, 8, 4, 8, 'G'); rect(g, 11, 8, 13, 8, 'G');
+  [[1, 1], [14, 1], [1, 10], [14, 10]].forEach(([x, y]) => { g[y][x] = 'Q'; });
   const m = blank('nursery', 'Everbloom Nursery', 'town', true, g);
   m.spawn = { x: 8, y: 10 };
   m.entities = [
     npc('mayor', 'Mayor Bright', 'shiba', 5, 6, { not: 'nursery_done' }),
     npc('mayor2', 'Mayor Bright', 'shiba', 5, 6, { flag: 'nursery_done' }),
     npc('juniper_nursery', 'Juniper', 'tabby', 10, 6, { flag: 'ch3_done' }),
+    npc('nursery_hand', 'Nursery Hand Pim', 'rabbit', 3, 6),
   ];
   m.exits = [{ x: 8, y: 11, to: 'town', tx: 10, ty: 3, dir: 'down' }];
   m.onEnter = [{ id: 'nursery_scene', when: { not: 'nursery_done' }, run: SCENES.nursery_enter?.[0]?.run ?? [] }];
@@ -332,6 +345,28 @@ function decorate(b: Built, id: RegionId): void {
     for (let xx = px0; xx <= px1; xx++) g[py][xx] = '=';
     m.exits.push({ x: dx, y: by + 2, to: 'barn', tx: 7, ty: 10, dir: 'up' });
     barnDoor = { x: dx, y: py };
+    // the King's thorn wall: a whole row of thorny vines, cut with a LEAF plant
+    for (let xx = 1; xx < w - 1; xx++) g[THORN_ROW][xx] = 'v';
+    const radio = (id: string, xs: number[], y: number, when: Cond, run: Cmd[]) => xs.forEach((x) => m.triggers.push({ id: `${id}_${x}`, x, y, when, run }));
+    const allX = Array.from({ length: w - 2 }, (_, k) => k + 1);
+    radio('thorn_radio', allX, THORN_ROW + 1, { not: 'thorn_seen' }, [
+      { c: 'set', flag: 'thorn_seen' },
+      { c: 'say', who: 'Pip (radio)', text: 'That thorn wall guards the Johnsongrass King.' },
+      { c: 'say', who: 'Pip (radio)', text: 'Face it and press A. A LEAF plant can cut through.' },
+    ]);
+    radio('juniper_heal', allX, THORN_ROW - 1, { all: [{ not: 'juniper_heal' }, { not: 'ch1_boss' }] }, [
+      { c: 'set', flag: 'juniper_heal' },
+      { c: 'say', who: 'Juniper', text: 'Hey! Wait up. You look beat.' },
+      { c: 'heal' },
+      { c: 'say', who: 'Juniper', text: 'There. Team healed. The King is just ahead.' },
+      { c: 'say', who: 'Juniper', text: 'Johnsongrass is LEAF type. ROOT moves hit it hard!' },
+    ]);
+    const side = bx < w / 2 ? 'west' : 'east';
+    radio('sol_radio', [pathX[yc - 1] - 1, pathX[yc - 1], pathX[yc - 1] + 1, pathX[yc - 1] + 2].filter((x) => x > 0 && x < w - 1), yc - 1, { all: [{ not: 'sol_radio' }, { not: 'pump_off' }] }, [
+      { c: 'set', flag: 'sol_radio' },
+      { c: 'say', who: 'Ranger Sol (radio)', text: `Nice work at the fence! Their barn is up north, on the ${side} side.` },
+      { c: 'say', who: 'Ranger Sol (radio)', text: 'Shut their feed valve and the Blight will weaken.' },
+    ]);
     // ledges: one-way hops down
     const lr = rng(seedOf('ledges:prairie'));
     const okL = (xx: number, yy: number) => ['.', ','].includes(g[yy]?.[xx]) && ['.', ',', 'F'].includes(g[yy - 1]?.[xx]) && ['.', ',', 'F'].includes(g[yy + 1]?.[xx]) && Math.abs(xx - pathX[yy]) > 2 && Math.abs(xx - pathX[yy] - 1) > 2;
@@ -389,7 +424,7 @@ function barn(): GameMap {
     'WfYYffffffYYfW',
     'WffffffffffffW',
     'WffffffffffffW',
-    'WkkffffffffkkW',
+    'WkkGGffffffkkW',
     'WffffffffffffW',
     'WWWWWWWdWWWWWW',
   ]);

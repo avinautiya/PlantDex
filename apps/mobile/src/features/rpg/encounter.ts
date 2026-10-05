@@ -20,6 +20,8 @@ export const REGIONS: Record<RegionId, Region> = {
 };
 export const REGION_ORDER: RegionId[] = ['prairie', 'timbers', 'creek', 'town'];
 export const BLIGHT_NEEDED = 4;
+/** Blight to clear before a habitat's Blight Lord will fight. Chapter 1 is gentler. */
+export const blightNeeded = (region: RegionId) => (region === 'prairie' ? 3 : BLIGHT_NEEDED);
 
 export type Encounter = { kind: 'befriend' | 'battle'; speciesId: string; level: number };
 

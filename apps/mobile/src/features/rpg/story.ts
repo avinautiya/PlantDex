@@ -55,7 +55,7 @@ const PRIME_FIGHT: Cmd[] = [
   ...talk('Mayor Bright', 'Wait. The greenhouse is shaking!'),
   { c: 'battle', name: 'Everbloom Prime', boss: true, region: 'town', foes: [{ speciesId: 'tallow', level: 23 }, { speciesId: 'privet', level: 21 }, { speciesId: 'bradford', level: 19 }],
     win: [
-      { c: 'restore', region: 'town' },
+      { c: 'restore', region: 'town' }, { c: 'title', text: 'BRICKFIELD GROWS WILD', sub: 'Live oaks and wildflowers in every yard' },
       ...talk('Mayor Bright', 'It is quiet. Is it over?', 'I only wanted a tidy town. Plants that never die.', 'I never asked what they did to the land.'),
       ...talk(JUN, 'Natives do not need much, Mayor. Just room.'),
       ...talk('Mayor Bright', 'Everbloom will sell natives from now on.', 'Take this. The town oak dropped it years ago.'),
@@ -223,6 +223,30 @@ export const SCENES: Record<string, Scene[]> = {
   ledge_sign: [{ run: talk('Sign', 'Ledges: hop DOWN to take a shortcut.', 'You cannot climb back up!') }],
   fence_sign: [{ run: talk('Sign', 'EVERBLOOM CO. PRIVATE PROPERTY.', 'Trespassers will be composted.') }],
 
+  // ----- indoor folk
+  apprentice: [
+    { when: not('ch1_done'), run: talk('Apprentice Sage', 'I sort seeds for the Elder all day.', 'Bluebonnet seeds are hard as tiny rocks!') },
+    { when: not('confessed'), run: talk('Apprentice Sage', 'The Elder reads old journals at night.', 'He looks worried. Do you know why?') },
+    { run: talk('Apprentice Sage', 'The Elder finally sleeps well again.') },
+  ],
+  scribe: [
+    { when: not('ch1_done'), run: talk('Scribe Linden', 'I record every plant brought to the hall.', 'Befriend natives. I will write them down.') },
+    { run: talk('Scribe Linden', 'Your Herbarium is the talk of Seedhaven.') },
+  ],
+  reader1: [
+    { when: not('ch1_done'), run: talk('Student Ivy', 'Did you know prairie roots grow 10 feet deep?', 'That is why prairies survive droughts.') },
+    { when: not('heart_down'), run: talk('Student Ivy', 'I am writing a report on invasive plants.', 'Privet spreads because birds eat its berries.') },
+    { run: talk('Student Ivy', 'Got an A on my report. Thanks to you!') },
+  ],
+  reader2: [
+    { when: not('ch2_done'), run: talk('Old Pecan', 'In my day, the creek ran clear as glass.', 'Then the tallow trees came.') },
+    { run: talk('Old Pecan', 'You remind me of myself at your age.', 'Only braver.') },
+  ],
+  nursery_hand: [
+    { when: not('nursery_done'), run: talk('Nursery Hand Pim', 'I just water what they tell me to.', 'But these plants never stop growing. It is eerie.') },
+    { run: talk('Nursery Hand Pim', 'We are potting native seedlings now.', 'They smell like real flowers.') },
+  ],
+
   // ----- Elder's Hall
   elder: [
     { when: { all: [{ quest: 'herbarium', is: 'active' }, { species: 8 }] }, run: [
@@ -288,12 +312,12 @@ export const SCENES: Record<string, Scene[]> = {
   'prairie-boss': [
     { when: f('ch1_boss'), run: talk('Bluebonnet', 'Thank you, ranger!') },
     { when: not('pump_off'), run: talk('Johnsongrass King', 'Hssss. The sprinklers feed me.', 'Nothing can touch me while they flow.') },
-    { when: { blight: 'prairie', min: 4 }, run: [
+    { when: { blight: 'prairie', min: 3 }, run: [
       ...talk('Johnsongrass King', 'This ground is mine.'),
       { c: 'battle', name: 'Johnsongrass King', boss: true, region: 'prairie', foes: [{ speciesId: 'johnsongrass', level: 11 }, { speciesId: 'honeysuckle', level: 9 }],
-        win: [{ c: 'restore', region: 'prairie' }, { c: 'give', item: 'seed_bluebonnet' }, { c: 'set', flag: 'seed1' }, { c: 'set', flag: 'ch1_boss' }, ...juniperSpar1] },
+        win: [{ c: 'restore', region: 'prairie' }, { c: 'title', text: 'THE PRAIRIE BLOOMS', sub: 'Bluebonnets return to Blue Horizon' }, { c: 'give', item: 'seed_bluebonnet' }, { c: 'set', flag: 'seed1' }, { c: 'set', flag: 'ch1_boss' }, ...juniperSpar1] },
     ] },
-    { run: talk('Johnsongrass King', 'Hungry... but still strong.', 'Clear 4 Blight around the prairie first.') },
+    { run: talk('Johnsongrass King', 'Hungry... but still strong.', 'Clear 3 Blight around the prairie first.') },
   ],
 
   // ----- Chapter 2: Cross Timbers
@@ -313,7 +337,7 @@ export const SCENES: Record<string, Scene[]> = {
       ...talk('Privet Thicket', 'You cannot cut me out.'),
       { c: 'battle', name: 'Privet Thicket', boss: true, region: 'timbers', foes: [{ speciesId: 'privet', level: 15 }, { speciesId: 'chinaberry', level: 12 }],
         win: [
-          { c: 'restore', region: 'timbers' }, { c: 'give', item: 'seed_redbud' }, { c: 'set', flag: 'seed2' }, { c: 'set', flag: 'ch2_boss' },
+          { c: 'restore', region: 'timbers' }, { c: 'title', text: 'THE WOODS BREATHE', sub: 'Redbuds flower in the Cross Timbers' }, { c: 'give', item: 'seed_redbud' }, { c: 'set', flag: 'seed2' }, { c: 'set', flag: 'ch2_boss' },
           ...talk(JUN, 'Privet. Sold in neat little pots.', 'The tag says Everbloom again.', 'Creek Bottom next. The Blight flows downstream.'),
           { c: 'set', flag: 'ch2_done' },
         ] },
@@ -348,7 +372,7 @@ export const SCENES: Record<string, Scene[]> = {
       ...talk('Tallow Tyrant', 'Fast. Shady. Unstoppable.'),
       { c: 'battle', name: 'Tallow Tyrant', boss: true, region: 'creek', foes: [{ speciesId: 'tallow', level: 19 }, { speciesId: 'arundo', level: 16 }],
         win: [
-          { c: 'restore', region: 'creek' }, { c: 'give', item: 'seed_buroak' }, { c: 'set', flag: 'seed3' }, { c: 'set', flag: 'ch3_boss' },
+          { c: 'restore', region: 'creek' }, { c: 'title', text: 'THE CREEK RUNS CLEAR', sub: 'Bur oaks shade Creek Bottom again' }, { c: 'give', item: 'seed_buroak' }, { c: 'set', flag: 'seed3' }, { c: 'set', flag: 'ch3_boss' },
           ...talk(JUN, 'Three seeds.', 'Brickfield. The Everbloom Nursery. Let us find out why.'),
           { c: 'set', flag: 'ch3_done' },
         ] },

@@ -9,12 +9,13 @@ import type { AvatarId } from '../world/PlayerAvatar';
 import { act as battleAct, newBattle, type Act } from './battle';
 import { KIT_LABEL, KIT_OF, kitOptions, rightKit, type Kit } from './befriend';
 import { ActionButton, DPad, useKeyboard } from './Controls';
-import { REGIONS, REGION_ORDER, rollEncounter, shouldEncounter } from './encounter';
+import { REGIONS, REGION_ORDER, blightNeeded, rollEncounter, shouldEncounter } from './encounter';
 import { itemName } from './items';
-import { WALKABLE, DELTA, MAPS, type GameMap, type Pickup, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, spotter, tileAt, tileKey, walkable, type Scene } from './maps';
+import { WALKABLE, DELTA, MAPS, type GameMap, type Pickup, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, spotter, tileAt, visibleEntities, tileKey, walkable, type Scene } from './maps';
 import { decodeDuel } from './duel';
 import { rng, seedOf } from './rng';
-import { guide } from './objective';
+import { checklist, guide } from './objective';
+import { DOT, MiniMap, type Dot } from './MiniMap';
 import { makeSpawns, stepSpawns, type Spawn } from './spawns';
 import { QUESTS } from './quests';
 import { BattleView, BefriendView, Btn, ChoiceBox, DialogueBox, MenuView, ShopView, StarterView, TitleCard, type BattleUi, type BefriendState } from './Overlays';
@@ -30,7 +31,7 @@ type Ui =
   | { k: 'explore' } | { k: 'say'; who: string; text: string } | { k: 'choice'; who?: string; prompt: string; options: string[] }
   | { k: 'shop'; stock: { item: string; price: number }[] } | { k: 'title'; text: string; sub?: string }
   | { k: 'starter' } | { k: 'menu'; tab: 'TEAM' | 'HERBARIUM' | 'QUESTS' | 'BAG' | 'DUEL' } | { k: 'befriend'; st: BefriendState }
-  | { k: 'battle'; ui: BattleUi; ctx: Ctx; cmd?: BattleCmd } | { k: 'end' };
+  | { k: 'battle'; ui: BattleUi; ctx: Ctx; cmd?: BattleCmd } | { k: 'end' } | { k: 'map' };
 
 const sceneOf = (scenes: Scene[], s: RpgState) => scenes.find((x) => evalCond(x.when, s));
 const SPAWN_TTL = 5 * 60 * 1000;
@@ -88,7 +89,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const m = MAPS[mapId], now = Date.now();
     if (!m.region || m.indoor) { setSpawns([]); return; }
     let c = spawnCache.current[mapId];
-    if (!c || now - c.t > SPAWN_TTL) { c = { t: now, list: makeSpawns(m, REGIONS[m.region], ownedSet(sref.current), Math.floor(now / SPAWN_TTL)) }; spawnCache.current[mapId] = c; }
+    if (!c || now - c.t > SPAWN_TTL) { c = { t: now, list: makeSpawns(m, REGIONS[m.region], ownedSet(sref.current), Math.floor(now / SPAWN_TTL), sref.current.restored.includes(m.region) ? { natives: 12, blight: 0 } : undefined) }; spawnCache.current[mapId] = c; }
     setSpawns([...c.list]);
   };
   const removeSpawn = (mapId: string, id: string) => {
@@ -324,6 +325,14 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     if (ch in SEARCHABLE) searchSpot(p.map, tx, ty, ch);
   };
 
+  // a habitat that was just restored loses its Blight right away
+  const restoredCount = rpg.restored.length;
+  useEffect(() => {
+    if (!restoredCount) return;
+    delete spawnCache.current[posRef.current.map];
+    loadSpawns(posRef.current.map);
+  }, [restoredCount]);
+
   // ------------------------------------------------------------ living world
   /** A random happening near the player: dew shower, Blight surge or a rare visitor. */
   const runEvent = (mapId: string) => {
@@ -341,7 +350,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     if (roll < 0.4) {
       const next = spots.map(([x, y], i) => ({ id: `ev${tag}${i}`, x, y, kind: 'dew' as const, n: 15 }));
       setBonus((l) => [...l, ...next]); showToast('Dew shower! Grab the drops.');
-    } else if (roll < 0.75) {
+    } else if (roll < 0.75 && !r.restored.includes(map.region as RegionId)) {
       addSpawns(spots.slice(0, 3).map(([x, y], i) => ({ id: `ev${tag}${i}`, x, y, kind: 'blight' as const, speciesId: reg.blight[Math.floor(Math.random() * reg.blight.length)], level: reg.levels[1] + 1, hx: x, hy: y })));
       showToast('Blight surge! Three are closing in.');
     } else {
@@ -440,6 +449,13 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const treasure: { x: number; y: number }[] = [];
   map.tiles.forEach((row, ty) => [...row].forEach((c, tx) => { if ((c === 'C' && !opened.has(tileKey(map.id, tx, ty))) || (c === 'U' && !rpg.flags.pump_off)) treasure.push({ x: tx, y: ty }); }));
   const loot = [...pickups, ...treasure];
+  const dots: Dot[] = [
+    ...loot.map((q) => ({ x: q.x, y: q.y, color: DOT.item })),
+    ...spawns.map((q) => ({ x: q.x, y: q.y, color: q.kind === 'blight' ? DOT.blight : DOT.native })),
+    ...visibleEntities(map, show).filter((e) => e.kind !== 'boss').map((e) => ({ x: e.x, y: e.y, color: e.kind === 'trainer' && !rpg.flags[`tr:${e.id}`] ? DOT.trainer : DOT.person })),
+    ...(g ? [{ x: g.x, y: g.y, color: DOT.goal, big: true }] : []),
+    { x: view.x, y: view.y, color: DOT.you, big: true },
+  ];
   const nearest = loot.reduce<{ x: number; y: number; d: number } | null>((best, q) => { const d = Math.abs(q.x - view.x) + Math.abs(q.y - view.y); return !best || d < best.d ? { x: q.x, y: q.y, d } : best; }, null);
 
   return (
@@ -455,12 +471,13 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
               {g && (
                 <View style={styles.goRow}>
                   <Svg width={12} height={12} viewBox="-6 -6 12 12" style={{ transform: [{ rotate: `${(Math.atan2(g.y - view.y, g.x - view.x) * 180) / Math.PI}deg` }] }}><Polygon points="6,0 -5,-5 -5,5" fill="#C98A1B" /></Svg>
-                  <Text style={[styles.hudSub, { flex: 1 }]} numberOfLines={2}>{g.label} · {g.dist} steps</Text>
+                  <Text style={[styles.hudSub, { flex: 1 }]} numberOfLines={2}>{g.label} · {g.dist} {g.dist === 1 ? "step" : "steps"}</Text>
                 </View>
               )}
               <View style={styles.goRow}>
                 {outdoorsRegion && <><View style={[styles.dot, { backgroundColor: '#3FD07A' }]} /><Text style={styles.hudSub}>friend</Text><View style={[styles.dot, { backgroundColor: '#E0533F', marginLeft: 6 }]} /><Text style={[styles.hudSub, { marginRight: 8 }]}>fight</Text></>}
                 <Text style={styles.hudSub}>TEAM {alive}/{rpg.party.length} · DEW {rpg.dew}</Text>
+                {outdoorsRegion && map.region && !rpg.restored.includes(map.region) && <Text style={[styles.hudSub, { color: '#B0392A' }]}>  BLIGHT {Math.min(rpg.blight[map.region] ?? 0, blightNeeded(map.region))}/{blightNeeded(map.region)}</Text>}
               </View>
               {nearest && <View style={styles.goRow}>
                 <Svg width={12} height={12} viewBox="-6 -6 12 12" style={{ transform: [{ rotate: `${(Math.atan2(nearest.y - view.y, nearest.x - view.x) * 180) / Math.PI}deg` }] }}><Polygon points="6,0 -5,-5 -5,5" fill="#2F7FB5" /></Svg>
@@ -468,7 +485,10 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
               </View>}
             </PixelBox>
           </View>
-          <Btn label="MENU" onPress={onMenu} fill={px.creamDeep} color={px.ink} />
+          <View style={{ gap: 6 }}>
+            <Btn label="MENU" onPress={onMenu} fill={px.creamDeep} color={px.ink} />
+            {ui.k === 'explore' && <Btn label="MAP" onPress={() => setUi({ k: 'map' })} fill={accent} />}
+          </View>
         </View>
       )}
 
@@ -489,6 +509,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
       {ui.k === 'befriend' && <BefriendView st={ui.st} accent={accent} onChoose={onKit} onClose={() => { pendingSpawn.current = null; setUi({ k: 'explore' }); }} />}
       {ui.k === 'battle' && <BattleView ui={ui.ui} accent={accent} onAct={onBattleAct} onSwitchOpen={(o) => setUi({ k: 'battle', ctx: ui.ctx, cmd: ui.cmd, ui: { ...ui.ui, switching: o } })} onRun={() => endBattle(true)} onEnd={() => endBattle(false)} />}
       {ui.k === 'menu' && <MenuView rpg={rpg} accent={accent} tab={ui.tab} onTab={(tab) => setUi({ k: 'menu', tab })} onToggle={(uid) => commit((s) => setParty(s, s.party.includes(uid) ? s.party.filter((x) => x !== uid) : [...s.party, uid]))} onClose={() => setUi({ k: 'explore' })} onDuel={(code) => { const foes = decodeDuel(code); if (!foes) return; setUi({ k: 'explore' }); beginBattle({ c: 'battle', name: 'Friend duel', foes, friendly: true, trainerId: `duel:${code}` }); }} />}
+      {ui.k === 'map' && <MiniMap map={map} opened={opened} dots={dots} checklist={checklist(rpg)} accent={accent} onClose={() => setUi({ k: 'explore' })} />}
       {ui.k === 'end' && (
         <View style={styles.scrim}>
           <PixelBox padding={10}>

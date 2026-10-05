@@ -130,6 +130,12 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
   - Juice: tall-grass rustle leaves and floating "+20 DEW" pops (`Pop`/`PopView`, `addPop`).
   - Battle: stage zooms in from a white flash; attacker lunges; defender shakes + flashes; floating damage/heal numbers; fainted plant sinks (`StageSprite`, `useHits` in Overlays).
   - Hidden items: press A on bushes, hay bales and logs (`SEARCHABLE`, `searchSpot`): seeded by spot+day (35% dew, 12% seed pack, 5% nectar), once per spot per day (opened key `srch:map:x,y:YYYY-MM-DD`, older days pruned).
+- **Findability, story beats, biomes, interiors** (owner: "cannot find stuff on level 1", "make it a story", "biomes should switch", "buildings too bland"):
+  - **Town Map** (`rpg/MiniMap.tsx`, HUD MAP button): whole map in flat colours with dots for you, goal, items/chests, Blight, natives, trainers; legend; **chapter checklist** from `objective.ts` `checklist(s)` (Chapter 1 lists fence, Thorn, valve, Blight n/3, thorn wall, King, plus side steps for the pouch and journal page).
+  - HUD shows `BLIGHT n/3` in uncleared habitats. Chapter 1 needs 3 Blight (`blightNeeded` in encounter.ts; others stay 4).
+  - **Biomes**: per-region palettes + mood (`paletteFor` in tiles.tsx). Unrestored habitat = withered (tan grass, dead patches, dry trees); restored = lush with extra flowers, Blight spawns 0 and natives 12. Each boss win shows a title card ("THE PRAIRIE BLOOMS" etc.).
+  - **Chapter 1 story beats** (prairie `decorate`): full-width thorn wall at `THORN_ROW` (4) cut with LEAF; Pip radio when you reach it; Ranger Sol radio past the fence telling which side the barn is on; Juniper meets you past the wall, heals your team and gives a type tip before the King.
+  - **Interiors**: new props V window, K table, G planter, Q potted plant. Hall (+Apprentice Sage, Scribe Linden), Library (+Student Ivy, Old Pecan), Nursery (+Nursery Hand Pim), Barn planters. New scenes in story.ts "indoor folk". Small rooms now centre between HUD and controls.
 - Still stationary: trainers and bosses (by design, so sight lines stay fair). Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
 
 ## Status and honest limits

@@ -1,28 +1,61 @@
-import Mapbox, { Camera, FillLayer, LineLayer, MapView, ShapeSource } from '@rnmapbox/maps';
+import Mapbox, { Camera, FillLayer, Images, LineLayer, MapView, ShapeSource, SymbolLayer } from '@rnmapbox/maps';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { HexReadout } from '../map/HexReadout';
+import { DISCOVERY_SOURCE, HEX_SOURCE, QUEST_SOURCE, animatedHexLayers, lowerHexLayers, markerLayers, selectionLayers } from '../map/hexLayers';
+import { PATTERN_SCALE, patternAssets } from '../map/patterns';
+import { buildBaseStyle, mapboxSchema, type StyleLayer } from '../map/pixelStyle';
+import { useHexScene } from '../map/useHexScene';
 import type { PlayerMotion } from './usePlayerMotion.native';
-import { mockHexCells } from './mockCells';
-import type { HexCellProperties } from '../../types/world';
 
-const initialHex = mockHexCells.features[0].properties;
 const mapboxToken = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
-type MapPressEvent = { features: { properties?: unknown }[] };
+const baseStyleJSON = JSON.stringify(buildBaseStyle(mapboxSchema));
+const patternImages = Object.fromEntries(Object.entries(patternAssets).map(([name, image]) => [name, { image, scale: PATTERN_SCALE }]));
+const camel = (k: string) => k.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+type PressEvent = { features: { properties?: unknown }[] };
 
-const fillStyle: any = { fillColor: ['match', ['get', 'state'], 'self', '#73D2A0', 'explored', '#A2DE99', 'other', '#D5E6B5', 'contested', '#F6CC72', 'rgba(255,255,255,0.15)'], fillOpacity: ['match', ['get', 'state'], 'unexplored', 0.12, 0.28] };
-const lineStyle: any = { lineColor: 'rgba(66, 138, 107, 0.44)', lineWidth: 1.25, lineOpacity: 0.74 };
-
-export function MapWorld({ motion }: { motion: PlayerMotion }) {
-  const [selected, setSelected] = useState<HexCellProperties>(initialHex);
-  useEffect(() => { if (mapboxToken) Mapbox.setAccessToken(mapboxToken); }, []);
-  const camera = useMemo(() => motion.coordinate, [motion.coordinate]);
-  const selectHex = (event: MapPressEvent) => { const properties = event.features[0]?.properties as HexCellProperties | undefined; if (properties?.id) setSelected(properties); };
-
-  if (!mapboxToken) return <View style={styles.missing}><Text style={styles.missingTitle}>Map connection needed</Text><Text style={styles.missingText}>Add your public Mapbox token to show live terrain.</Text></View>;
-  return <MapView style={StyleSheet.absoluteFill} styleURL="mapbox://styles/mapbox/outdoors-v12" logoEnabled={false} compassEnabled={false} scaleBarEnabled={false}>
-    <Camera centerCoordinate={camera} zoomLevel={16.1} animationMode="flyTo" animationDuration={900} />
-    <ShapeSource id="territory-cells" shape={mockHexCells} onPress={selectHex}><FillLayer id="territory-fill" style={fillStyle} /><LineLayer id="territory-lines" style={lineStyle} /><LineLayer id="selected-edge" filter={['==', ['get', 'id'], selected.id]} style={{ lineColor: '#FFFFFF', lineWidth: 3, lineOpacity: 0.9 }} /></ShapeSource>
-  </MapView>;
+/** Renders a shared (platform-neutral) layer spec with rnmapbox's camelCase style props. */
+function SpecLayer({ spec }: { spec: StyleLayer }) {
+  const style: any = Object.fromEntries(Object.entries({ ...spec.layout, ...spec.paint }).map(([k, v]) => [camel(k), v]));
+  const props: any = { id: spec.id, style, ...(spec.filter ? { filter: spec.filter } : {}), ...(spec.minzoom != null ? { minZoomLevel: spec.minzoom } : {}), ...(spec.maxzoom != null ? { maxZoomLevel: spec.maxzoom } : {}) };
+  if (spec.type === 'fill') return <FillLayer {...props} />;
+  if (spec.type === 'line') return <LineLayer {...props} />;
+  return <SymbolLayer {...props} />;
 }
 
-const styles = StyleSheet.create({ missing: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#E8F8ED' }, missingTitle: { color: '#2C6554', fontSize: 20, fontWeight: '800' }, missingText: { color: '#63917F', marginTop: 8, textAlign: 'center' } });
+/** Own component so the ~9 fps timer re-renders two layers, never the map screen. */
+function AnimatedHexLayers() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 110); return () => clearInterval(t); }, []);
+  return <>{animatedHexLayers(tick).map((s) => <SpecLayer key={s.id} spec={s} />)}</>;
+}
+
+export function MapWorld({ motion }: { motion: PlayerMotion }) {
+  const { grid, selectedId, selected, select } = useHexScene(motion.coordinate);
+  useEffect(() => { if (mapboxToken) Mapbox.setAccessToken(mapboxToken); }, []);
+  const lower = useMemo(() => lowerHexLayers(), []);
+  const upper = useMemo(() => selectionLayers(selectedId), [selectedId]);
+  const markers = useMemo(() => markerLayers(), []);
+  const camera = useMemo(() => motion.coordinate, [motion.coordinate]);
+  const pick = (event: PressEvent) => { const id = (event.features[0]?.properties as { id?: string } | undefined)?.id; if (id) select(id); };
+
+  if (!mapboxToken || mapboxToken.includes('your-public')) return <View style={styles.missing}><Text style={styles.missingTitle}>Map connection needed</Text><Text style={styles.missingText}>Add your public Mapbox token to show live terrain.</Text></View>;
+  return <View style={StyleSheet.absoluteFill}>
+    <MapView style={StyleSheet.absoluteFill} styleJSON={baseStyleJSON} logoEnabled={false} compassEnabled={false} scaleBarEnabled={false} rotateEnabled={false} pitchEnabled={false}>
+      <Images images={patternImages as any} />
+      <Camera centerCoordinate={camera} zoomLevel={16.1} minZoomLevel={14} maxZoomLevel={18.5} animationMode="flyTo" animationDuration={900} />
+      <ShapeSource id={HEX_SOURCE} shape={grid.cells} onPress={pick}>
+        <>
+          {lower.map((s) => <SpecLayer key={s.id} spec={s} />)}
+          <AnimatedHexLayers />
+          {upper.map((s) => <SpecLayer key={s.id} spec={s} />)}
+        </>
+      </ShapeSource>
+      <ShapeSource id={QUEST_SOURCE} shape={grid.quests}><SpecLayer spec={markers[1]} /></ShapeSource>
+      <ShapeSource id={DISCOVERY_SOURCE} shape={grid.discoveries}><SpecLayer spec={markers[0]} /></ShapeSource>
+    </MapView>
+    <HexReadout cell={selected} />
+  </View>;
+}
+
+const styles = StyleSheet.create({ missing: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#B8D77C' }, missingTitle: { color: '#13301D', fontSize: 20, fontWeight: '800' }, missingText: { color: '#2F5A38', marginTop: 8, textAlign: 'center' } });

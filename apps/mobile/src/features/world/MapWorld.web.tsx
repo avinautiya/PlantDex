@@ -1,31 +1,125 @@
-import { useEffect, useMemo, useState } from 'react';
+import type * as MapLibre from 'maplibre-gl';
+import { useEffect, useRef } from 'react';
+import { Asset } from 'expo-asset';
 import { StyleSheet, View } from 'react-native';
-import Svg, { G, Rect } from 'react-native-svg';
-import { PixelBox } from '../../components/PixelBox';
-import { PixelIcon } from '../../components/PixelIcon';
-import { crispSvg, px } from '../../design/pixel';
-import { SPARKLE_SPRITE, WORLD_H, WORLD_W, buildWorld, type Rect as R } from './pixelWorld';
+import { HexReadout } from '../map/HexReadout';
+import { DISCOVERY_SOURCE, HEX_SOURCE, QUEST_SOURCE, animatedHexLayers, lowerHexLayers, markerLayers, selectionLayers } from '../map/hexLayers';
+import { PATTERN_SCALE, patternAssets } from '../map/patterns';
+import { buildBaseStyle, openMapTilesSchema } from '../map/pixelStyle';
+import { useHexScene } from '../map/useHexScene';
 import type { PlayerMotion } from './usePlayerMotion.native';
 
-const draw = (rects: R[], prefix: string) => rects.map((r, i) => <Rect key={`${prefix}${i}`} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />);
-const sparkle = SPARKLE_SPRITE({ Y: px.gold, W: '#FFFFFF' });
+/**
+ * Web dev preview of the PlantDex map style. MapLibre + OpenFreeMap tiles (no token),
+ * same style builder and same hex/marker layer specs as native; only the tile schema differs.
+ * Not proof of native rendering; see docs/PIXEL_MAP_DIRECTION.md.
+ */
+const webSchema = { ...openMapTilesSchema, source: { ...openMapTilesSchema.source, attribution: '© OpenFreeMap © OpenMapTiles Data from OpenStreetMap' } };
 
-export function MapWorld({ motion: _motion }: { motion: PlayerMotion }) {
-  const world = useMemo(() => buildWorld('woodland'), []);
-  const ground = useMemo(() => draw(world.ground, 'g'), [world]);
-  const props = useMemo(() => draw(world.props, 'p'), [world]);
-  const glints = useMemo(() => [draw(world.water[0], 'a'), draw(world.water[1], 'b')], [world]);
-  const [tick, setTick] = useState(0);
-  useEffect(() => { const timer = setInterval(() => setTick((t) => t + 1), 650); return () => clearInterval(timer); }, []);
+const MAPLIBRE_VERSION = '5.24.0';
+let libPromise: Promise<typeof MapLibre> | undefined;
+/**
+ * Dev-preview only: MapLibre is loaded from a CDN because Metro cannot serve its web worker.
+ * (The npm package is a devDependency for types only. Native never imports this file.)
+ */
+function loadMapLibre(): Promise<typeof MapLibre> {
+  libPromise ??= new Promise((resolve, reject) => {
+    const base = `https://unpkg.com/maplibre-gl@${MAPLIBRE_VERSION}/dist/`;
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = `${base}maplibre-gl.css`; document.head.appendChild(css);
+    const script = document.createElement('script'); script.src = `${base}maplibre-gl.js`;
+    script.onload = () => resolve((window as any).maplibregl);
+    script.onerror = () => reject(new Error('Could not load MapLibre from CDN'));
+    document.head.appendChild(script);
+  });
+  return libPromise;
+}
+
+function loadImageData(uri: string): Promise<ImageData> {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width; canvas.height = img.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      resolve(ctx.getImageData(0, 0, img.width, img.height));
+    };
+    img.onerror = reject;
+    img.src = uri;
+  });
+}
+
+export function MapWorld({ motion }: { motion: PlayerMotion }) {
+  const host = useRef<View>(null);
+  const mapRef = useRef<MapLibre.Map | null>(null);
+  const { grid, selectedId, selected, select } = useHexScene(motion.coordinate);
+  const live = useRef({ grid, selectedId, select });
+  useEffect(() => { live.current = { grid, selectedId, select }; });
+
+  useEffect(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    (async () => {
+      const maplibregl = await loadMapLibre();
+      const entries = await Promise.all(Object.entries(patternAssets).map(async ([name, asset]) => [name, await loadImageData(Asset.fromModule(asset).uri)] as const));
+      if (disposed || !host.current) return;
+      const images = new Map(entries);
+      const map = new maplibregl.Map({
+        container: host.current as unknown as HTMLElement,
+        style: buildBaseStyle(webSchema) as any,
+        center: motion.coordinate, zoom: 16.1, minZoom: 14, maxZoom: 18.5,
+        dragRotate: false, pitchWithRotate: false, touchPitch: false,
+        attributionControl: { compact: true },
+      });
+      mapRef.current = map;
+      (window as any).__plantdexMap = map; // dev-preview hook for visual checks
+      map.touchZoomRotate.disableRotation();
+      const supply = (name: string) => { const data = images.get(name); if (data && !map.hasImage(name)) map.addImage(name, data, { pixelRatio: PATTERN_SCALE }); };
+      map.on('styleimagemissing', (e: { id: string }) => supply(e.id));
+      map.on('load', () => {
+        images.forEach((_, name) => supply(name));
+        const { grid: g, selectedId: sel } = live.current;
+        map.addSource(HEX_SOURCE, { type: 'geojson', data: g.cells as any });
+        map.addSource(QUEST_SOURCE, { type: 'geojson', data: g.quests as any });
+        map.addSource(DISCOVERY_SOURCE, { type: 'geojson', data: g.discoveries as any });
+        [...lowerHexLayers(), ...animatedHexLayers(0), ...selectionLayers(sel), ...markerLayers()].forEach((l) => map.addLayer(l as any));
+        map.on('click', (e: { point: MapLibre.PointLike }) => {
+          const hit = map.queryRenderedFeatures(e.point, { layers: ['hex-hit'] })[0];
+          const id = hit?.properties?.id as string | undefined;
+          if (id) live.current.select(id);
+        });
+        let tick = 0;
+        timer = setInterval(() => {
+          tick += 1;
+          animatedHexLayers(tick).forEach((l) => { Object.entries(l.paint ?? {}).forEach(([k, v]) => { if (k === 'line-dasharray' || k === 'line-opacity') map.setPaintProperty(l.id, k, v as any); }); });
+        }, 110);
+      });
+    })();
+    return () => { disposed = true; if (timer) clearInterval(timer); mapRef.current?.remove(); mapRef.current = null; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    (map.getSource(HEX_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.cells as any);
+    (map.getSource(QUEST_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.quests as any);
+    (map.getSource(DISCOVERY_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.discoveries as any);
+  }, [grid]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    selectionLayers(selectedId).forEach((l) => { if (l.filter) map.setFilter(l.id, l.filter); });
+  }, [selectedId]);
+
+  useEffect(() => { mapRef.current?.easeTo({ center: motion.coordinate, duration: 900 }); }, [motion.coordinate]);
+
   return <View style={styles.world}>
-    <Svg style={[StyleSheet.absoluteFill, crispSvg]} viewBox={`0 0 ${WORLD_W} ${WORLD_H}`} preserveAspectRatio="xMidYMid slice">
-      <G>{ground}</G>
-      <G>{glints[tick % 2]}</G>
-      <G>{props}</G>
-      {world.sparkles.map((s, i) => <G key={i} transform={`translate(${s.x} ${s.y + ((tick + i) % 2 ? -4 : 0)})`}>{draw(sparkle, 's')}</G>)}
-    </Svg>
-    <View style={styles.locate}><PixelBox padding={5} fill={px.cream}><PixelIcon name="locate" size={22} color={px.ink} /></PixelBox></View>
+    <View ref={host} style={styles.host} />
+    <HexReadout cell={selected} />
   </View>;
 }
 
-const styles = StyleSheet.create({ world: { ...StyleSheet.absoluteFill, backgroundColor: '#9ED66B' }, locate: { position: 'absolute', right: 14, top: 118 } });
+const styles = StyleSheet.create({ host: { width: '100%', height: '100%' }, world: { ...StyleSheet.absoluteFill, backgroundColor: '#B8D77C' } });

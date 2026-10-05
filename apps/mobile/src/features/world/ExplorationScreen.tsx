@@ -46,10 +46,12 @@ export function ExplorationScreen() {
             </Pressable>;
           })}</View>
         </PixelBox>}
-        <PixelBox style={styles.gap} padding={8}>
-          <View style={styles.progressTop}><View><Text style={styles.eyebrow}>{selected.name.toUpperCase()}</Text><Text style={styles.cardTitle}>Mossy Trail</Text></View><Text style={[styles.amount, { color: selected.accent }]}>62%</Text></View>
-          <View style={{ marginTop: 8 }}><PixelBar value={0.62} color={selected.accent} segments={20} /></View>
-          <Text style={styles.caption}>38 discoveries until your next skin</Text>
+        <PixelBox style={styles.gap} padding={5} t={2}>
+          <View style={styles.readout}>
+            <Text numberOfLines={1} style={styles.eyebrow}>{selected.name.toUpperCase()}</Text>
+            <View style={{ flex: 1 }}><PixelBar value={0.62} color={selected.accent} segments={14} /></View>
+            <Text style={[styles.amount, { color: selected.accent }]}>62%</Text>
+          </View>
         </PixelBox>
         <PixelBox padding={4} style={styles.navBox} fill={px.cream}>
           <View style={styles.nav}>{navItems.map((item) => {
@@ -75,7 +77,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: pixelFont, fontSize: 17, color: px.ink, lineHeight: 18 }, level: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 0.6, color: px.inkSoft },
   weather: { width: 38, alignItems: 'center' }, weatherText: { fontFamily: pixelFont, fontSize: 13, color: px.ink, marginTop: 2 },
   eyebrow: { fontFamily: pixelFont, fontSize: 10, letterSpacing: 1, color: px.inkSoft }, cardTitle: { fontFamily: pixelFont, fontSize: 20, color: px.ink, marginTop: 1 },
-  amount: { fontFamily: pixelFont, fontSize: 22 }, progressTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  readout: { flexDirection: 'row', alignItems: 'center', gap: 8 }, amount: { fontFamily: pixelFont, fontSize: 16 }, progressTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   caption: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft, marginTop: 7 },
   navBox: {}, nav: { flexDirection: 'row' }, navSlot: { flex: 1 }, navActive: { alignSelf: 'stretch' },
   navItem: { alignItems: 'center', gap: 3, paddingVertical: 4, paddingHorizontal: 2 }, navText: { fontFamily: pixelFont, fontSize: 9, letterSpacing: 0.4, color: px.inkSoft },

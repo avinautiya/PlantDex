@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { PlayerMotion } from './usePlayerMotion.native';
 
-const demo: PlayerMotion = { coordinate: [-96.8236, 33.1507], heading: 18, speed: 0.55, isLive: false };
+/** Dev preview: `?lat=..&lng=..` places the player anywhere to check different surroundings. */
+function startCoordinate(): [number, number] {
+  const q = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+  const lat = parseFloat(q.get('lat') ?? ''), lng = parseFloat(q.get('lng') ?? '');
+  return Number.isFinite(lat) && Number.isFinite(lng) ? [lng, lat] : [-96.8236, 33.1507];
+}
+const start = startCoordinate();
+const demo: PlayerMotion = { coordinate: start, heading: 18, speed: 0.55, isLive: false };
 /** Browser workbench animation. Native builds receive actual GPS speed + heading. */
 export function usePlayerMotion() {
   const [motion, setMotion] = useState(demo);

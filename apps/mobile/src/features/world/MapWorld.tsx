@@ -39,7 +39,7 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
   const camera = useMemo(() => motion.coordinate, [motion.coordinate]);
   const pick = (event: PressEvent) => { const id = (event.features[0]?.properties as { id?: string } | undefined)?.id; if (id) select(id); };
 
-  if (!mapboxToken || mapboxToken.includes('your-public')) return <View style={styles.missing}><Text style={styles.missingTitle}>Map connection needed</Text><Text style={styles.missingText}>Add your public Mapbox token to show live terrain.</Text></View>;
+  if (!mapboxToken || !/^pk\.[\w-]{30,}/.test(mapboxToken)) return <View style={styles.missing}><Text style={styles.missingTitle}>Map connection needed</Text><Text style={styles.missingText}>Add your public Mapbox token to show live terrain.</Text></View>;
   return <View style={StyleSheet.absoluteFill}>
     <MapView style={StyleSheet.absoluteFill} styleJSON={baseStyleJSON} logoEnabled={false} compassEnabled={false} scaleBarEnabled={false} rotateEnabled={false} pitchEnabled={false}>
       <Images images={patternImages as any} />

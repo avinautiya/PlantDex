@@ -4,6 +4,7 @@ import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
 import { PixelIcon, type IconName } from '../../components/PixelIcon';
 import { crispImage, pixelFont, pixelFontRegular, px } from '../../design/pixel';
+import { DexScreen } from '../dex/DexScreen';
 import { MapWorld } from './MapWorld';
 import { AVATARS, type AvatarId, PlayerAvatar } from './PlayerAvatar';
 import { usePlayerMotion } from './usePlayerMotion';
@@ -20,6 +21,7 @@ export function ExplorationScreen() {
   return <View style={styles.screen}>
     <MapWorld motion={motion} />
     <PlayerAvatar motion={motion} avatarId={avatarId} />
+    {activeNav === 'DEX' && <View style={styles.dexBackdrop} />}
     <SafeAreaView pointerEvents="box-none" style={styles.safe}>
       <View style={styles.topBar}>
         <PixelBox padding={6} style={styles.profileBox}>
@@ -34,6 +36,7 @@ export function ExplorationScreen() {
         </PixelBox>
         <PixelBox padding={6} fill={px.creamDeep}><View style={styles.weather}><PixelIcon name="sun" size={24} color={px.gold} /><Text style={styles.weatherText}>72°</Text></View></PixelBox>
       </View>
+      <View style={styles.middle} pointerEvents="box-none">{activeNav === 'DEX' && <DexScreen accent={selected.accent} />}</View>
       <View>
         {activeNav === 'SKINS' && <PixelBox style={styles.gap} padding={8}>
           <View style={styles.rosterHead}><View><Text style={styles.eyebrow}>LAUNCH ROSTER</Text><Text style={styles.rosterTitle}>Choose your guide</Text></View><View style={styles.count}><Text style={styles.countText}>6</Text></View></View>
@@ -70,7 +73,7 @@ export function ExplorationScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, width: '100%', maxWidth: 430, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#9ED66B' },
   safe: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 12 },
-  gap: { marginBottom: 6 },
+  gap: { marginBottom: 6 }, middle: { flex: 1 }, dexBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B' },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, paddingTop: 8 },
   profileBox: { flex: 1 }, profile: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   portrait: { width: 40, height: 40, overflow: 'hidden' }, portraitSheet: { position: 'absolute', width: 160, height: 80, left: 0, top: 0 },

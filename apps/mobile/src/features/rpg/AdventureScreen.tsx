@@ -11,8 +11,9 @@ import { KIT_LABEL, KIT_OF, kitOptions, rightKit, type Kit } from './befriend';
 import { ActionButton, DPad, useKeyboard } from './Controls';
 import { REGIONS, REGION_ORDER, rollEncounter, shouldEncounter } from './encounter';
 import { itemName } from './items';
-import { WALKABLE, DELTA, MAPS, type Pickup, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, spotter, tileAt, tileKey, walkable, type Scene } from './maps';
+import { WALKABLE, DELTA, MAPS, type GameMap, type Pickup, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, spotter, tileAt, tileKey, walkable, type Scene } from './maps';
 import { decodeDuel } from './duel';
+import { rng, seedOf } from './rng';
 import { guide } from './objective';
 import { makeSpawns, stepSpawns, type Spawn } from './spawns';
 import { QUESTS } from './quests';
@@ -21,7 +22,7 @@ import { advance, afterBattle, choose, evalCond, newRun, type BattleCmd, type Cm
 import { START_POS, applyBattle, befriend, blackout, chooseStarter, giveItem, openTile, ownedSet, setFlag, setParty, spendDew } from './state';
 import { LORE, PROLOGUE } from './story';
 import { fighterOf, foeOf, speciesOf, typeOf } from './stats';
-import { STEP_MS, WorldView } from './WorldView';
+import { STEP_MS, WorldView, type Pop } from './WorldView';
 import type { Dir, RegionId, RpgState } from './types';
 
 type Ctx = { region: RegionId | null; trainerId?: string };
@@ -33,6 +34,11 @@ type Ui =
 
 const sceneOf = (scenes: Scene[], s: RpgState) => scenes.find((x) => evalCond(x.when, s));
 const SPAWN_TTL = 5 * 60 * 1000;
+type Npc = Record<string, { x: number; y: number }>;
+/** The map with wandering people at their current spots. */
+const withNpcs = (m: GameMap, o: Npc): GameMap => (Object.keys(o).length ? { ...m, entities: m.entities.map((e) => (o[e.id] ? { ...e, ...o[e.id] } : e)) } : m);
+const STEPS4: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const SEARCHABLE: Record<string, string> = { B: 'bush', Y: 'hay bale', L: 'log' };
 const objective = (s: RpgState) => QUESTS.vault.objectives.find((o) => evalCond(o.when, s))?.text ?? '';
 
 export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId: AvatarId }) {
@@ -59,6 +65,16 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const bonusRef = useRef<Pickup[]>([]);
   const [toast, setToast] = useState('');
   const [alert, setAlert] = useState<string | null>(null);
+  const npcRef = useRef<Npc>({});
+  const [npcPos, setNpcPos] = useState<Npc>({});
+  const live = (id: string) => withNpcs(MAPS[id], npcRef.current);
+  const [pops, setPops] = useState<Pop[]>([]);
+  const popSeq = useRef(0);
+  const addPop = (x: number, y: number, kind: Pop['kind'], text?: string, color?: string) => {
+    const id = ++popSeq.current;
+    setPops((l) => [...l.slice(-8), { id, x, y, kind, text, color }]);
+    setTimeout(() => setPops((l) => l.filter((q) => q.id !== id)), 1000);
+  };
 
   const [view, setView] = useState({ map: START_POS.map, x: START_POS.x, y: START_POS.y, dir: 'down' as Dir, moving: false, snap: 'init' });
   const [ui, setUiRaw] = useState<Ui>({ k: 'explore' });
@@ -90,6 +106,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     setView({ map, x, y, dir, moving: false, snap: `${map}:${snapN.current}` });
     loadSpawns(map);
     setBonus([]);
+    npcRef.current = {}; setNpcPos({});
     nextEvent.current = Date.now() + 25000;
     commitPos();
   };
@@ -184,16 +201,17 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   // ------------------------------------------------------------ walking
   const collect = (pk: Pickup, dynamic = false) => {
     if (!dynamic) commit((s) => openTile(s, `pk:${pk.id}`));
-    if (pk.kind === 'dew') { commit((s) => ({ ...s, dew: s.dew + (pk.n ?? 20) })); showToast(`+${pk.n ?? 20} dew`); }
-    else if (pk.kind === 'seed') { commit((s) => giveItem(s, 'seed')); showToast('+1 seed pack'); }
-    else if (pk.kind === 'nectar') { commit((s) => giveItem(s, 'nectar')); showToast('+1 nectar'); }
+    if (pk.kind === 'dew') { commit((s) => ({ ...s, dew: s.dew + (pk.n ?? 20) })); addPop(pk.x, pk.y, 'text', `+${pk.n ?? 20} DEW`, '#9FE3FF'); }
+    else if (pk.kind === 'seed') { commit((s) => giveItem(s, 'seed')); addPop(pk.x, pk.y, 'text', '+1 SEED PACK', '#FFE066'); }
+    else if (pk.kind === 'nectar') { commit((s) => giveItem(s, 'nectar')); addPop(pk.x, pk.y, 'text', '+1 NECTAR', '#FF9FC4'); }
     else if (pk.kind === 'lore' && pk.note) {
       commit((s) => setFlag(s, `note${pk.note}`));
       startScript([{ c: 'say', who: 'Torn journal page', text: (LORE[pk.note] ?? [''])[0] }, ...(LORE[pk.note] ?? []).slice(1).map((text) => ({ c: 'say' as const, who: 'Torn journal page', text }))]);
     }
   };
   const afterStep = (mapId: string, x: number, y: number) => {
-    const map = MAPS[mapId], r = sref.current;
+    const map = live(mapId), r = sref.current;
+    if (map.tiles[y]?.[x] === ',') addPop(x, y, 'rustle');
     const pk = pickupAt(map, x, y);
     if (pk && !r.opened.includes(`pk:${pk.id}`)) collect(pk);
     const bp = bonusRef.current.find((q) => q.x === x && q.y === y);
@@ -223,7 +241,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
 
   const move = (dir: Dir) => {
     if (uiRef.current.k !== 'explore' || lock.current) return;
-    const p = posRef.current, map = MAPS[p.map], [dx, dy] = DELTA[dir], r = sref.current, opened = new Set(r.opened);
+    const p = posRef.current, map = live(p.map), [dx, dy] = DELTA[dir], r = sref.current, opened = new Set(r.opened);
     const nx = p.x + dx, ny = p.y + dy;
     if (p.dir !== dir) { posRef.current = { ...p, dir }; setView((v) => ({ ...v, dir })); }
     if (tileAt(map, nx, ny, opened) === 'J') {
@@ -269,11 +287,22 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     startScript([{ c: 'say', who: '', text: `${speciesOf(helper.speciesId).common} clears the ${OBSTACLE_NAME[ch]}!` }]);
   };
 
+  /** Bushes, hay and logs can hide things. Each spot can be searched once a day; what is inside is fixed by the day. */
+  const searchSpot = (mapId: string, x: number, y: number, ch: string) => {
+    const day = new Date().toISOString().slice(0, 10), key = `srch:${mapId}:${x},${y}:${day}`;
+    if (sref.current.opened.includes(key)) { startScript([{ c: 'say', who: '', text: `Nothing more in this ${SEARCHABLE[ch]} today.` }]); return; }
+    commit((s) => ({ ...openTile(s, key), opened: [...openTile(s, key).opened.filter((k) => !k.startsWith('srch:') || k.endsWith(day))] }));
+    const roll = rng(seedOf(key))();
+    if (roll < 0.35) { const n = 10 + Math.floor(roll * 40); commit((s) => ({ ...s, dew: s.dew + n })); addPop(x, y, 'text', `FOUND ${n} DEW`, '#9FE3FF'); }
+    else if (roll < 0.47) { commit((s) => giveItem(s, 'seed')); addPop(x, y, 'text', 'FOUND A SEED PACK', '#FFE066'); }
+    else if (roll < 0.52) { commit((s) => giveItem(s, 'nectar')); addPop(x, y, 'text', 'RARE! NECTAR', '#FF9FC4'); }
+    else addPop(x, y, 'text', 'JUST LEAVES', '#E8F3EA');
+  };
   const interact = () => {
     const u = uiRef.current;
     if (u.k === 'say') return pump();
     if (u.k !== 'explore') return;
-    const p = posRef.current, map = MAPS[p.map], [dx, dy] = DELTA[p.dir], r = sref.current;
+    const p = posRef.current, map = live(p.map), [dx, dy] = DELTA[p.dir], r = sref.current;
     const tx = p.x + dx, ty = p.y + dy, opened = new Set(r.opened);
     const e = entityAt(map, tx, ty, (c) => evalCond(c, r));
     if (e) { const sc = sceneOf(e.scenes, r); if (sc) startScript(sc.run); return; }
@@ -291,13 +320,14 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const it = interactAt(map, tx, ty);
     const ch = tileAt(map, tx, ty, opened);
     if (it) { const sc = sceneOf(it.scenes, r); if (sc) { startScript(sc.run, tileKey(p.map, tx, ty)); return; } }
-    if (ch in OBSTACLE) clearObstacle(p.map, tx, ty, ch);
+    if (ch in OBSTACLE) { clearObstacle(p.map, tx, ty, ch); return; }
+    if (ch in SEARCHABLE) searchSpot(p.map, tx, ty, ch);
   };
 
   // ------------------------------------------------------------ living world
   /** A random happening near the player: dew shower, Blight surge or a rare visitor. */
   const runEvent = (mapId: string) => {
-    const map = MAPS[mapId], r = sref.current, p = posRef.current, reg = REGIONS[map.region as RegionId];
+    const map = live(mapId), r = sref.current, p = posRef.current, reg = REGIONS[map.region as RegionId];
     const taken = new Set([...spawnsRef.current.map((q) => `${q.x},${q.y}`), ...bonusRef.current.map((q) => `${q.x},${q.y}`), `${p.x},${p.y}`]);
     const spots: [number, number][] = [];
     for (let n = 0; n < 60 && spots.length < 6; n++) {
@@ -322,8 +352,27 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     }
   };
   const tick = () => {
-    const u = uiRef.current, p = posRef.current, map = MAPS[p.map];
-    if (u.k !== 'explore' || !map.region || map.indoor || !spawnsRef.current.length) return;
+    const u = uiRef.current, p = posRef.current, base = MAPS[p.map];
+    if (u.k !== 'explore' || base.indoor) return;
+    // people stroll around near their spot
+    const rs = sref.current, op = new Set(rs.opened);
+    const strollers = base.entities.filter((e) => e.wander && evalCond(e.visible, rs));
+    if (strollers.length) {
+      const cur: Npc = { ...npcRef.current };
+      let moved = false;
+      for (const e of strollers) {
+        if (Math.random() > 0.3) continue;
+        const at = cur[e.id] ?? { x: e.x, y: e.y };
+        const [dx, dy] = STEPS4[Math.floor(Math.random() * 4)], nx = at.x + dx, ny = at.y + dy;
+        const lm = withNpcs(base, cur);
+        if (Math.abs(nx - e.x) + Math.abs(ny - e.y) > (e.wander ?? 0) || !walkable(base, nx, ny, op) || (nx === p.x && ny === p.y)) continue;
+        if (entityAt(lm, nx, ny, (c) => evalCond(c, rs)) || exitAt(base, nx, ny) || base.triggers.some((t) => t.x === nx && t.y === ny) || spawnsRef.current.some((q) => q.x === nx && q.y === ny)) continue;
+        cur[e.id] = { x: nx, y: ny }; moved = true;
+      }
+      if (moved) { npcRef.current = cur; setNpcPos(cur); }
+    }
+    const map = live(p.map);
+    if (!map.region || !spawnsRef.current.length) return;
     const r = sref.current;
     if (Date.now() > nextEvent.current) { nextEvent.current = Date.now() + 40000 + Math.random() * 40000; runEvent(p.map); }
     const { list, ambusher } = stepSpawns(spawnsRef.current, { map, opened: new Set(r.opened), player: p, blocked: (x, y) => !!entityAt(map, x, y, (c) => evalCond(c, r)) || !!exitAt(map, x, y), r: Math.random }, walkable);
@@ -367,7 +416,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   }, [ui]);
 
   // ------------------------------------------------------------ render
-  const map = MAPS[view.map];
+  const map = withNpcs(MAPS[view.map], npcPos);
   const show = (c?: Parameters<typeof evalCond>[0]) => evalCond(c, rpg);
   const alive = rpg.party.filter((u) => (rpg.roster.find((c) => c.uid === u)?.hp ?? 0) > 0).length;
   const quest = rpg.started ? objective(rpg) : '';
@@ -381,16 +430,21 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const fe = entityAt(map, fx, fy, (c) => evalCond(c, rpg));
     if (fe) return fe.kind === 'boss' ? `Challenge ${fe.name}` : `Talk to ${fe.name}`;
     if (interactAt(map, fx, fy)) return 'Look';
+    if (tileAt(map, fx, fy, opened) in SEARCHABLE) return `Search the ${SEARCHABLE[tileAt(map, fx, fy, opened)]}`;
     if (tileAt(map, fx, fy, opened) === 'J') return view.dir === 'down' ? 'Hop down the ledge' : 'Ledge: hop down only';
     const ft = tileAt(map, fx, fy, opened);
     if (ft in OBSTACLE) { const need = OBSTACLE[ft]; const has = rpg.roster.some((c) => typeOf(c.speciesId) === need); return has ? `Clear ${OBSTACLE_NAME[ft]}` : `${OBSTACLE_NAME[ft]}: needs a ${need} plant`; }
     return '';
   })();
   const outdoorsRegion = !!map.region && !map.indoor;
+  const treasure: { x: number; y: number }[] = [];
+  map.tiles.forEach((row, ty) => [...row].forEach((c, tx) => { if ((c === 'C' && !opened.has(tileKey(map.id, tx, ty))) || (c === 'U' && !rpg.flags.pump_off)) treasure.push({ x: tx, y: ty }); }));
+  const loot = [...pickups, ...treasure];
+  const nearest = loot.reduce<{ x: number; y: number; d: number } | null>((best, q) => { const d = Math.abs(q.x - view.x) + Math.abs(q.y - view.y); return !best || d < best.d ? { x: q.x, y: q.y, d } : best; }, null);
 
   return (
     <View style={styles.root}>
-      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={opened} restored={rpg.restored} show={show} alert={alert} spawns={spawns} pickups={pickups} marker={g ? { x: g.x, y: g.y } : null} />
+      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={opened} restored={rpg.restored} show={show} alert={alert} treasure={treasure} pops={pops} spawns={spawns} pickups={pickups} marker={g ? { x: g.x, y: g.y } : null} />
 
       {ui.k !== 'title' && (
         <View style={styles.hud} pointerEvents="box-none">
@@ -405,9 +459,13 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
                 </View>
               )}
               <View style={styles.goRow}>
-                {outdoorsRegion && <><View style={[styles.dot, { backgroundColor: '#3FD07A' }]} /><Text style={styles.hudSub}>friend</Text><View style={[styles.dot, { backgroundColor: '#E0533F', marginLeft: 6 }]} /><Text style={styles.hudSub}>fight</Text><Text style={styles.hudSub}>  ·  </Text></>}
+                {outdoorsRegion && <><View style={[styles.dot, { backgroundColor: '#3FD07A' }]} /><Text style={styles.hudSub}>friend</Text><View style={[styles.dot, { backgroundColor: '#E0533F', marginLeft: 6 }]} /><Text style={[styles.hudSub, { marginRight: 8 }]}>fight</Text></>}
                 <Text style={styles.hudSub}>TEAM {alive}/{rpg.party.length} · DEW {rpg.dew}</Text>
               </View>
+              {nearest && <View style={styles.goRow}>
+                <Svg width={12} height={12} viewBox="-6 -6 12 12" style={{ transform: [{ rotate: `${(Math.atan2(nearest.y - view.y, nearest.x - view.x) * 180) / Math.PI}deg` }] }}><Polygon points="6,0 -5,-5 -5,5" fill="#2F7FB5" /></Svg>
+                <Text style={styles.hudSub}>{loot.length} {loot.length === 1 ? 'ITEM' : 'ITEMS'} HERE · NEAREST {nearest.d} STEPS</Text>
+              </View>}
             </PixelBox>
           </View>
           <Btn label="MENU" onPress={onMenu} fill={px.creamDeep} color={px.ink} />
@@ -418,7 +476,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
         <View style={styles.focus} pointerEvents="none"><PixelBox t={2} depth={1} padding={4} fill={toast ? '#FFF3D2' : px.cream}><Text style={styles.hudSub}>{toast || `A: ${focus}`}</Text></PixelBox></View>
       ) : null}
       {ui.k === 'explore' && (
-        <View style={styles.controls} pointerEvents="box-none">
+        <View style={[styles.controls, { opacity: 0.88 }]} pointerEvents="box-none">
           <DPad onMove={onMove} />
           <ActionButton label="A" onPress={onAct} fill={accent} />
         </View>

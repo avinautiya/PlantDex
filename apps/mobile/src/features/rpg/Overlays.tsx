@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { decodeDuel, encodeDuel } from './duel';
 import { PixelBar } from '../../components/PixelBar';
@@ -144,15 +145,60 @@ function FighterCard({ f, tag, small }: { f: Fighter; tag?: string; small?: bool
 export type BattleUi = { b: Battle; switching: boolean; reward?: Reward; region: string; canRun: boolean; recommended?: number };
 
 /** Sprites facing off on a pixel meadow. */
-function Stage({ foeSprite, allySprite, boss }: { foeSprite: string; allySprite: string; boss: boolean }) {
+type Hit = { n: number; dmg: number; heal: boolean };
+/** One fighter on the stage: lunges when attacking, shakes and flashes when hit, sinks when it faints. */
+function StageSprite({ speciesId, size, hit, lunge, dir, fainted }: { speciesId: string; size: number; hit: Hit; lunge: number; dir: 1 | -1; fainted: boolean }) {
+  const shake = useSharedValue(0), flash = useSharedValue(0), push = useSharedValue(0), sink = useSharedValue(0), pop = useSharedValue(1);
+  useEffect(() => {
+    if (!hit.n) return;
+    if (hit.heal) { pop.value = 0; pop.value = withTiming(1, { duration: 900 }); return; }
+    shake.value = withSequence(withTiming(-6, { duration: 50 }), withTiming(6, { duration: 50 }), withTiming(-4, { duration: 50 }), withTiming(4, { duration: 50 }), withTiming(0, { duration: 50 }));
+    flash.value = withSequence(withTiming(0.85, { duration: 60 }), withTiming(0, { duration: 260 }));
+    pop.value = 0; pop.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.quad) });
+  }, [hit, shake, flash, pop]);
+  useEffect(() => { if (!lunge) return; push.value = withSequence(withTiming(dir * 18, { duration: 90 }), withTiming(0, { duration: 160 })); }, [lunge, dir, push]);
+  useEffect(() => { sink.value = withTiming(fainted ? 1 : 0, { duration: 450 }); }, [fainted, sink]);
+  const body = useAnimatedStyle(() => ({ opacity: 1 - sink.value * 0.75, transform: [{ translateX: shake.value + push.value }, { translateY: sink.value * 22 }] }));
+  const white = useAnimatedStyle(() => ({ opacity: flash.value }));
+  const num = useAnimatedStyle(() => ({ opacity: pop.value < 1 ? 1 - pop.value * pop.value : 0, transform: [{ translateY: -pop.value * 34 }] }));
+  return <View>
+    <Animated.View style={body}>
+      <PlantSprite species={speciesOf(speciesId)} size={size} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', borderRadius: size }, white]} />
+    </Animated.View>
+    {hit.n > 0 && <Animated.View pointerEvents="none" style={[s.abs, { top: 0, left: 0, right: 0, alignItems: 'center' }, num]}><Text style={[s.dmg, hit.heal && { color: '#7BE07B' }]}>{hit.heal ? `+${hit.dmg}` : `-${hit.dmg}`}</Text></Animated.View>}
+  </View>;
+}
+
+function Stage({ foeSprite, allySprite, boss, foeHit, allyHit, foeFainted, allyFainted }: { foeSprite: string; allySprite: string; boss: boolean; foeHit: Hit; allyHit: Hit; foeFainted: boolean; allyFainted: boolean }) {
+  const intro = useSharedValue(0);
+  useEffect(() => { intro.value = withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }); }, [intro]);
+  const zoom = useAnimatedStyle(() => ({ transform: [{ scale: 1.25 - intro.value * 0.25 }] }));
+  const wash = useAnimatedStyle(() => ({ opacity: 1 - intro.value }));
   return (
     <View style={s.stage}>
+      <Animated.View style={[StyleSheet.absoluteFill, zoom]}>
       <View style={s.sky} />
       <View style={[s.ground, { top: 56, right: 18, width: 120 }]} /><View style={[s.ground, { bottom: 10, left: 18, width: 140 }]} />
-      <View style={[s.abs, { top: boss ? -4 : 6, right: boss ? 14 : 32 }]}><PlantSprite species={speciesOf(foeSprite)} size={boss ? 112 : 88} /></View>
-      <View style={[s.abs, { bottom: 18, left: 34 }]}><PlantSprite species={speciesOf(allySprite)} size={96} /></View>
+      <View style={[s.abs, { top: boss ? -4 : 6, right: boss ? 14 : 32 }]}><StageSprite speciesId={foeSprite} size={boss ? 112 : 88} hit={foeHit} lunge={allyHit.heal ? 0 : allyHit.n} dir={-1} fainted={foeFainted} /></View>
+      <View style={[s.abs, { bottom: 18, left: 34 }]}><StageSprite speciesId={allySprite} size={96} hit={allyHit} lunge={foeHit.heal ? 0 : foeHit.n} dir={1} fainted={allyFainted} /></View>
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF' }, wash]} />
     </View>
   );
+}
+
+/** Watches a fighter's HP between renders and reports hits and heals as events. */
+function useHits(uid: string, hp: number): Hit {
+  const last = useRef({ uid, hp });
+  const [hit, setHit] = useState<Hit>({ n: 0, dmg: 0, heal: false });
+  useEffect(() => {
+    const prev = last.current;
+    last.current = { uid, hp };
+    if (prev.uid !== uid || prev.hp === hp) return;
+    setHit((h) => ({ n: h.n + 1, dmg: Math.abs(prev.hp - hp), heal: hp > prev.hp }));
+  }, [uid, hp]);
+  return hit;
 }
 
 export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { ui: BattleUi; accent: string; onAct: (a: Act) => void; onSwitchOpen: (open: boolean) => void; onRun: () => void; onEnd: () => void }) {
@@ -160,11 +206,12 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
   const me = b.allies[b.active], foe = b.foes[b.foe];
   const over = b.phase !== 'choose';
   const full = me.hp >= me.maxHp;
+  const foeHit = useHits(foe.uid, foe.hp), allyHit = useHits(me.uid, me.hp);
   return (
     <ScrollView style={s.battle} contentContainerStyle={{ gap: 6, flexGrow: 1 }} showsVerticalScrollIndicator={false}>
       <Text style={s.eyebrowL}>{ui.region.toUpperCase()}{b.friendly ? ' · FRIENDLY SPAR' : b.boss ? ' · BLIGHT LORD' : ' · BLIGHT'}{ui.recommended ? ` · RECOMMENDED LV ${ui.recommended}` : ''}{b.foes.length > 1 ? ` · FOE ${b.foe + 1}/${b.foes.length}` : ''}</Text>
       <FighterCard f={foe} tag={b.boss ? 'BOSS' : b.friendly ? undefined : 'BLIGHT'} small />
-      <Stage foeSprite={foe.speciesId} allySprite={me.speciesId} boss={b.boss} />
+      <Stage foeSprite={foe.speciesId} allySprite={me.speciesId} boss={b.boss} foeHit={foeHit} allyHit={allyHit} foeFainted={foe.hp <= 0} allyFainted={me.hp <= 0} />
       <View style={s.log}>{b.log.slice(-3).map((l, i) => <Text key={i} style={s.logLine}>{l}</Text>)}</View>
       <FighterCard f={me} small />
       <View style={{ flex: 1 }} />
@@ -295,6 +342,7 @@ const s = StyleSheet.create({
   eyebrowL: { fontFamily: pixelFontRegular, fontSize: 14, letterSpacing: 1, color: '#9DB8A5' },
   stage: { height: 135, backgroundColor: '#BFE6A0', overflow: 'hidden', borderWidth: 3, borderColor: px.ink }, sky: { position: 'absolute', left: 0, right: 0, top: 0, height: 70, backgroundColor: '#CDEBF2' },
   ground: { position: 'absolute', height: 14, backgroundColor: '#8FCB62' }, abs: { position: 'absolute' },
+  dmg: { fontFamily: pixelFont, fontSize: 22, color: '#FFFFFF', textShadowColor: '#14231B', textShadowRadius: 0, textShadowOffset: { width: 2, height: 2 } },
   log: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }, logLine: { fontFamily: pixelFontRegular, fontSize: 15, color: '#E8F3EA', lineHeight: 19 }, menu: { gap: 0 }, moveGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, moveCell: { width: '48.5%' }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 1 },
   herb: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginVertical: 3 }, herbCell: { width: 64, alignItems: 'center', borderWidth: 2, paddingVertical: 2, backgroundColor: '#FFF8E6' }, herbName: { fontFamily: pixelFont, fontSize: 12, color: px.ink, marginTop: 1 }, herbForm: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft },
   code: { fontFamily: pixelFontRegular, fontSize: 13, color: px.ink, backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 }, input: { fontFamily: pixelFontRegular, fontSize: 13, color: px.ink, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 },

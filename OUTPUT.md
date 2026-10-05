@@ -122,7 +122,15 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
   - DEX decluttered: header "6 of 41 found"; 4 filters that fit (ALL, FOUND, TO FIND, IN SEASON); cards = sprite + name + at most one tag (NEW / IN SEASON); entry buttons "I FOUND IT" / CLOSE, then REAL PHOTOS / SHARE TO iNAT.
   - SCAN simplified: tabs LOG / MY LOGS / HELP ID; plant picker defaults to IN SEASON NOW (search looks at all); after picking: match text, "HOW TO BE SURE" expander, HOW SURE (3 buttons), big SUBMIT. Stage/count/note/photo moved into an optional ADD DETAILS panel. Safety rules (Field Code) are a link at the bottom.
   - Adventure: D-pad keys 56px drawn with SVG triangles (arrow characters can render as emoji on iOS), A button 76px; HUD reduced to 3 lines; battle stage 135px, actions GUARD/HEAL/SEED/NECTAR in one row, battle view scrolls if needed.
-- Still stationary: town NPCs, trainers, bosses. Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
+- **Life and game feel** (owner: "cannot find the objects", "static frame", "not fun"):
+  - One shared reanimated clock (`t` in WorldView) drives idle motion: NPC bob + random glance flips (`EntityView`), pickups bob, objective marker bounces.
+  - Wandering NPCs (`Entity.wander`, hub villagers + habitat wanderers): AdventureScreen `tick` moves them within range; positions live in `npcRef`/`npcPos` and are merged via `withNpcs` so talking, collisions and sight all use real positions. Reset on map change.
+  - Findability: every pickup and unopened chest / feed valve gets a pulsing `Glow` + twinkling `Sparkle`; HUD radar "N ITEMS HERE · NEAREST X STEPS" with an arrow; D-pad 88% opaque.
+  - Fireflies (`Firefly`) on every outdoor map; butterflies unchanged.
+  - Juice: tall-grass rustle leaves and floating "+20 DEW" pops (`Pop`/`PopView`, `addPop`).
+  - Battle: stage zooms in from a white flash; attacker lunges; defender shakes + flashes; floating damage/heal numbers; fainted plant sinks (`StageSprite`, `useHits` in Overlays).
+  - Hidden items: press A on bushes, hay bales and logs (`SEARCHABLE`, `searchSpot`): seeded by spot+day (35% dew, 12% seed pack, 5% nectar), once per spot per day (opened key `srch:map:x,y:YYYY-MM-DD`, older days pruned).
+- Still stationary: trainers and bosses (by design, so sight lines stay fair). Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
 
 ## Status and honest limits
 - The new visuals (rings, pickups, scenery art, marker, HUD crowding) were **not seen in a screenshot**. Verify them first at 375x812.

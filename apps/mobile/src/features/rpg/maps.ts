@@ -31,6 +31,8 @@ export type Entity = {
   region?: RegionId;
   /** Everbloom Co. uniform (red cap). */
   crew?: boolean;
+  /** Strolls within this many tiles of where it stands. */
+  wander?: number;
 };
 export type Exit = { x: number; y: number; to: string; tx: number; ty: number; dir: Dir; when?: Cond; deny?: Cmd[] };
 export type Interact = { x: number; y: number; scenes: Scene[] };
@@ -91,6 +93,7 @@ function hub(): GameMap {
     npc('gardener', 'Gardener Reed', 'rabbit', 4, 9),
     npc('kid', 'Little Moss', 'otter', 8, 11),
   ];
+  m.entities.forEach((e) => { if (['villager1', 'villager2', 'camper', 'gardener', 'kid'].includes(e.id)) e.wander = 3; });
   m.exits = [
     { x: 12, y: 4, to: 'hall', tx: 6, ty: 8, dir: 'up' },
     { x: 18, y: 3, to: 'library', tx: 6, ty: 7, dir: 'up' },
@@ -278,7 +281,7 @@ function region(reg: Region): Built {
   place({ id: `${reg.id}-guide`, kind: 'npc', name: reg.id === 'prairie' ? 'Ranger Sol' : reg.id === 'timbers' ? 'Ranger Lark' : reg.id === 'creek' ? 'Reed' : 'Clerk Dot', avatar: pick(r, AVATARS), scenes: scenes(`${reg.id}-guide`).length ? scenes(`${reg.id}-guide`) : [{ run: [{ c: 'say', who: 'Ranger Lark', text: tipLine(reg, r) }] }], region: reg.id }, h - 6, -1);
   const names = TRAINER_NAMES[reg.id];
   // two wanderers with a word about the habitat
-  [Math.round(h * 0.88), Math.round(h * 0.28)].forEach((yy, i) => place({ id: `${reg.id}-wander-${i}`, kind: 'npc', name: WANDERERS[reg.id][i].name, avatar: pick(r, AVATARS), scenes: scenes(`${reg.id}-wander-${i}`).length ? scenes(`${reg.id}-wander-${i}`) : [{ run: [{ c: 'say', who: WANDERERS[reg.id][i].name, text: WANDERERS[reg.id][i].line }] }], region: reg.id }, yy, i === 0 ? 1 : -1));
+  [Math.round(h * 0.88), Math.round(h * 0.28)].forEach((yy, i) => place({ id: `${reg.id}-wander-${i}`, kind: 'npc', wander: 3, name: WANDERERS[reg.id][i].name, avatar: pick(r, AVATARS), scenes: scenes(`${reg.id}-wander-${i}`).length ? scenes(`${reg.id}-wander-${i}`) : [{ run: [{ c: 'say', who: WANDERERS[reg.id][i].name, text: WANDERERS[reg.id][i].line }] }], region: reg.id }, yy, i === 0 ? 1 : -1));
   [Math.round(h * 0.78), Math.round(h * 0.58), Math.round(h * 0.36)].forEach((yy, i) => {
     // the ranger nearest the entrance is a gentle opener: two plants at the bottom of the level range
     const party = (i === 0 ? [0, 1] : [0, 1, 2]).map(() => ({ speciesId: pick(r, reg.natives), level: i === 0 ? between(r, reg.levels[0], reg.levels[0] + 1) : between(r, reg.levels[0] + 1, reg.levels[1] + 1) }));

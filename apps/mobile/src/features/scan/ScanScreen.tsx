@@ -13,7 +13,9 @@ import { judge } from '../game/verify';
 import { FieldCode } from './FieldCode';
 import { NicheForm } from './NicheForm';
 import type { NicheLog } from '../game/fieldSave';
-import { canPickPhoto, pickPhoto } from './photo';
+import { canPickPhoto, pickPhoto, type Photo } from './photo';
+import { evidence, evidencePoints, STRONG, FAIR } from '../game/evidence';
+import { useNearby } from '../field/NearbyProvider';
 import { saveText } from './saveFile';
 
 type Seg = 'LOG' | 'JOURNAL' | 'VERIFY';
@@ -40,14 +42,15 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
   const [query, setQuery] = useState('');
   const [seasonOnly, setSeasonOnly] = useState(true);
   const [more, setMore] = useState(false);
-  const [marks, setMarks] = useState(false);
+  const [seen, setSeen] = useState<ReadonlySet<number>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
   const [confidence, setConfidence] = useState<Confidence>('sure');
   const [cultivated, setCultivated] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
   const [abundance, setAbundance] = useState<Abundance>('one');
   const [note, setNote] = useState('');
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const { nearbySci } = useNearby();
   const [result, setResult] = useState<LogResult | null>(null);
   const [niche, setNiche] = useState<null | 'search' | 'mystery'>(null);
   const [nicheDone, setNicheDone] = useState<NicheLog | null>(null);
@@ -56,7 +59,7 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
   // searching always looks at every plant; otherwise start with what is actually out right now
   const list = useMemo(() => SPECIES.filter((s) => (q ? true : !seasonOnly || s.season.includes(month)) && (!q || s.common.toLowerCase().includes(q) || s.sci.toLowerCase().includes(q))), [seasonOnly, q, month]);
   const sp: Species | undefined = picked ? bySp(picked) : undefined;
-  const reset = () => { setNiche(null); setNicheDone(null); setMore(false); setMarks(false); setPicked(null); setConfidence('sure'); setCultivated(false); setStage(null); setAbundance('one'); setNote(''); setPhoto(null); setResult(null); setQuery(''); };
+  const reset = () => { setNiche(null); setNicheDone(null); setMore(false); setSeen(new Set()); setPicked(null); setConfidence('sure'); setCultivated(false); setStage(null); setAbundance('one'); setNote(''); setPhoto(null); setResult(null); setQuery(''); };
 
   if (nicheDone) {
     return <View>
@@ -93,7 +96,9 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
     </View>;
   }
 
-  const preview = sp ? sightingPoints(sp, !entries[sp.id], { photo: !!photo, cultivated }) : 0;
+  const ev = sp ? evidence({ species: sp, month, nearby: nearbySci, marksChecked: seen.size, marksTotal: sp.marks.length, photo: !photo ? 'none' : photo.fresh ? 'fresh' : 'old' }) : null;
+  const preview = sp && ev ? evidencePoints(sightingPoints(sp, !entries[sp.id], { photo: !!photo, cultivated }), ev) : 0;
+  const tierColor = !ev ? px.inkSoft : ev.tier === 'strong' ? '#2F8A4A' : ev.tier === 'fair' ? '#C98A1B' : '#B0392A';
   return <View>
     <Section n="1" title="WHAT DID YOU SEE?">
       {!sp ? <>
@@ -102,7 +107,7 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
           <View style={{ flex: 1 }}><PixelChip accent={accent} label="IN SEASON NOW" on={seasonOnly} onPress={() => setSeasonOnly(true)} /></View>
           <View style={{ flex: 1 }}><PixelChip accent={accent} label="ALL PLANTS" on={!seasonOnly} onPress={() => setSeasonOnly(false)} /></View>
         </View>}
-        <View style={styles.grid}>{list.map((s) => <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Pick ${s.common}`} onPress={() => setPicked(s.id)} style={styles.cand}>
+        <View style={styles.grid}>{list.map((s) => <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Pick ${s.common}`} onPress={() => { setPicked(s.id); setSeen(new Set()); }} style={styles.cand}>
           <PixelBox t={2} depth={1} padding={2} fill={px.cream}><View style={{ alignItems: 'center' }}><PlantSprite species={s} size={44} /><Text numberOfLines={2} style={styles.candName}>{s.common}</Text></View></PixelBox>
         </Pressable>)}</View>
         {list.length === 0 && <Text style={styles.small}>No match in PlantDex.</Text>}
@@ -122,22 +127,45 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
         <Text style={styles.label}>DOES IT LOOK LIKE THIS?</Text>
         <Text style={styles.body}>{sp.look}</Text>
         {sp.hazard && <Text style={[styles.body, { color: '#B0392A' }]}>Careful: {sp.hazard}</Text>}
-        <Pressable onPress={() => setMarks((m) => !m)} accessibilityRole="button" accessibilityLabel="Field marks"><Text style={[styles.link, { color: accent }]}>{marks ? 'HIDE DETAILS' : 'HOW TO BE SURE'}</Text></Pressable>
-        {marks && <>{sp.marks.map((m, i) => <Text key={i} style={styles.bullet}>- {m}</Text>)}{sp.lookalike && <Text style={[styles.body, { color: px.inkSoft }]}>Look-alikes: {sp.lookalike}</Text>}</>}
+        <Text style={styles.label}>TICK WHAT YOU CAN SEE</Text>
+        {sp.marks.map((m, i) => { const on = seen.has(i); return <Pressable key={i} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={m} onPress={() => setSeen((cur) => { const n = new Set(cur); if (n.has(i)) n.delete(i); else n.add(i); return n; })} style={styles.markRow}>
+          <View style={[styles.check, on && { backgroundColor: accent }]}>{on && <View style={styles.tick} />}</View>
+          <Text style={[styles.body, { flex: 1, marginTop: 0 }]}>{m}</Text>
+        </Pressable>; })}
+        {sp.lookalike && <Text style={[styles.small, { marginTop: 6 }]}>Look-alikes: {sp.lookalike}</Text>}
       </>}
     </Section>
 
-    {sp && <>
-      <Section n="2" title="HOW SURE ARE YOU?">
+    {sp && ev && <>
+      <Section n="2" title="PROVE IT">
+        <View style={styles.rowC}>
+          <Text style={[styles.evScore, { color: tierColor }]}>{ev.score}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cardTitle, { color: tierColor }]}>{ev.tier === 'strong' ? 'STRONG EVIDENCE' : ev.tier === 'fair' ? 'FAIR EVIDENCE' : 'WEAK EVIDENCE'}</Text>
+            <View style={styles.evBar}><View style={[styles.evFill, { width: `${ev.score}%`, backgroundColor: tierColor }]} /><View style={[styles.evMark, { left: `${FAIR}%` }]} /><View style={[styles.evMark, { left: `${STRONG}%` }]} /></View>
+          </View>
+        </View>
+        {ev.parts.map((pt) => <View key={pt.key} style={styles.evRow}>
+          <View style={[styles.check, pt.got >= pt.max && { backgroundColor: '#2F8A4A' }, pt.got > 0 && pt.got < pt.max && { backgroundColor: '#E8C65A' }]}>{pt.got > 0 && <View style={styles.tick} />}</View>
+          <View style={{ flex: 1 }}><Text style={[styles.body, { marginTop: 0 }]}>{pt.label} <Text style={styles.small}>+{pt.got}/{pt.max}</Text></Text>{pt.got < pt.max && <Text style={styles.small}>{pt.tip}</Text>}</View>
+        </View>)}
+        <View style={[styles.rowC, { marginTop: 8 }]}>
+          {photo && <Image source={{ uri: photo.uri }} style={styles.thumb} accessibilityLabel="Photo preview" />}
+          <Btn flex label={photo ? 'RETAKE PHOTO' : 'TAKE A PHOTO  +30'} onPress={async () => { const u = await pickPhoto(); if (u) setPhoto(u); }} fill={photo ? px.creamDeep : accent} color={photo ? px.ink : '#FFFFFF'} disabled={!canPickPhoto} />
+        </View>
+        <Text style={styles.small}>{ev.tier === 'strong' ? 'Strong evidence is confirmed at once and earns +10.' : ev.tier === 'fair' ? 'Fair evidence: half the points now, the rest when the community confirms.' : 'Weak evidence earns half and goes to the community to check.'}</Text>
+      </Section>
+
+      <Section n="3" title="HOW SURE ARE YOU?">
         <View style={styles.twoUp}>{(['sure', 'likely', 'unsure'] as Confidence[]).map((c) => <View key={c} style={{ flex: 1 }}><PixelChip accent={accent} label={CONF_LABEL[c]} on={confidence === c} onPress={() => setConfidence(c)} /></View>)}</View>
         <Text style={styles.small}>Not sure is fine. The community helps check.</Text>
       </Section>
 
-      <Btn label={`SUBMIT  +${preview} PTS`} fill={accent} onPress={() => { const r = submitObservation({ speciesId: sp.id, confidence, stage, cultivated, abundance, note, photoUri: photo }); if (r.ok) setResult(r); }} />
+      <Btn label={`SUBMIT  +${preview} PTS`} fill={accent} onPress={() => { const r = submitObservation({ speciesId: sp.id, confidence, stage, cultivated, abundance, note, photoUri: photo?.uri ?? null, evidence: ev }); if (r.ok) setResult(r); }} />
       <Text style={[styles.small, { textAlign: 'center', marginBottom: 8, color: '#C9E3CF' }]}>{liveLocation ? `Logged at your block (${cellTag(originId)})` : `Demo mode · block ${cellTag(selectedCellId)}`}</Text>
 
       <Pressable onPress={() => setMore((m) => !m)} accessibilityRole="button" accessibilityLabel="Optional details">
-        <PixelBox padding={8} style={styles.gap} fill={px.creamDeep}><Text style={styles.moreText}>{more ? 'HIDE DETAILS' : 'ADD DETAILS (OPTIONAL) · PHOTO +5'}</Text></PixelBox>
+        <PixelBox padding={8} style={styles.gap} fill={px.creamDeep}><Text style={styles.moreText}>{more ? 'HIDE DETAILS' : 'ADD DETAILS FOR SCIENTISTS (OPTIONAL)'}</Text></PixelBox>
       </Pressable>
       {more && <Section n="+" title="DETAILS FOR SCIENTISTS">
         <Text style={styles.label}>WILD OR PLANTED?</Text>
@@ -148,13 +176,6 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
         <View style={styles.chipsWrap}>{(Object.keys(ABUNDANCE_LABEL) as Abundance[]).map((a) => <PixelChip key={a} accent={accent} label={ABUNDANCE_LABEL[a]} on={abundance === a} onPress={() => setAbundance(a)} />)}</View>
         <Text style={styles.label}>NOTE</Text>
         <PixelBox t={2} depth={0} padding={2} fill="#FFFBEA"><TextInput value={note} onChangeText={setNote} placeholder="Anything worth noting" placeholderTextColor="#9A9478" multiline style={[styles.input, { minHeight: 48 }]} accessibilityLabel="Note" /></PixelBox>
-        <Text style={styles.label}>PHOTO (+5)</Text>
-        <View style={styles.rowC}>
-          {photo && <Image source={{ uri: photo }} style={styles.thumb} accessibilityLabel="Photo preview" />}
-          <Btn label={photo ? 'RETAKE' : 'ADD PHOTO'} onPress={async () => { const u = await pickPhoto(); if (u) setPhoto(u); }} fill={px.creamDeep} color={px.ink} disabled={!canPickPhoto} />
-          {photo && <Btn label="REMOVE" onPress={() => setPhoto(null)} fill={px.creamDeep} color={px.ink} />}
-        </View>
-        {!canPickPhoto && <Text style={styles.small}>Photos arrive in the next app build.</Text>}
       </Section>}
     </>}
   </View>;
@@ -280,6 +301,9 @@ export function ScanScreen({ accent }: { accent: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1, paddingTop: 8 }, gap: { marginBottom: 6 }, segRow: { flexDirection: 'row', gap: 5, marginBottom: 8, alignItems: 'stretch' },
   eyebrow: { fontFamily: pixelFont, fontSize: 15, letterSpacing: 0.4, color: px.ink, marginBottom: 6 }, label: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: px.inkSoft, marginTop: 10, marginBottom: 4 },
+  markRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 }, check: { width: 20, height: 20, borderWidth: 2, borderColor: px.ink, backgroundColor: '#FFF8E6', alignItems: 'center', justifyContent: 'center' }, tick: { width: 8, height: 8, backgroundColor: '#FFFFFF' },
+  evScore: { fontFamily: pixelFont, fontSize: 30, minWidth: 54, textAlign: 'center' }, evBar: { height: 12, borderWidth: 2, borderColor: px.ink, backgroundColor: '#EDE3C2', marginTop: 4 }, evFill: { position: 'absolute', left: 0, top: 0, bottom: 0 }, evMark: { position: 'absolute', top: -2, bottom: -2, width: 2, backgroundColor: px.ink },
+  evRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6 },
   twoUp: { flexDirection: 'row', gap: 6, marginTop: 8 }, moreText: { fontFamily: pixelFont, fontSize: 13, color: px.ink, textAlign: 'center' },
   big: { fontFamily: pixelFont, fontSize: 21, color: px.ink }, sci: { fontFamily: pixelFontRegular, fontSize: 14, color: px.inkSoft }, cardTitle: { fontFamily: pixelFont, fontSize: 16, color: px.ink },
   body: { fontFamily: pixelFontRegular, fontSize: 15, lineHeight: 20, color: px.ink, marginTop: 3 }, bullet: { fontFamily: pixelFontRegular, fontSize: 15, lineHeight: 20, color: px.ink, paddingLeft: 4 },

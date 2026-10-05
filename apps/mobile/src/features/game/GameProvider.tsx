@@ -17,6 +17,7 @@ import { sightingPoints } from './scoring';
 import { WALK_REWARD, WALK_REWARD_EVERY, fieldLevel } from './progress';
 import { FIELD_SAVE_KEY, sanitizeField, type FieldSave, type NicheLog } from './fieldSave';
 import { chestState, levelLoot, type ChestSave, type Loot } from './rewards';
+import { confirmChance, evidencePoints, type Evidence } from './evidence';
 import { nichePoints, type Taxon } from '../field/taxa';
 import { ME, addInfluence, buildLeaderboard, cellView, holdings, outcomeOf, type Outcome, type Row, type Territory } from './territory';
 import type { Abundance, Bonus, Confidence, Sighting, Stage } from './types';
@@ -27,7 +28,7 @@ export type FeedItem = { id: number; at: number; text: string; simulated: boolea
 export type QuestView = QuestDef & QuestProgress & { claimed: boolean; targetCell: string | null };
 export type LogResult = { species: Species; points: number; isNew: boolean; cellId: string; outcome: Outcome; text: string; sighting: Sighting; duplicate: boolean };
 export type LogOutcome = ({ ok: true } & LogResult) | { ok: false; message: string };
-export type ObsInput = { speciesId: string; cellId?: string; confidence?: Confidence; stage?: Stage | null; cultivated?: boolean; abundance?: Abundance; note?: string; photoUri?: string | null };
+export type ObsInput = { speciesId: string; cellId?: string; confidence?: Confidence; stage?: Stage | null; cultivated?: boolean; abundance?: Abundance; note?: string; photoUri?: string | null; evidence?: Evidence };
 export type VerifyView = VerifyItem & { answer?: { vote: Vote; correct: boolean | null } };
 export type DexEntry = { count: number; firstAt: string };
 
@@ -207,7 +208,9 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
       const o = s.sightings.find((x) => x.id === id);
       if (!o || (o.status !== 'pending' && o.status !== 'needs_id')) return;
       const sp = BY_ID[o.speciesId];
-      const review = communityReview(o.speciesId, o.confidence ?? 'sure', SPECIES, Math.random(), Math.random());
+      // evidence decides how likely reviewers are to agree: a fresh photo of a plant recorded nearby is easy to confirm
+      const agree = Math.random() < confirmChance(o.evidence ?? 45, o.confidence ?? 'sure');
+      const review = communityReview(o.speciesId, o.confidence ?? 'sure', SPECIES, agree ? 0 : 1, Math.random());
       if (review.kind === 'confirmed') {
         const bonus: Bonus = { at: Date.now(), points: 10, label: `Community confirmed ${sp.common}` };
         const rest = o.points - Math.round(o.points * PROVISIONAL);
@@ -232,8 +235,11 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
       return { ok: false, message };
     }
     const first = !s.sightings.some((x) => x.speciesId === input.speciesId);
-    const points = check.duplicate ? 0 : sightingPoints(species, first, { photo: !!input.photoUri, cultivated: input.cultivated });
-    const held = Math.round(points * PROVISIONAL); // the other half arrives when reviewers confirm
+    const base = check.duplicate ? 0 : sightingPoints(species, first, { photo: !!input.photoUri, cultivated: input.cultivated });
+    const ev = input.evidence;
+    const points = ev ? evidencePoints(base, ev) : base;
+    const strong = !!ev && ev.tier === 'strong' && !check.duplicate;
+    const held = strong ? points : Math.round(points * PROVISIONAL); // strong evidence counts in full at once; otherwise half until reviewers confirm
     const before = cellView(s.territory[cellId]);
     const territory = held > 0 ? addInfluence(s.territory, cellId, ME, held) : s.territory;
     const outcome = outcomeOf(before, cellView(territory[cellId]));
@@ -243,11 +249,11 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     const sighting: Sighting = {
       id: `o-${t.toString(36)}-${s.seq}`, speciesId: input.speciesId, cellId, at: t, points, first: first && !check.duplicate, newCell: before.mine === 0 && !check.duplicate,
       confidence, stage: input.stage ?? null, cultivated: !!input.cultivated, abundance: input.abundance ?? 'one', note: input.note?.trim() || undefined, photoUri: input.photoUri ?? null,
-      status: confidence === 'unsure' ? 'needs_id' : 'pending',
+      status: strong ? 'confirmed' : confidence === 'unsure' || ev?.tier === 'weak' ? 'needs_id' : 'pending', evidence: ev?.score,
     };
     if (!check.duplicate) setRpgState((r) => (r.started ? grantSeed(r) : r));
-    commit(push({ ...s, sightings: [...s.sightings, sighting], territory }, `${species.common}: ${text}${check.duplicate ? '' : ' +1 seed pack'}`, false, check.duplicate ? 'info' : described.tone));
-    reviewLater(sighting.id);
+    commit(push({ ...s, sightings: [...s.sightings, sighting], territory }, `${species.common}: ${strong ? 'strong evidence, confirmed! ' : ''}${text}${check.duplicate ? '' : ' +1 seed pack'}`, false, check.duplicate ? 'info' : described.tone));
+    if (!strong) reviewLater(sighting.id);
     return { ok: true, species, points, isNew: sighting.first, cellId, outcome, text, sighting, duplicate: check.duplicate };
   }, [commit, reviewLater, liveLocation, setRpgState]);
 

@@ -5,7 +5,11 @@ import { pixelFont, pixelFontRegular, px } from '../../design/pixel';
 import { nicheLabel, nichePoints, parseTaxa, taxaUrl, type Taxon } from '../field/taxa';
 import { useGame } from '../game/GameProvider';
 import type { NicheLog } from '../game/fieldSave';
-import { canPickPhoto, pickPhoto } from './photo';
+import { canPickPhoto, pickPhoto, type Photo } from './photo';
+import { budgetedJson } from '../field/apiBudget';
+
+/** Search results live for the session, so retyping a name never calls the API twice. */
+const SEARCH_CACHE = new Map<string, Taxon[]>();
 
 function Btn({ label, onPress, fill, color = '#FFFFFF', disabled }: { label: string; onPress: () => void; fill: string; color?: string; disabled?: boolean }) {
   return <Pressable style={{ flex: 1, opacity: disabled ? 0.45 : 1 }} accessibilityRole="button" accessibilityLabel={label} onPress={disabled ? undefined : onPress}>
@@ -25,21 +29,28 @@ export function NicheForm({ mode, accent, initialQuery, onBack, onDone }: { mode
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [pick, setPick] = useState<Taxon | null>(null);
   const [note, setNote] = useState('');
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<Photo | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (mode !== 'search' || query.trim().length < 3) return;
     let alive = true;
+    const q = query.trim().toLowerCase();
+    if (SEARCH_CACHE.has(q)) return;
     const t = setTimeout(async () => {
       setStatus('loading');
-      try { const r = await fetch(taxaUrl(query)); const list = parseTaxa(await r.json()); if (alive) { setResults(list); setStatus('idle'); } } catch { if (alive) setStatus('error'); }
-    }, 400);
+      const json = await budgetedJson('inat', taxaUrl(q));
+      if (!alive) return;
+      if (json === null) { setStatus('error'); return; }
+      const list = parseTaxa(json);
+      SEARCH_CACHE.set(q, list); setResults(list); setStatus('idle');
+    }, 650);
     return () => { alive = false; clearTimeout(t); };
   }, [query, mode]);
 
+  const shown = SEARCH_CACHE.get(query.trim().toLowerCase()) ?? results;
   const submit = () => {
-    const r = logNiche({ taxon: mode === 'search' ? pick : null, description: note, photoUri: photo });
+    const r = logNiche({ taxon: mode === 'search' ? pick : null, description: note, photoUri: photo?.uri ?? null });
     if (!r.ok) { setError(r.message); return; }
     onDone(r.entry);
   };
@@ -54,8 +65,8 @@ export function NicheForm({ mode, accent, initialQuery, onBack, onDone }: { mode
       {mode === 'search' && !pick && <>
         <PixelBox t={2} depth={0} padding={2} fill="#FFFBEA" style={{ marginTop: 8 }}><TextInput value={query} onChangeText={setQuery} placeholder="Type a name (3+ letters)" placeholderTextColor="#9A9478" autoCorrect={false} style={s.input} accessibilityLabel="Search all plants" /></PixelBox>
         {status === 'loading' && <Text style={s.small}>Searching...</Text>}
-        {status === 'error' && <Text style={s.small}>Search needs internet. You can still log a mystery plant.</Text>}
-        <View style={{ gap: 5, marginTop: 6 }}>{results.map((t) => (
+        {status === 'error' && <Text style={s.small}>Search is unavailable right now (offline or daily limit). You can still log a mystery plant.</Text>}
+        <View style={{ gap: 5, marginTop: 6 }}>{shown.map((t) => (
           <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={`Pick ${t.common}`} onPress={() => setPick(t)}>
             <PixelBox t={2} depth={1} padding={5} fill={px.cream}><View style={s.row}>
               {t.photo ? <Image source={{ uri: t.photo }} style={s.thumb} /> : <View style={s.thumb} />}
@@ -77,7 +88,7 @@ export function NicheForm({ mode, accent, initialQuery, onBack, onDone }: { mode
         <PixelBox t={2} depth={0} padding={2} fill="#FFFBEA"><TextInput value={note} onChangeText={setNote} multiline placeholder={mode === 'mystery' ? 'e.g. Tall, purple spiky flowers, fuzzy leaves, by the creek' : 'Where, how many, anything odd'} placeholderTextColor="#9A9478" style={[s.input, { minHeight: 60 }]} accessibilityLabel="Description" /></PixelBox>
         <Text style={s.label}>PHOTO (+5)</Text>
         <View style={s.row}>
-          {photo && <Image source={{ uri: photo }} style={s.thumb} />}
+          {photo && <Image source={{ uri: photo.uri }} style={s.thumb} />}
           <Btn label={photo ? 'RETAKE' : 'ADD PHOTO'} onPress={async () => { const u = await pickPhoto(); if (u) setPhoto(u); }} fill={px.creamDeep} color={px.ink} disabled={!canPickPhoto} />
         </View>
         {!canPickPhoto && <Text style={s.small}>Photos arrive in the next app build.</Text>}

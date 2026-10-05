@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { fieldLevel, lookForNow, metres, walkStep } from './progress';
 import { sanitizeField } from './fieldSave';
+import { confirmChance, evidence, evidencePoints } from './evidence';
 import { test } from 'node:test';
 import { SPECIES } from '../dex/species';
 import { RIVALS, seedTerritory } from './rivals';
@@ -202,4 +203,18 @@ test('field save: notebook, chest and level claims are validated', () => {
   assert.equal(s.notebook[0].status, 'pending');
   assert.deepEqual(s.chest, { last: '2026-10-04', day: 1 });
   assert.deepEqual(s.levelClaims, [2, 3]);
+});
+
+test('evidence: nearby records, season, field marks and photos add up; tiers gate trust and points', () => {
+  const sp = { sci: 'Lupinus texensis', season: [3, 4, 5] };
+  const near = new Set(['lupinus texensis']);
+  const strong = evidence({ species: sp, month: 4, nearby: near, marksChecked: 3, marksTotal: 3, photo: 'fresh' });
+  assert.equal(strong.score, 100); assert.equal(strong.tier, 'strong');
+  const couch = evidence({ species: sp, month: 10, nearby: new Set(['quercus virginiana']), marksChecked: 0, marksTotal: 3, photo: 'none' });
+  assert.equal(couch.score, 0); assert.equal(couch.tier, 'weak');
+  assert.equal(evidence({ species: sp, month: 4, nearby: new Set(['lupinus subcarnosus']), marksChecked: 0, marksTotal: 3, photo: 'none' }).parts[0].got, 15);
+  assert.equal(evidence({ species: sp, month: 4, nearby: null, marksChecked: 0, marksTotal: 3, photo: 'none' }).parts[0].got, 12);
+  assert.equal(evidence({ species: sp, month: 4, nearby: near, marksChecked: 2, marksTotal: 3, photo: 'old' }).tier, 'strong');
+  assert.equal(evidencePoints(20, strong), 30); assert.equal(evidencePoints(20, couch), 10);
+  assert.ok(confirmChance(100, 'sure') > 0.9 && confirmChance(0, 'unsure') < 0.2);
 });

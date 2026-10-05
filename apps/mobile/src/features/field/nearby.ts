@@ -15,6 +15,12 @@ export const HOTSPOT_RES = 9; // ~0.1 km² cells: a park corner, a creek bend, a
 export const SEARCH_KM = 3;
 /** Two decimals of a degree is roughly 1.1 km: enough to find a neighbourhood, not a house. */
 export const roundCoord = (v: number) => Math.round(v * 100) / 100;
+/** Data is fetched per ~2 km tile (0.02 degrees), centred on the tile, so moving around a neighbourhood never triggers a refetch. */
+export const AREA_DEG = 0.02;
+export function areaOf(lat: number, lng: number): { key: string; lat: number; lng: number } {
+  const i = Math.floor(lat / AREA_DEG), j = Math.floor(lng / AREA_DEG);
+  return { key: `${i}:${j}`, lat: roundCoord((i + 0.5) * AREA_DEG), lng: roundCoord((j + 0.5) * AREA_DEG) };
+}
 
 const BY_SCI = new Map(SPECIES.map((s) => [s.sci.toLowerCase(), s.id]));
 const BY_GENUS_SPECIES = new Map(SPECIES.map((s) => [s.sci.toLowerCase().split(' ').slice(0, 2).join(' '), s.id]));
@@ -31,6 +37,16 @@ export function nearbyUrl(lat: number, lng: number, since: string): string {
     d1: since, per_page: '200', order_by: 'observed_on', order: 'desc',
   });
   return `https://api.inaturalist.org/v1/observations?${q.toString()}`;
+}
+
+/** Every species recorded in the area (top 500 by count): the reference list for checking whether a log is plausible here. */
+export function speciesCountsUrl(lat: number, lng: number): string {
+  const q = new URLSearchParams({ lat: String(roundCoord(lat)), lng: String(roundCoord(lng)), radius: String(SEARCH_KM), iconic_taxa: 'Plantae', quality_grade: 'research', geoprivacy: 'open', per_page: '500' });
+  return `https://api.inaturalist.org/v1/observations/species_counts?${q.toString()}`;
+}
+export function parseSpeciesCounts(json: unknown): string[] {
+  const r = (json as { results?: { taxon?: { name?: string } }[] } | null)?.results;
+  return Array.isArray(r) ? r.map((x) => x?.taxon?.name).filter((n): n is string => typeof n === 'string').map((n) => n.toLowerCase()) : [];
 }
 
 type RawObs = { id?: number; location?: string; obscured?: boolean; observed_on?: string; taxon?: { name?: string; preferred_common_name?: string; rank?: string }; photos?: { url?: string }[] };

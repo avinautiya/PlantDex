@@ -23,6 +23,8 @@ export type Sighting = {
   note?: string;
   photoUri?: string | null;
   status?: Verification;
+  /** Evidence score 0-100 at the time of logging (nearby records, season, field marks, photo). */
+  evidence?: number;
   /** Species the community proposes when status is 'disputed'. */
   suggestedId?: string;
 };

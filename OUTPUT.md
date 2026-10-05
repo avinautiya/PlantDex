@@ -149,6 +149,13 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
   - **Level rewards** (`levelLoot`): every field level from 2 pays dew/seeds (nectar every 3rd, double every 5th); claim in Profile.
   - UI: `profile/Rewards.tsx` (top of PROFILE); Field Card shows a gold "DAY n CHEST READY / LEVEL REWARD WAITING" bar that jumps to Profile.
   - Tests: taxa parsing/points, chest track, level loot, save validation. 57 tests.
+- **Universal location, API budget, scan evidence** (owner: "nearby only works at Hearthlight", "not crazy API calls", "scan has no validation"):
+  - Web now follows the real device location via `navigator.geolocation.watchPosition` (`usePlayerMotion.web.ts`); `?lat&lng` still pins a place; Hearthlight is only the fallback when the browser declines. Native already used GPS.
+  - API caution: data per ~2 km tile (`areaOf`, 0.02 deg, requests use the tile centre); cache 24 h for hotspots + species list (`plantdex.nearby3.<tile>`), 30 min for wind (`plantdex.wind.<tile>`); hard daily caps per device via `field/apiBudget.ts` (`LIMITS`: iNat 40, wind 60; serialised ledger in storage); plant search cached per query + 650 ms debounce. Typical use: 2 iNat calls per new 2 km area per day.
+  - **Scan evidence** (`game/evidence.ts`): score 0-100 = recorded nearby (iNat species list for the tile, 30; same genus 15; offline 12) + in season (15) + field marks ticked (25) + photo (fresh 30 / old 10). Strong >= 70: confirmed at once, +10 points; fair >= 40: half now, half on review; weak < 40: half points, NEEDS ID. Community review odds scale with evidence (`confirmChance`). Score stored on the sighting (`Sighting.evidence`).
+  - SCAN UI: field marks are checkboxes ("TICK WHAT YOU CAN SEE"); new step "PROVE IT" with the meter, each factor and a tip, and TAKE A PHOTO (+30).
+  - Photos: native camera via `expo-image-picker` (camera only, never the library, so always fresh; app.json plugin adds the iOS camera prompt; needs a dev-client rebuild). Web file picker marks a photo fresh if modified within 24 h. `pickPhoto()` now returns `{ uri, fresh }`.
+  - Known gap: "In season near you" suggestions still come from the North Texas catalogue; elsewhere they should come from the tile's species list.
 - Still stationary: trainers and bosses (by design, so sight lines stay fair). Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
 
 ## Status and honest limits

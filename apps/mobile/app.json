@@ -30,7 +30,14 @@
         }
       ],
       "@rnmapbox/maps",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "PlantDex uses the camera so you can photograph the plants you log. Photos stay on your phone.",
+          "photosPermission": false
+        }
+      ]
     ],
     "web": {
       "favicon": "./assets/favicon.png"

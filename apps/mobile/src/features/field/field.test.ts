@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildHotspots, fmtDistance, matchSpecies, nearbyUrl, parseObservations, roundCoord, towards } from './nearby';
+import { LIMITS, spend } from './apiBudget';
+import { areaOf, buildHotspots, fmtDistance, parseSpeciesCounts, speciesCountsUrl, matchSpecies, nearbyUrl, parseObservations, roundCoord, towards } from './nearby';
 import { compass, isWindy, parseWind, windStrength, windUrl } from './wind';
 import { nicheLabel, nichePoints, parseTaxa, taxaUrl } from './taxa';
 import { CHEST_TRACK, chestState, levelLoot, lootText } from '../game/rewards';
@@ -85,4 +86,26 @@ test('rewards: daily chest track advances, resets after a missed day, needs real
   assert.ok(CHEST_TRACK[6].xp > CHEST_TRACK[0].xp);
   assert.ok(levelLoot(5).dew > levelLoot(4).dew * 1.5);
   assert.equal(lootText({ xp: 10, dew: 30, seeds: 0, nectar: 0 }), '+10 XP · 30 DEW');
+});
+
+test('api budget: daily caps per kind, reset each day', () => {
+  let l = spend(null, 'inat', '2026-10-05')!;
+  assert.equal(l.used.inat, 1);
+  for (let i = 1; i < LIMITS.inat; i++) l = spend(l, 'inat', '2026-10-05')!;
+  assert.equal(spend(l, 'inat', '2026-10-05'), null);
+  assert.ok(spend(l, 'wind', '2026-10-05'));
+  assert.equal(spend(l, 'inat', '2026-10-06')?.used.inat, 1);
+});
+
+test('nearby: areas are ~2 km tiles, so walking around does not refetch', () => {
+  const a = areaOf(33.1029959, -96.7736532), b = areaOf(33.1051, -96.7752), far = areaOf(33.15, -96.77);
+  assert.equal(a.key, b.key);
+  assert.notEqual(a.key, far.key);
+  assert.ok(Math.abs(a.lat - 33.1029959) < 0.02 && Math.abs(a.lng + 96.7736532) < 0.02);
+});
+
+test('nearby: species list for evidence', () => {
+  assert.deepEqual(parseSpeciesCounts({ results: [{ taxon: { name: 'Taraxacum officinale' } }, {}, { taxon: { name: 7 } }] }), ['taraxacum officinale']);
+  assert.deepEqual(parseSpeciesCounts(null), []);
+  assert.ok(speciesCountsUrl(40.7813, -73.974).includes('lat=40.78') && speciesCountsUrl(40.7813, -73.974).includes('per_page=500'));
 });

@@ -9,7 +9,8 @@ import type { QuestDef, Rule } from './types';
 const known = new Set(SPECIES.map((s) => s.id));
 const NOW = new Date(2026, 9, 5, 12, 0, 0); // Mon 5 Oct 2026, local
 const q = (rule: Rule, startsAt = startOfDay(NOW), endsAt = startsAt + 86_400_000): QuestDef => ({ id: 'x', scope: 'daily', title: 't', desc: 'd', reward: 10, rule, startsAt, endsAt });
-const s = (speciesId: string, o: Partial<Sighting> = {}): Sighting => ({ speciesId, cellId: 'c1', at: NOW.getTime(), points: 10, first: false, newCell: false, ...o });
+let n = 0;
+const s = (speciesId: string, o: Partial<Sighting> = {}): Sighting => ({ id: `t${n++}`, speciesId, cellId: 'c1', at: NOW.getTime(), points: 10, first: false, newCell: false, ...o });
 const ctx = (sightings: Sighting[], over: Partial<EvalContext> = {}): EvalContext => ({ sightings, species: (id) => SPECIES.find((x) => x.id === id), month: 10, resolveCell: () => 'T', cellsHeld: 0, ...over });
 
 test('evaluate: counts only sightings inside the quest window', () => {

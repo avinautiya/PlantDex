@@ -4,8 +4,8 @@ import { PixelBox } from '../../components/PixelBox';
 import { pixelFont, pixelFontRegular, px } from '../../design/pixel';
 import { useGame, type QuestView } from '../game/GameProvider';
 import { cellTag } from '../game/messages';
-import { generateDaily } from './generate';
 import { SPECIES } from '../dex/species';
+import { generateDaily } from './generate';
 
 const SCOPE_LABEL = { event: 'LIVE EVENTS', daily: 'DAILY', weekly: 'WEEKLY' } as const;
 const left = (ms: number) => { const m = Math.max(0, Math.floor(ms / 60_000)); const d = Math.floor(m / 1440); const h = Math.floor((m % 1440) / 60); return d > 0 ? `${d}D ${h}H` : `${h}H ${m % 60}M`; };

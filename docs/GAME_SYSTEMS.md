@@ -41,3 +41,41 @@ Set `EXPO_PUBLIC_QUESTS_URL` to any static HTTPS URL (GitHub Pages, Cloudflare P
 ## Tests
 
 `npm test` runs the pure logic (scoring, territory, leaderboard, quest rules, generator, feed validation) with Node's built-in runner.
+
+## Logging and community science (SCAN tab)
+
+**How a user logs a plant** (`features/scan/ScanScreen.tsx`)
+
+1. **Pick the plant.** Search by name, filter by plant type or "in season", then compare the field marks under the pick ("does it match?"). Not sure what it is? Filtering by type and reading the marks is the identification key.
+2. **How sure?** Sure / probably / not sure. "Not sure" is encouraged: it routes the sighting to reviewers instead of polluting the record.
+3. **Details for science:** wild vs planted, life stage (budding, flowering, fruiting, leafy, fall colour, dormant: this is *phenology* data), abundance, an optional note, and an optional photo (+5 points as evidence).
+4. **Submit.** Stored as an H3 cell, **never exact GPS**. Starts in `IN REVIEW` (or `NEEDS ID`).
+
+**Journal.** Every observation with its review status. Disputed ones show the reviewers' suggestion with ACCEPT / KEEP MINE. `EXPORT CSV` writes a Darwin-Core-flavoured file (`game/export.ts`).
+
+**Verify ("spot the mistake").** Others' observations name a species, with the observer's field notes. The player checks the notes against that species' field marks and votes agree / disagree / not sure. Right calls score 8, wrong 2, "not sure" 1 with no penalty. This builds an accuracy score, teaches identification, and is the seed of real peer review (`game/verify.ts`).
+
+**Safety and ethics.** A Field Code (look, don't pick; public land only; never eat wild plants; hazards; honesty) is one tap away on Scan and in Profile (`scan/FieldCode.tsx`).
+
+**Privacy.** Only an H3 res-10 cell (about 150 m) is stored. Exports are blurred to a res-8 cell (about 0.9 km) by default and the player can switch that off.
+
+**Badges and streaks** (`game/badges.ts`) are derived from the observation log: First Sprout, Ten Species, Native Defender, Invader Hunter, Cartographer, Photographer, Sharp Eyes (reviews), Three-Day Streak, Landholder.
+
+**Top-right trophy button** opens Ranks (leaderboard, community goal, territory, activity) from any screen. The guide picker moved from the old SKINS tab into Profile.
+
+### What is real and what is simulated
+
+| Real | Simulated |
+| --- | --- |
+| Logging flow, points, territory model, quest engine, badges, streaks, CSV export (all unit tested) | Community reviewers (confirm / dispute after 20-40 s) |
+| Photo attach on web (image stays on the device) | Other players, their observations in Verify, the leaderboard, the community goal total |
+| Privacy blurring in exports | Identification: the player picks the species; there is no image model |
+
+### To make it truly community science
+
+1. Backend with accounts, observation storage, and real review (a species needs N independent agreements to become "research grade").
+2. Photo upload with a hosted store, and EXIF/GPS stripping before upload.
+3. Image identification as a *suggestion*, never as the final answer.
+4. Submission of confirmed, blurred records to iNaturalist/GBIF through their official APIs (needs developer registration).
+5. Moderation and minor-safety review (reports, blocking, no free-form chat to start).
+6. Photo capture on native: add `expo-image-picker` in the next dev-client build (`features/scan/photo.ts` is the swap point).

@@ -10,6 +10,8 @@ export const ICONS = {
   quests: ['XXXXXX..', 'XXXXXXX.', 'XXXXXX..', 'X.......', 'X.......', 'X.......', 'X.......', 'X.......'],
   profile: ['..XXXX..', '.XXXXXX.', '.XXXXXX.', '..XXXX..', '...XX...', '.XXXXXX.', 'XXXXXXXX', 'XXXXXXXX'],
   sun: ['X..XX..X', '.X.XX.X.', '..XXXX..', 'XXXXXXXX', 'XXXXXXXX', '..XXXX..', '.X.XX.X.', 'X..XX..X'],
+  scan: ['XX....XX', 'X......X', '........', '...XX...', '...XX...', '........', 'X......X', 'XX....XX'],
+  trophy: ['XXXXXXXX', 'X.XXXX.X', 'X.XXXX.X', '.XXXXXX.', '..XXXX..', '...XX...', '...XX...', '.XXXXXX.'],
   locate: ['...XX...', '...XX...', '........', 'XX.XX.XX', 'XX.XX.XX', '........', '...XX...', '...XX...'],
 } as const;
 export type IconName = keyof typeof ICONS;

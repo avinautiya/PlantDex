@@ -3,7 +3,11 @@ import { test } from 'node:test';
 import { SPECIES } from '../dex/species';
 import { RIVALS, seedTerritory } from './rivals';
 import { sightingPoints } from './scoring';
+import { computeBadges, streakDays } from './badges';
+import { CSV_HEADER, toCsv } from './export';
 import { CLAIM, ME, addInfluence, buildLeaderboard, cellView, holdings, outcomeOf } from './territory';
+import type { Sighting } from './types';
+import { communityReview, judge, verifyQueue } from './verify';
 
 const sp = (id: string) => SPECIES.find((s) => s.id === id)!;
 
@@ -55,4 +59,66 @@ test('holdings and leaderboard order', () => {
   assert.equal(rows[0].id, 'kestrel');
   assert.equal(rows.findIndex((r) => r.isMe), 1);
   assert.equal(rows.find((r) => r.isMe)!.cells, 2);
+});
+
+
+test('points: photo adds 5, planted plants count for half', () => {
+  assert.equal(sightingPoints(sp('liveoak'), false, { photo: true }), 20);
+  assert.equal(sightingPoints(sp('crapemyrtle'), false, { cultivated: true }), 5);
+  assert.equal(sightingPoints(sp('tallow'), true, { cultivated: true, photo: true }), Math.floor((20 + 10 + 15) / 2) + 5);
+});
+
+const D = 86_400_000;
+const T0 = new Date(2026, 9, 5, 15).getTime();
+const obs = (o: Partial<Sighting> = {}): Sighting => ({ id: 'o1', speciesId: 'liveoak', cellId: '8a2a10a2b59ffff', at: T0, points: 10, first: true, newCell: true, ...o });
+
+test('streak counts consecutive local days and survives until midnight', () => {
+  assert.equal(streakDays([obs({ at: T0 }), obs({ at: T0 - D }), obs({ at: T0 - 2 * D })], T0), 3);
+  assert.equal(streakDays([obs({ at: T0 - D })], T0), 1); // logged yesterday, still alive today
+  assert.equal(streakDays([obs({ at: T0 - 2 * D })], T0), 0);
+  assert.equal(streakDays([obs({ at: T0 }), obs({ at: T0 - 2 * D })], T0), 1);
+});
+
+test('badges derive from observations', () => {
+  const list = [obs({ speciesId: 'tallow', photoUri: 'x' }), obs({ id: 'o2', speciesId: 'privet' }), obs({ id: 'o3', speciesId: 'johnsongrass' })];
+  const b = Object.fromEntries(computeBadges(list, (id) => sp(id), { verified: 10, streak: 1, held: 3 }).map((x) => [x.id, x]));
+  assert.equal(b.sprout.earned, true);
+  assert.equal(b.invader.earned, true);
+  assert.equal(b.native.earned, false);
+  assert.equal(b.verifier.earned, true);
+  assert.equal(b.photo.value, 1);
+});
+
+test('csv export: header, escaping, and location obscuring', () => {
+  const exact = toCsv([obs({ note: 'near "the creek", shady' })], (id) => sp(id), false).split('\n');
+  assert.equal(exact[0], CSV_HEADER.join(','));
+  assert.ok(exact[1].includes('"near ""the creek"", shady"'));
+  assert.ok(exact[1].includes(',150,'));
+  const hidden = toCsv([obs()], (id) => sp(id), true).split('\n')[1];
+  assert.ok(hidden.includes(',900,'));
+  const lat = (line: string) => line.split(',')[11];
+  assert.notEqual(lat(hidden), lat(exact[1]));
+});
+
+test('verify queue is deterministic per day and judging works', () => {
+  const a = verifyQueue('2026-10-05', SPECIES), b = verifyQueue('2026-10-05', SPECIES);
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a.map((x) => x.id), verifyQueue('2026-10-06', SPECIES).map((x) => x.id));
+  assert.equal(a.length, 6);
+  const right = a.find((x) => x.claimedId === x.actualId)!, wrong = a.find((x) => x.claimedId !== x.actualId);
+  assert.deepEqual(judge(right, 'agree'), { correct: true, points: 8 });
+  assert.deepEqual(judge(right, 'disagree'), { correct: false, points: 2 });
+  assert.deepEqual(judge(right, 'unsure'), { correct: null, points: 1 });
+  if (wrong) { assert.equal(judge(wrong, 'disagree').correct, true); assert.equal(wrong.claimedId === wrong.actualId, false); }
+  assert.ok(a.every((x) => SPECIES.find((s) => s.id === x.claimedId)!.form === SPECIES.find((s) => s.id === x.actualId)!.form));
+});
+
+test('community review: confirms most, disputes with a same-form look-alike, unsure is harder', () => {
+  assert.deepEqual(communityReview('liveoak', 'sure', SPECIES, 0.5, 0), { kind: 'confirmed' });
+  const d = communityReview('liveoak', 'sure', SPECIES, 0.95, 0.5);
+  assert.equal(d.kind, 'disputed');
+  if (d.kind === 'disputed') { assert.notEqual(d.suggestedId, 'liveoak'); assert.equal(sp(d.suggestedId).form, 'tree'); }
+  assert.equal(communityReview('liveoak', 'unsure', SPECIES, 0.6, 0).kind, 'disputed');
+  assert.equal(communityReview('liveoak', 'likely', SPECIES, 0.6, 0).kind, 'confirmed');
+  for (let i = 0; i < 20; i++) { const r = communityReview('bluebonnet', 'sure', SPECIES, 0.99, i / 20); assert.ok(r.kind === 'disputed' && sp(r.suggestedId).form === 'wildflower' && r.suggestedId !== 'bluebonnet'); }
 });

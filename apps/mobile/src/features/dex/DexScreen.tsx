@@ -11,7 +11,7 @@ import { PlantSprite } from './PlantSprite';
 import { RARITY_LABEL, SPECIES, STATUS_LABEL, type Species, type Status } from './species';
 
 const STATUS_COLOR: Record<Status, string> = { native: '#3F9A5A', introduced: '#C99421', invasive: '#D9553A' };
-const FILTERS = ['ALL', 'TO FIND', 'LOGGED', 'IN SEASON', 'NATIVE', 'INVASIVE'] as const;
+const FILTERS = ['ALL', 'FOUND', 'TO FIND', 'IN SEASON'] as const;
 type Filter = (typeof FILTERS)[number];
 const MONTHS = 'JFMAMJJASOND';
 const pad = (n: number) => String(n).padStart(3, '0');
@@ -20,24 +20,18 @@ const inSeason = (s: Species, month: number) => s.season.includes(month) && s.se
 
 function Button({ label, onPress, fill, color = '#FFFFFF', flex }: { label: string; onPress: () => void; fill: string; color?: string; flex?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={flex ? { flex: 1 } : undefined}>
-    <PixelBox t={2} depth={1} padding={5} fill={fill}><Text style={[styles.btn, { color }]}>{label}</Text></PixelBox>
+    <PixelBox t={2} depth={1} padding={9} fill={fill}><Text numberOfLines={1} style={[styles.btn, { color }]}>{label}</Text></PixelBox>
   </Pressable>;
 }
 
 function Card({ species, logged, sketch, onPress, isNew, now }: { species: Species; logged: boolean; sketch: boolean; onPress: () => void; isNew: boolean; now: boolean }) {
   const known = logged || sketch;
-  return <Pressable accessibilityRole="button" accessibilityLabel={known ? species.common : `Unlogged ${FORM_LABEL[species.form].toLowerCase()} number ${species.no}`} onPress={onPress} style={styles.cardWrap}>
-    <PixelBox t={2} depth={1} padding={3} fill={logged ? px.cream : sketch ? '#41664F' : '#2C4A39'} border={logged ? px.ink : '#0F1D15'}>
-      <View style={styles.cardTop}>
-        <Text style={[styles.no, !logged && { color: sketch ? '#C9E3CF' : '#7FA08A' }]}>#{pad(species.no)}</Text>
-        <View style={[styles.statusDot, { backgroundColor: known ? STATUS_COLOR[species.status] : '#3F5C4B' }]} />
-      </View>
-      <View style={styles.spriteBox}><PlantSprite species={species} size={56} silhouette={!known} silhouetteColor="#173024" /></View>
-      <Text numberOfLines={2} style={[styles.cardName, !logged && { color: sketch ? '#E8F3EA' : '#7FA08A' }]}>{known ? species.common : '? ? ?'}</Text>
-      <Text style={[styles.form, !logged && { color: sketch ? '#C9E3CF' : '#7FA08A' }]}>{sketch && !logged ? 'SKETCH' : FORM_LABEL[species.form]}</Text>
-      <View style={styles.pips}>{[1, 2, 3].map((i) => <View key={i} style={[styles.pip, { backgroundColor: i <= species.rarity ? (logged ? px.gold : '#7FA08A') : logged ? '#D9CDA6' : '#3F5C4B' }]} />)}</View>
-      {isNew && <View style={styles.newTag}><Text style={styles.newText}>NEW</Text></View>}
-      {!logged && now && <View style={[styles.newTag, { backgroundColor: px.gold }]}><Text style={[styles.newText, { color: px.ink }]}>NOW</Text></View>}
+  const tag = isNew ? { text: 'NEW', bg: px.coral, fg: '#FFFFFF' } : !logged && now ? { text: 'IN SEASON', bg: px.gold, fg: px.ink } : null;
+  return <Pressable accessibilityRole="button" accessibilityLabel={known ? species.common : `Not found yet, ${FORM_LABEL[species.form].toLowerCase()}`} onPress={onPress} style={styles.cardWrap}>
+    <PixelBox t={2} depth={1} padding={4} fill={logged ? px.cream : sketch ? '#41664F' : '#2C4A39'} border={logged ? px.ink : '#0F1D15'}>
+      <View style={styles.spriteBox}><PlantSprite species={species} size={60} silhouette={!known} silhouetteColor="#173024" /></View>
+      <Text numberOfLines={2} style={[styles.cardName, !logged && { color: sketch ? '#E8F3EA' : '#A9C4B1' }]}>{known ? species.common : 'Not found'}</Text>
+      {tag ? <View style={[styles.tag, { backgroundColor: tag.bg }]}><Text style={[styles.tagText, { color: tag.fg }]}>{tag.text}</Text></View> : <View style={styles.tagSpace} />}
     </PixelBox>
   </Pressable>;
 }
@@ -92,13 +86,15 @@ function Detail({ species, entry, sketch, accent, isNew, result, month, cellLabe
           <Text style={styles.body}>{entry ? `SIGHTINGS ${entry.count} · FIRST ${entry.firstAt}` : 'Not seen outdoors yet. Log it to finish the entry.'}</Text>
         </> : <Text style={[styles.body, { marginTop: 6 }]}>Log it to unlock.</Text>}
       </ScrollView>
-      {demo && <Text style={[styles.eyebrow, { marginBottom: 4 }]}>DEMO · CELL {cellLabel}</Text>}
-      <View style={styles.btnRow}>
-        {demo && <Button flex label={logged ? 'LOG SIGHTING' : 'LOG IT'} onPress={onLog} fill={accent} />}
-        <Button label="PHOTOS" onPress={photos} fill={px.creamDeep} color={px.ink} />
-        <Button label="SUBMIT" onPress={submit} fill={px.creamDeep} color={px.ink} />
-        <Button label="CLOSE" onPress={onClose} fill={px.creamDeep} color={px.ink} />
+      <View style={[styles.btnRow, { marginTop: 8 }]}>
+        {demo && <Button flex label={logged ? 'I SAW IT AGAIN' : 'I FOUND IT'} onPress={onLog} fill={accent} />}
+        <Button flex={!demo} label="CLOSE" onPress={onClose} fill={px.creamDeep} color={px.ink} />
       </View>
+      <View style={[styles.btnRow, { marginTop: 6 }]}>
+        <Button flex label="REAL PHOTOS" onPress={photos} fill={px.creamDeep} color={px.ink} />
+        <Button flex label="SHARE TO iNAT" onPress={submit} fill={px.creamDeep} color={px.ink} />
+      </View>
+      {demo && <Text style={[styles.eyebrow, { textAlign: 'center' }]}>Demo mode · block {cellLabel}</Text>}
     </PixelBox>
   </View>;
 }
@@ -114,10 +110,8 @@ export function DexScreen({ accent }: { accent: string }) {
   const list = useMemo(() => SPECIES.filter((s) => {
     switch (filter) {
       case 'TO FIND': return !entries[s.id];
-      case 'LOGGED': return !!entries[s.id];
+      case 'FOUND': return !!entries[s.id];
       case 'IN SEASON': return inSeason(s, month);
-      case 'NATIVE': return s.status === 'native';
-      case 'INVASIVE': return s.status === 'invasive';
       default: return true;
     }
   }), [filter, entries, month]);
@@ -130,22 +124,18 @@ export function DexScreen({ accent }: { accent: string }) {
   const openEntry = (id: string) => { setResult(undefined); setOpenId(id); };
 
   return <View style={styles.root}>
-    <PixelBox padding={6} style={styles.gap}>
+    <PixelBox padding={8} style={styles.gap}>
       <View style={styles.head}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.eyebrow}>NORTH TEXAS</Text>
-          <Text style={styles.title}>{String(loggedCount).padStart(2, '0')}/{total} logged</Text>
-        </View>
-        {!liveLocation && <Button label="SCAN (DEMO)" onPress={scan} fill={accent} />}
+        <Text style={[styles.title, { flex: 1 }]}>{loggedCount} of {total} found</Text>
+        {!liveLocation && <Button label="TRY A SCAN" onPress={scan} fill={accent} />}
       </View>
-      <View style={{ marginTop: 6 }}><PixelBar value={loggedCount / total} color={accent} segments={24} /></View>
-      {!liveLocation && <Text style={styles.eyebrow}>DEMO LOCATION · CELL {cellTag(selectedCellId)}</Text>}
+      <View style={{ marginTop: 8 }}><PixelBar value={loggedCount / total} color={accent} segments={20} /></View>
     </PixelBox>
 
-    <View style={{ height: 36, marginBottom: 6 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>{FILTERS.map((f) => <Pressable key={f} onPress={() => setFilter(f)} accessibilityRole="button" accessibilityLabel={`Filter ${f}`}>
-        <PixelBox t={2} depth={f === filter ? 0 : 1} padding={3} fill={f === filter ? accent : px.cream}><Text style={[styles.filterText, f === filter && { color: '#FFFFFF' }]}>{f}</Text></PixelBox>
-      </Pressable>)}</ScrollView>
+    <View style={styles.filters}>
+      {FILTERS.map((f) => <Pressable key={f} onPress={() => setFilter(f)} accessibilityRole="button" accessibilityState={{ selected: f === filter }} accessibilityLabel={`Show ${f.toLowerCase()}`} style={{ flex: 1 }}>
+        <PixelBox t={2} depth={f === filter ? 0 : 1} padding={8} fill={f === filter ? accent : px.cream}><Text numberOfLines={1} style={[styles.filterText, f === filter && { color: '#FFFFFF' }]}>{f}</Text></PixelBox>
+      </Pressable>)}
     </View>
 
     <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
@@ -162,23 +152,25 @@ export function DexScreen({ accent }: { accent: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1, paddingTop: 8 }, gap: { marginBottom: 6 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft, marginTop: 6 },
-  title: { fontFamily: pixelFont, fontSize: 20, color: px.ink },
-  btn: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.6, textAlign: 'center' },
-  filterText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.5, color: px.ink, textAlign: 'center', paddingHorizontal: 6 },
-  row: { flexDirection: 'row', gap: 6, marginBottom: 4 }, cardWrap: { flex: 1, minWidth: 0 },
+  eyebrow: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.6, color: px.inkSoft, marginTop: 10 },
+  title: { fontFamily: pixelFont, fontSize: 22, color: px.ink },
+  filters: { flexDirection: 'row', gap: 5, marginBottom: 8 },
+  btn: { fontFamily: pixelFont, fontSize: 14, letterSpacing: 0.4, textAlign: 'center' },
+  filterText: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0, color: px.ink, textAlign: 'center' },
+  row: { flexDirection: 'row', gap: 8, marginBottom: 8 }, cardWrap: { flex: 1, minWidth: 0 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, no: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft },
   statusDot: { width: 7, height: 7 }, spriteBox: { alignItems: 'center', marginVertical: 2 },
-  cardName: { fontFamily: pixelFont, fontSize: 12, lineHeight: 15, color: px.ink, textAlign: 'center', minHeight: 30 },
+  cardName: { fontFamily: pixelFont, fontSize: 14, lineHeight: 17, color: px.ink, textAlign: 'center', minHeight: 34, marginTop: 2 },
+  tag: { alignSelf: 'center', paddingHorizontal: 5, paddingVertical: 1, marginTop: 3 }, tagText: { fontFamily: pixelFont, fontSize: 11 }, tagSpace: { height: 19 },
   form: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 0.6, color: px.inkSoft, textAlign: 'center' },
   pips: { flexDirection: 'row', justifyContent: 'center', gap: 3, marginTop: 2 }, pip: { width: 8, height: 8 },
   newTag: { position: 'absolute', top: 2, right: 14, backgroundColor: px.coral, paddingHorizontal: 3 }, newText: { fontFamily: pixelFont, fontSize: 12, color: '#FFFFFF' },
   empty: { fontFamily: pixelFontRegular, fontSize: 13, color: '#9DB8A5', textAlign: 'center', marginTop: 20 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,27,19,0.72)', justifyContent: 'center', padding: 4 },
   banner: { backgroundColor: px.gold, paddingVertical: 3, paddingHorizontal: 4, alignItems: 'center', marginBottom: 6 }, bannerText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.5, color: px.ink, textAlign: 'center' },
-  dHead: { flexDirection: 'row', gap: 10, alignItems: 'center' }, dName: { fontFamily: pixelFont, fontSize: 19, color: px.ink, marginTop: 1 }, sci: { fontFamily: pixelFontRegular, fontSize: 13, color: px.inkSoft },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 8 }, chip: { paddingHorizontal: 6, paddingVertical: 2 }, chipText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.6, color: '#FFFFFF' },
+  dHead: { flexDirection: 'row', gap: 10, alignItems: 'center' }, dName: { fontFamily: pixelFont, fontSize: 22, color: px.ink, marginTop: 1 }, sci: { fontFamily: pixelFontRegular, fontSize: 14, color: px.inkSoft },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 8 }, chip: { paddingHorizontal: 6, paddingVertical: 2 }, chipText: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: '#FFFFFF' },
   months: { flexDirection: 'row', gap: 2, marginTop: 3 }, monthCol: { flex: 1, alignItems: 'center' }, month: { height: 12, alignSelf: 'stretch' }, monthNow: { borderWidth: 2, borderColor: px.ink }, monthLetter: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft },
-  body: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, marginTop: 2 }, bullet: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, marginTop: 1, paddingLeft: 4 },
+  body: { fontFamily: pixelFontRegular, fontSize: 15, lineHeight: 20, color: px.ink, marginTop: 2 }, bullet: { fontFamily: pixelFontRegular, fontSize: 15, lineHeight: 20, color: px.ink, marginTop: 1, paddingLeft: 4 },
   rule: { height: 2, backgroundColor: px.ink, opacity: 0.2, marginVertical: 8 }, btnRow: { flexDirection: 'row', gap: 6 },
 });

@@ -161,7 +161,7 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
   const over = b.phase !== 'choose';
   const full = me.hp >= me.maxHp;
   return (
-    <View style={s.battle}>
+    <ScrollView style={s.battle} contentContainerStyle={{ gap: 6, flexGrow: 1 }} showsVerticalScrollIndicator={false}>
       <Text style={s.eyebrowL}>{ui.region.toUpperCase()}{b.friendly ? ' · FRIENDLY SPAR' : b.boss ? ' · BLIGHT LORD' : ' · BLIGHT'}{ui.recommended ? ` · RECOMMENDED LV ${ui.recommended}` : ''}{b.foes.length > 1 ? ` · FOE ${b.foe + 1}/${b.foes.length}` : ''}</Text>
       <FighterCard f={foe} tag={b.boss ? 'BOSS' : b.friendly ? undefined : 'BLIGHT'} small />
       <Stage foeSprite={foe.speciesId} allySprite={me.speciesId} boss={b.boss} />
@@ -191,12 +191,16 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
             if (!m) return <View key={i} style={[s.moveCell, { opacity: 0.35 }]}><PixelBox t={2} depth={0} padding={6} fill="#2C4A39"><Text style={[s.btn, { color: '#7FA08A' }]}>{i === 1 ? 'LV 4' : i === 2 ? 'LV 8' : 'LV 14'}</Text></PixelBox></View>;
             return <View key={i} style={s.moveCell}><Btn label={`${m.name.toUpperCase()} ${m.left}/${m.pp}`} onPress={() => onAct({ k: 'move', i })} fill={TYPE_COLOR[m.type]} disabled={m.left <= 0} /></View>;
           })}</View>
-          <View style={s.row}><Btn flex label="GUARD" onPress={() => onAct({ k: 'guard' })} fill={accent} /><Btn flex label={`MEND ${me.mends}`} onPress={() => onAct({ k: 'mend' })} fill={accent} disabled={me.mends <= 0 || full} /></View>
-          <View style={s.row}><Btn flex label={`SEED ${b.seeds}`} onPress={() => onAct({ k: 'seed' })} fill={px.creamDeep} color={px.ink} disabled={b.seeds <= 0 || full} /><Btn flex label={`NECTAR ${b.nectar}`} onPress={() => onAct({ k: 'nectar' })} fill={px.creamDeep} color={px.ink} disabled={b.nectar <= 0 || full} /></View>
+          <View style={s.row}>
+            <Btn flex tight label="GUARD" onPress={() => onAct({ k: 'guard' })} fill={accent} />
+            <Btn flex tight label={`HEAL ${me.mends}`} onPress={() => onAct({ k: 'mend' })} fill={accent} disabled={me.mends <= 0 || full} />
+            <Btn flex tight label={`SEED ${b.seeds}`} onPress={() => onAct({ k: 'seed' })} fill={px.creamDeep} color={px.ink} disabled={b.seeds <= 0 || full} />
+            <Btn flex tight label={`NECTAR ${b.nectar}`} onPress={() => onAct({ k: 'nectar' })} fill={px.creamDeep} color={px.ink} disabled={b.nectar <= 0 || full} />
+          </View>
           <View style={s.row}><Btn flex label="SWITCH" onPress={() => onSwitchOpen(true)} fill={px.creamDeep} color={px.ink} disabled={b.allies.filter((a) => a.hp > 0).length < 2} />{ui.canRun && <Btn flex label="RUN" onPress={onRun} fill={px.creamDeep} color={px.ink} />}</View>
         </View>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -281,18 +285,18 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose, onDuel }:
 
 const s = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,27,19,0.78)', justifyContent: 'center', padding: 6, zIndex: 10 },
-  battle: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B', padding: 6, gap: 6, zIndex: 10 },
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft }, title: { fontFamily: pixelFont, fontSize: 18, color: px.ink },
-  line: { fontFamily: pixelFontRegular, fontSize: 14, lineHeight: 18, color: px.ink, marginTop: 4 }, more: { fontFamily: pixelFont, fontSize: 12, color: px.inkSoft, textAlign: 'right', marginTop: 4 },
-  small: { fontFamily: pixelFontRegular, fontSize: 12, lineHeight: 15, color: px.inkSoft, marginTop: 2 }, name: { fontFamily: pixelFont, fontSize: 13, color: px.ink },
-  btnTight: { fontSize: 11, letterSpacing: 0 },
-  btn: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.4, textAlign: 'center' }, chip: { paddingHorizontal: 5, paddingVertical: 1, marginRight: 4, alignSelf: 'flex-start' }, chipText: { fontFamily: pixelFont, fontSize: 11, color: '#FFFFFF' },
+  battle: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B', padding: 6, zIndex: 10 },
+  eyebrow: { fontFamily: pixelFontRegular, fontSize: 14, letterSpacing: 1, color: px.inkSoft }, title: { fontFamily: pixelFont, fontSize: 18, color: px.ink },
+  line: { fontFamily: pixelFontRegular, fontSize: 14, lineHeight: 18, color: px.ink, marginTop: 4 }, more: { fontFamily: pixelFont, fontSize: 14, color: px.inkSoft, textAlign: 'right', marginTop: 4 },
+  small: { fontFamily: pixelFontRegular, fontSize: 14, lineHeight: 15, color: px.inkSoft, marginTop: 2 }, name: { fontFamily: pixelFont, fontSize: 13, color: px.ink },
+  btnTight: { fontSize: 13, letterSpacing: 0 },
+  btn: { fontFamily: pixelFont, fontSize: 14, letterSpacing: 0.4, textAlign: 'center' }, chip: { paddingHorizontal: 5, paddingVertical: 1, marginRight: 4, alignSelf: 'flex-start' }, chipText: { fontFamily: pixelFont, fontSize: 13, color: '#FFFFFF' },
   row: { flexDirection: 'row', gap: 6, marginTop: 6 }, rowC: { flexDirection: 'row', alignItems: 'center', gap: 8 }, rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, col: { gap: 5, marginTop: 6 },
-  eyebrowL: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: '#9DB8A5' },
-  stage: { height: 190, backgroundColor: '#BFE6A0', overflow: 'hidden', borderWidth: 3, borderColor: px.ink }, sky: { position: 'absolute', left: 0, right: 0, top: 0, height: 70, backgroundColor: '#CDEBF2' },
+  eyebrowL: { fontFamily: pixelFontRegular, fontSize: 14, letterSpacing: 1, color: '#9DB8A5' },
+  stage: { height: 135, backgroundColor: '#BFE6A0', overflow: 'hidden', borderWidth: 3, borderColor: px.ink }, sky: { position: 'absolute', left: 0, right: 0, top: 0, height: 70, backgroundColor: '#CDEBF2' },
   ground: { position: 'absolute', height: 14, backgroundColor: '#8FCB62' }, abs: { position: 'absolute' },
   log: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }, logLine: { fontFamily: pixelFontRegular, fontSize: 13, color: '#E8F3EA', lineHeight: 17 }, menu: { gap: 0 }, moveGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, moveCell: { width: '48.5%' }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 1 },
-  herb: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginVertical: 3 }, herbCell: { width: 64, alignItems: 'center', borderWidth: 2, paddingVertical: 2, backgroundColor: '#FFF8E6' }, herbName: { fontFamily: pixelFont, fontSize: 10, color: px.ink, marginTop: 1 }, herbForm: { fontFamily: pixelFontRegular, fontSize: 10, color: px.inkSoft },
+  herb: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginVertical: 3 }, herbCell: { width: 64, alignItems: 'center', borderWidth: 2, paddingVertical: 2, backgroundColor: '#FFF8E6' }, herbName: { fontFamily: pixelFont, fontSize: 12, color: px.ink, marginTop: 1 }, herbForm: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft },
   code: { fontFamily: pixelFontRegular, fontSize: 13, color: px.ink, backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 }, input: { fontFamily: pixelFontRegular, fontSize: 13, color: px.ink, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 },
   quest: { marginBottom: 8 }, title2: { ...StyleSheet.absoluteFill, backgroundColor: '#0E1B13', alignItems: 'center', justifyContent: 'center', zIndex: 20, padding: 16 },
   cardTitle: { fontFamily: pixelFont, fontSize: 30, color: '#F5D58A', textAlign: 'center', letterSpacing: 2 }, cardSub: { fontFamily: pixelFontRegular, fontSize: 13, color: '#9DB8A5', letterSpacing: 2, marginBottom: 10 },

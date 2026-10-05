@@ -397,20 +397,17 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
           <View style={{ flex: 1, marginRight: 6 }}>
             <PixelBox t={2} depth={1} padding={4} fill={px.cream}>
               <Text style={styles.hudTitle}>{map.name}</Text>
-              {quest ? <Text style={styles.hudSub} numberOfLines={2}>{quest}</Text> : null}
+              {quest && !g ? <Text style={styles.hudSub} numberOfLines={2}>{quest}</Text> : null}
               {g && (
                 <View style={styles.goRow}>
                   <Svg width={12} height={12} viewBox="-6 -6 12 12" style={{ transform: [{ rotate: `${(Math.atan2(g.y - view.y, g.x - view.x) * 180) / Math.PI}deg` }] }}><Polygon points="6,0 -5,-5 -5,5" fill="#C98A1B" /></Svg>
                   <Text style={[styles.hudSub, { flex: 1 }]} numberOfLines={2}>{g.label} · {g.dist} steps</Text>
                 </View>
               )}
-              {outdoorsRegion && (
-                <View style={styles.goRow}>
-                  <View style={[styles.dot, { backgroundColor: '#3FD07A' }]} /><Text style={styles.hudSub}>befriend</Text>
-                  <View style={[styles.dot, { backgroundColor: '#E0533F', marginLeft: 8 }]} /><Text style={styles.hudSub}>battle</Text>
-                </View>
-              )}
-              <Text style={styles.hudSub}>TEAM {alive}/{rpg.party.length} · DEW {rpg.dew} · SEEDS {rpg.seeds}</Text>
+              <View style={styles.goRow}>
+                {outdoorsRegion && <><View style={[styles.dot, { backgroundColor: '#3FD07A' }]} /><Text style={styles.hudSub}>friend</Text><View style={[styles.dot, { backgroundColor: '#E0533F', marginLeft: 6 }]} /><Text style={styles.hudSub}>fight</Text><Text style={styles.hudSub}>  ·  </Text></>}
+                <Text style={styles.hudSub}>TEAM {alive}/{rpg.party.length} · DEW {rpg.dew}</Text>
+              </View>
             </PixelBox>
           </View>
           <Btn label="MENU" onPress={onMenu} fill={px.creamDeep} color={px.ink} />
@@ -452,10 +449,10 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
 
 const styles = StyleSheet.create({
   root: { flex: 1, marginTop: 6, marginBottom: 6, overflow: 'hidden' },
-  goRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }, dot: { width: 8, height: 8, borderWidth: 1, borderColor: px.ink },
-  focus: { position: 'absolute', left: 6, right: 6, bottom: 172, alignItems: 'center' },
+  goRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 2 }, dot: { width: 10, height: 10, borderWidth: 2, borderColor: px.ink },
+  focus: { position: 'absolute', left: 6, right: 6, bottom: 184, alignItems: 'center' },
   hud: { position: 'absolute', top: 4, left: 4, right: 4, flexDirection: 'row', alignItems: 'flex-start' },
-  hudTitle: { fontFamily: pixelFont, fontSize: 13, color: px.ink }, hudSub: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 0.4, color: px.inkSoft },
+  hudTitle: { fontFamily: pixelFont, fontSize: 16, color: px.ink }, hudSub: { fontFamily: pixelFontRegular, fontSize: 14, letterSpacing: 0.3, color: px.ink },
   controls: { position: 'absolute', left: 6, right: 6, bottom: 6, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   dialogue: { position: 'absolute', left: 6, right: 6, bottom: 6 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,27,19,0.8)', justifyContent: 'center', padding: 6, zIndex: 10 },

@@ -3,7 +3,6 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { PixelBox } from '../../components/PixelBox';
 import { PixelChip } from '../../components/PixelChip';
 import { pixelFont, pixelFontRegular, px } from '../../design/pixel';
-import { FORM_LABEL, type Form } from '../dex/fieldGuide';
 import { PlantSprite } from '../dex/PlantSprite';
 import { SPECIES, type Species } from '../dex/species';
 import { useGame, type LogResult } from '../game/GameProvider';
@@ -16,7 +15,6 @@ import { canPickPhoto, pickPhoto } from './photo';
 import { saveText } from './saveFile';
 
 type Seg = 'LOG' | 'JOURNAL' | 'VERIFY';
-const FORMS: ('ANY' | Form)[] = ['ANY', 'wildflower', 'tree', 'shrub', 'grass', 'cactus', 'vine'];
 const STATUS_TEXT: Record<Verification, { label: string; color: string }> = {
   pending: { label: 'IN REVIEW', color: '#C99421' }, confirmed: { label: 'CONFIRMED', color: '#3F9A5A' }, needs_id: { label: 'NEEDS ID', color: '#6A6F8C' }, disputed: { label: 'DISPUTED', color: '#D9553A' },
 };
@@ -24,7 +22,7 @@ const bySp = (id: string) => SPECIES.find((s) => s.id === id)!;
 
 function Btn({ label, onPress, fill, color = '#FFFFFF', flex, disabled }: { label: string; onPress: () => void; fill: string; color?: string; flex?: boolean; disabled?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={disabled ? undefined : onPress} style={[flex && { flex: 1 }, disabled && { opacity: 0.45 }]}>
-    <PixelBox t={2} depth={disabled ? 0 : 1} padding={5} fill={fill}><Text style={[styles.btn, { color }]}>{label}</Text></PixelBox>
+    <PixelBox t={2} depth={disabled ? 0 : 1} padding={9} fill={fill}><Text numberOfLines={1} style={[styles.btn, { color }]}>{label}</Text></PixelBox>
   </Pressable>;
 }
 
@@ -38,8 +36,9 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
   const { entries, submitObservation, selectedCellId, originId, liveLocation, now } = useGame();
   const month = new Date(now).getMonth() + 1;
   const [query, setQuery] = useState('');
-  const [form, setForm] = useState<'ANY' | Form>('ANY');
-  const [seasonOnly, setSeasonOnly] = useState(false);
+  const [seasonOnly, setSeasonOnly] = useState(true);
+  const [more, setMore] = useState(false);
+  const [marks, setMarks] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [confidence, setConfidence] = useState<Confidence>('sure');
   const [cultivated, setCultivated] = useState(false);
@@ -50,9 +49,10 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
   const [result, setResult] = useState<LogResult | null>(null);
 
   const q = query.trim().toLowerCase();
-  const list = useMemo(() => SPECIES.filter((s) => (form === 'ANY' || s.form === form) && (!seasonOnly || s.season.includes(month)) && (!q || s.common.toLowerCase().includes(q) || s.sci.toLowerCase().includes(q))), [form, seasonOnly, q, month]);
+  // searching always looks at every plant; otherwise start with what is actually out right now
+  const list = useMemo(() => SPECIES.filter((s) => (q ? true : !seasonOnly || s.season.includes(month)) && (!q || s.common.toLowerCase().includes(q) || s.sci.toLowerCase().includes(q))), [seasonOnly, q, month]);
   const sp: Species | undefined = picked ? bySp(picked) : undefined;
-  const reset = () => { setPicked(null); setConfidence('sure'); setCultivated(false); setStage(null); setAbundance('one'); setNote(''); setPhoto(null); setResult(null); setQuery(''); };
+  const reset = () => { setMore(false); setMarks(false); setPicked(null); setConfidence('sure'); setCultivated(false); setStage(null); setAbundance('one'); setNote(''); setPhoto(null); setResult(null); setQuery(''); };
 
   if (result) {
     const st = STATUS_TEXT[result.sighting.status ?? 'pending'];
@@ -79,10 +79,10 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
     <Section n="1" title="WHAT DID YOU SEE?">
       {!sp ? <>
         <PixelBox t={2} depth={0} padding={2} fill="#FFFBEA"><TextInput value={query} onChangeText={setQuery} placeholder="Search by name" placeholderTextColor="#9A9478" style={styles.input} accessibilityLabel="Search plants" /></PixelBox>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-          {FORMS.map((f) => <PixelChip key={f} accent={accent} small label={f === 'ANY' ? 'ANY' : FORM_LABEL[f]} on={form === f} onPress={() => setForm(f)} />)}
-          <PixelChip accent={accent} small label="IN SEASON" on={seasonOnly} onPress={() => setSeasonOnly((v) => !v)} />
-        </ScrollView>
+        {!q && <View style={styles.twoUp}>
+          <View style={{ flex: 1 }}><PixelChip accent={accent} label="IN SEASON NOW" on={seasonOnly} onPress={() => setSeasonOnly(true)} /></View>
+          <View style={{ flex: 1 }}><PixelChip accent={accent} label="ALL PLANTS" on={!seasonOnly} onPress={() => setSeasonOnly(false)} /></View>
+        </View>}
         <View style={styles.grid}>{list.map((s) => <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Pick ${s.common}`} onPress={() => setPicked(s.id)} style={styles.cand}>
           <PixelBox t={2} depth={1} padding={2} fill={px.cream}><View style={{ alignItems: 'center' }}><PlantSprite species={s} size={44} /><Text numberOfLines={2} style={styles.candName}>{s.common}</Text></View></PixelBox>
         </Pressable>)}</View>
@@ -93,41 +93,43 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
           <View style={{ flex: 1 }}><Text style={styles.big}>{sp.common}</Text><Text style={styles.sci}>{entries[sp.id] ? 'In your dex' : 'New: +15'}</Text></View>
           <Btn label="CHANGE" onPress={() => setPicked(null)} fill={px.creamDeep} color={px.ink} />
         </View>
-        <Text style={styles.eyebrow}>DOES IT MATCH?</Text>
+        <Text style={styles.label}>DOES IT LOOK LIKE THIS?</Text>
         <Text style={styles.body}>{sp.look}</Text>
-        {sp.marks.map((m, i) => <Text key={i} style={styles.bullet}>- {m}</Text>)}
-        {sp.lookalike && <Text style={[styles.body, { color: px.inkSoft }]}>Look-alikes: {sp.lookalike}</Text>}
-        {sp.hazard && <Text style={[styles.body, { color: '#B0392A' }]}>{sp.hazard}</Text>}
+        {sp.hazard && <Text style={[styles.body, { color: '#B0392A' }]}>Careful: {sp.hazard}</Text>}
+        <Pressable onPress={() => setMarks((m) => !m)} accessibilityRole="button" accessibilityLabel="Field marks"><Text style={[styles.link, { color: accent }]}>{marks ? 'HIDE DETAILS' : 'HOW TO BE SURE'}</Text></Pressable>
+        {marks && <>{sp.marks.map((m, i) => <Text key={i} style={styles.bullet}>- {m}</Text>)}{sp.lookalike && <Text style={[styles.body, { color: px.inkSoft }]}>Look-alikes: {sp.lookalike}</Text>}</>}
       </>}
     </Section>
 
     {sp && <>
-      <Section n="2" title="HOW SURE?">
-        <View style={styles.chipsWrap}>{(['sure', 'likely', 'unsure'] as Confidence[]).map((c) => <PixelChip key={c} accent={accent} label={CONF_LABEL[c]} on={confidence === c} onPress={() => setConfidence(c)} />)}</View>
+      <Section n="2" title="HOW SURE ARE YOU?">
+        <View style={styles.twoUp}>{(['sure', 'likely', 'unsure'] as Confidence[]).map((c) => <View key={c} style={{ flex: 1 }}><PixelChip accent={accent} label={CONF_LABEL[c]} on={confidence === c} onPress={() => setConfidence(c)} /></View>)}</View>
+        <Text style={styles.small}>Not sure is fine. The community helps check.</Text>
       </Section>
 
-      <Section n="3" title="DETAILS">
-        <Text style={styles.label}>WILD OR PLANTED</Text>
-        <View style={styles.chipsWrap}><PixelChip accent={accent} label="WILD" on={!cultivated} onPress={() => setCultivated(false)} /><PixelChip accent={accent} label="PLANTED / GARDEN" on={cultivated} onPress={() => setCultivated(true)} /></View>
-        <Text style={styles.label}>STAGE</Text>
-        <View style={styles.chipsWrap}>{(Object.keys(STAGE_LABEL) as Stage[]).map((s) => <PixelChip key={s} small accent={accent} label={STAGE_LABEL[s]} on={stage === s} onPress={() => setStage(stage === s ? null : s)} />)}</View>
-        <Text style={styles.label}>HOW MANY</Text>
+      <Btn label={`SUBMIT  +${preview} PTS`} fill={accent} onPress={() => { const r = submitObservation({ speciesId: sp.id, confidence, stage, cultivated, abundance, note, photoUri: photo }); if (r.ok) setResult(r); }} />
+      <Text style={[styles.small, { textAlign: 'center', marginBottom: 8, color: '#C9E3CF' }]}>{liveLocation ? `Logged at your block (${cellTag(originId)})` : `Demo mode · block ${cellTag(selectedCellId)}`}</Text>
+
+      <Pressable onPress={() => setMore((m) => !m)} accessibilityRole="button" accessibilityLabel="Optional details">
+        <PixelBox padding={8} style={styles.gap} fill={px.creamDeep}><Text style={styles.moreText}>{more ? 'HIDE DETAILS' : 'ADD DETAILS (OPTIONAL) · PHOTO +5'}</Text></PixelBox>
+      </Pressable>
+      {more && <Section n="+" title="DETAILS FOR SCIENTISTS">
+        <Text style={styles.label}>WILD OR PLANTED?</Text>
+        <View style={styles.chipsWrap}><PixelChip accent={accent} label="WILD" on={!cultivated} onPress={() => setCultivated(false)} /><PixelChip accent={accent} label="IN A GARDEN" on={cultivated} onPress={() => setCultivated(true)} /></View>
+        <Text style={styles.label}>WHAT STAGE?</Text>
+        <View style={styles.chipsWrap}>{(Object.keys(STAGE_LABEL) as Stage[]).map((st) => <PixelChip key={st} accent={accent} label={STAGE_LABEL[st]} on={stage === st} onPress={() => setStage(stage === st ? null : st)} />)}</View>
+        <Text style={styles.label}>HOW MANY?</Text>
         <View style={styles.chipsWrap}>{(Object.keys(ABUNDANCE_LABEL) as Abundance[]).map((a) => <PixelChip key={a} accent={accent} label={ABUNDANCE_LABEL[a]} on={abundance === a} onPress={() => setAbundance(a)} />)}</View>
         <Text style={styles.label}>NOTE</Text>
-        <PixelBox t={2} depth={0} padding={2} fill="#FFFBEA"><TextInput value={note} onChangeText={setNote} placeholder="Optional" placeholderTextColor="#9A9478" multiline style={[styles.input, { minHeight: 44 }]} accessibilityLabel="Note" /></PixelBox>
+        <PixelBox t={2} depth={0} padding={2} fill="#FFFBEA"><TextInput value={note} onChangeText={setNote} placeholder="Anything worth noting" placeholderTextColor="#9A9478" multiline style={[styles.input, { minHeight: 48 }]} accessibilityLabel="Note" /></PixelBox>
         <Text style={styles.label}>PHOTO (+5)</Text>
         <View style={styles.rowC}>
           {photo && <Image source={{ uri: photo }} style={styles.thumb} accessibilityLabel="Photo preview" />}
           <Btn label={photo ? 'RETAKE' : 'ADD PHOTO'} onPress={async () => { const u = await pickPhoto(); if (u) setPhoto(u); }} fill={px.creamDeep} color={px.ink} disabled={!canPickPhoto} />
           {photo && <Btn label="REMOVE" onPress={() => setPhoto(null)} fill={px.creamDeep} color={px.ink} />}
         </View>
-        {!canPickPhoto && <Text style={styles.small}>Photos: next build.</Text>}
-      </Section>
-
-      <Section n="4" title="SUBMIT">
-        <Text style={styles.body}>{liveLocation ? `CELL ${cellTag(originId)} · LIVE GPS` : `DEMO CELL ${cellTag(selectedCellId)}`} · +{preview} PTS</Text>
-        <View style={{ marginTop: 6 }}><Btn label="SUBMIT" fill={accent} onPress={() => { const r = submitObservation({ speciesId: sp.id, confidence, stage, cultivated, abundance, note, photoUri: photo }); if (r.ok) setResult(r); }} /></View>
-      </Section>
+        {!canPickPhoto && <Text style={styles.small}>Photos arrive in the next app build.</Text>}
+      </Section>}
     </>}
   </View>;
 }
@@ -223,31 +225,31 @@ export function ScanScreen({ accent }: { accent: string }) {
   const waiting = verifyItems.filter((v) => !v.answer).length;
   return <View style={styles.root}>
     <View style={styles.segRow}>
-      <PixelChip accent={accent} label="LOG" on={seg === 'LOG'} onPress={() => setSeg('LOG')} />
-      <PixelChip accent={accent} label={`JOURNAL ${journal.length}`} on={seg === 'JOURNAL'} onPress={() => setSeg('JOURNAL')} />
-      <PixelChip accent={accent} label={`VERIFY ${waiting}`} on={seg === 'VERIFY'} onPress={() => setSeg('VERIFY')} />
-      <View style={{ flex: 1 }} />
-      <PixelChip accent={accent} small label="FIELD CODE" on={code} onPress={() => setCode((c) => !c)} />
+      <View style={{ flex: 1 }}><PixelChip accent={accent} label="LOG" on={seg === 'LOG'} onPress={() => setSeg('LOG')} /></View>
+      <View style={{ flex: 1 }}><PixelChip accent={accent} label={`MY LOGS ${journal.length}`} on={seg === 'JOURNAL'} onPress={() => setSeg('JOURNAL')} /></View>
+      <View style={{ flex: 1 }}><PixelChip accent={accent} label={`HELP ID ${waiting}`} on={seg === 'VERIFY'} onPress={() => setSeg('VERIFY')} /></View>
     </View>
     <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }} keyboardShouldPersistTaps="handled">
-      {code && <PixelBox padding={7} style={styles.gap}><Text style={styles.eyebrow}>FIELD CODE</Text><FieldCode /></PixelBox>}
       {seg === 'LOG' && <LogForm accent={accent} onJournal={() => setSeg('JOURNAL')} />}
       {seg === 'JOURNAL' && <Journal accent={accent} />}
       {seg === 'VERIFY' && <Verify accent={accent} />}
+      {code && <PixelBox padding={7} style={[styles.gap, { marginTop: 6 }]}><Text style={styles.eyebrow}>FIELD CODE</Text><FieldCode /></PixelBox>}
+      <Pressable onPress={() => setCode((c) => !c)} accessibilityRole="button" accessibilityLabel="Safety rules"><Text style={[styles.link, { color: accent, textAlign: 'center', marginTop: 10 }]}>{code ? 'HIDE SAFETY RULES' : 'SAFETY RULES'}</Text></Pressable>
     </ScrollView>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, paddingTop: 8 }, gap: { marginBottom: 6 }, segRow: { flexDirection: 'row', gap: 4, marginBottom: 6, alignItems: 'center' },
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft, marginBottom: 4 }, label: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft, marginTop: 8, marginBottom: 3 },
-  big: { fontFamily: pixelFont, fontSize: 19, color: px.ink }, sci: { fontFamily: pixelFontRegular, fontSize: 13, color: px.inkSoft }, cardTitle: { fontFamily: pixelFont, fontSize: 15, color: px.ink },
-  body: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, marginTop: 3 }, bullet: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, paddingLeft: 4 },
-  small: { fontFamily: pixelFontRegular, fontSize: 12, lineHeight: 15, color: px.inkSoft, marginTop: 3 }, link: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.6, marginTop: 6 },
-  btn: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.6, textAlign: 'center' }, btnRow: { flexDirection: 'row', gap: 6, marginTop: 6 }, rowC: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { fontFamily: pixelFontRegular, fontSize: 14, color: px.ink, paddingHorizontal: 6, paddingVertical: 5 },
+  root: { flex: 1, paddingTop: 8 }, gap: { marginBottom: 6 }, segRow: { flexDirection: 'row', gap: 5, marginBottom: 8, alignItems: 'stretch' },
+  eyebrow: { fontFamily: pixelFont, fontSize: 15, letterSpacing: 0.4, color: px.ink, marginBottom: 6 }, label: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: px.inkSoft, marginTop: 10, marginBottom: 4 },
+  twoUp: { flexDirection: 'row', gap: 6, marginTop: 8 }, moreText: { fontFamily: pixelFont, fontSize: 13, color: px.ink, textAlign: 'center' },
+  big: { fontFamily: pixelFont, fontSize: 21, color: px.ink }, sci: { fontFamily: pixelFontRegular, fontSize: 14, color: px.inkSoft }, cardTitle: { fontFamily: pixelFont, fontSize: 16, color: px.ink },
+  body: { fontFamily: pixelFontRegular, fontSize: 15, lineHeight: 20, color: px.ink, marginTop: 3 }, bullet: { fontFamily: pixelFontRegular, fontSize: 15, lineHeight: 20, color: px.ink, paddingLeft: 4 },
+  small: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.inkSoft, marginTop: 4 }, link: { fontFamily: pixelFont, fontSize: 14, letterSpacing: 0.4, marginTop: 8, paddingVertical: 6 },
+  btn: { fontFamily: pixelFont, fontSize: 15, letterSpacing: 0.4, textAlign: 'center' }, btnRow: { flexDirection: 'row', gap: 6, marginTop: 6 }, rowC: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: { fontFamily: pixelFontRegular, fontSize: 16, color: px.ink, paddingHorizontal: 8, paddingVertical: 9 },
   chipsRow: { gap: 4, marginTop: 6, paddingRight: 8 }, chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }, cand: { width: '31.9%' }, candName: { fontFamily: pixelFont, fontSize: 12, lineHeight: 15, color: px.ink, textAlign: 'center', minHeight: 30, marginTop: 2 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }, cand: { width: '31.5%' }, candName: { fontFamily: pixelFont, fontSize: 13, lineHeight: 16, color: px.ink, textAlign: 'center', minHeight: 30, marginTop: 2 },
   banner: { backgroundColor: px.gold, paddingVertical: 3, alignItems: 'center', marginBottom: 6 }, bannerText: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 1, color: px.ink },
   chip: { paddingHorizontal: 6, paddingVertical: 2, marginTop: 4 }, chipText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.5, color: '#FFFFFF' }, thumb: { width: 46, height: 46, backgroundColor: '#DDD3B0' },
   result: { padding: 6, marginTop: 6 }, resultTitle: { fontFamily: pixelFont, fontSize: 13, color: px.ink },

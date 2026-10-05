@@ -63,11 +63,11 @@ export function QuestsScreen({ accent, onShowMap }: { accent: string; onShowMap:
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingTop: 8 }, gap: { marginBottom: 6 }, card: { marginBottom: 6 },
-  eyebrow: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 1, color: px.inkSoft, marginTop: 2 }, title: { fontFamily: pixelFont, fontSize: 20, color: px.ink },
-  section: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 1.2, color: '#B7D7BE', marginVertical: 6 },
+  eyebrow: { fontFamily: pixelFontRegular, fontSize: 14, letterSpacing: 1, color: px.inkSoft, marginTop: 2 }, title: { fontFamily: pixelFont, fontSize: 20, color: px.ink },
+  section: { fontFamily: pixelFont, fontSize: 14, letterSpacing: 1.2, color: '#B7D7BE', marginVertical: 6 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }, qTitle: { fontFamily: pixelFont, fontSize: 15, color: px.ink, flex: 1 }, reward: { fontFamily: pixelFont, fontSize: 15 },
   desc: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.ink, marginTop: 2 }, clue: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 16, color: '#8A5A12', marginTop: 3 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }, count: { fontFamily: pixelFont, fontSize: 13, color: px.ink, minWidth: 30, textAlign: 'right' },
-  foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 }, meta: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 0.5, color: px.inkSoft, flex: 1 },
-  actions: { flexDirection: 'row', gap: 4 }, btn: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.6, color: '#FFFFFF', paddingHorizontal: 4 },
+  foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 }, meta: { fontFamily: pixelFontRegular, fontSize: 14, letterSpacing: 0.5, color: px.inkSoft, flex: 1 },
+  actions: { flexDirection: 'row', gap: 4 }, btn: { fontFamily: pixelFont, fontSize: 14, letterSpacing: 0.6, color: '#FFFFFF', paddingHorizontal: 4 },
 });

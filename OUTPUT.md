@@ -116,6 +116,12 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
   - **Layout bug fixed**: `SafeAreaView` drops custom padding (web and iOS), so every tab ran edge to edge; the 12px gutter now lives on an inner View (`styles.safeOuter` / `styles.safe` in ExplorationScreen).
   - Dex grid: `minWidth: 0` so long names cannot widen cards. Scan picker: 3 columns so names do not break mid-word.
   - Adventure: camera may slide past map edges by the HUD/controls height (`PAD_TOP`/`PAD_BOTTOM` in WorldView) so the player is never hidden; objective line wraps to 2 lines; menu tabs use `Btn tight`; focus/toast label moved above the D-pad.
+- **Accessibility pass** (owner: "too small, cluttered, hard for normal people"):
+  - FIELD/ADVENTURE is now a full-width two-button switch "REAL WORLD" / "ADVENTURE" with icons (ExplorationScreen `modeRow`).
+  - Type: another step up (10->12, 11->13, 12->14) outside DEX/SCAN, which were hand-tuned (body 15, titles 21-22). `PixelChip` is 14px with 8px padding and centred.
+  - DEX decluttered: header "6 of 41 found"; 4 filters that fit (ALL, FOUND, TO FIND, IN SEASON); cards = sprite + name + at most one tag (NEW / IN SEASON); entry buttons "I FOUND IT" / CLOSE, then REAL PHOTOS / SHARE TO iNAT.
+  - SCAN simplified: tabs LOG / MY LOGS / HELP ID; plant picker defaults to IN SEASON NOW (search looks at all); after picking: match text, "HOW TO BE SURE" expander, HOW SURE (3 buttons), big SUBMIT. Stage/count/note/photo moved into an optional ADD DETAILS panel. Safety rules (Field Code) are a link at the bottom.
+  - Adventure: D-pad keys 56px drawn with SVG triangles (arrow characters can render as emoji on iOS), A button 76px; HUD reduced to 3 lines; battle stage 135px, actions GUARD/HEAL/SEED/NECTAR in one row, battle view scrolls if needed.
 - Still stationary: town NPCs, trainers, bosses. Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
 
 ## Status and honest limits

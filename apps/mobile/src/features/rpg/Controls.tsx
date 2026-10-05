@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Polygon } from 'react-native-svg';
 import { PixelBox } from '../../components/PixelBox';
 import { pixelFont, px } from '../../design/pixel';
 import type { Dir } from './types';
 
-const ARROW: Record<Dir, string> = { up: '▲', down: '▼', left: '◀', right: '▶' };
+/** Drawn, not typed: some arrow characters render as emoji on iOS. */
+const ROT: Record<Dir, number> = { right: 0, down: 90, left: 180, up: 270 };
+const Arrow = ({ d }: { d: Dir }) => <Svg width={18} height={18} viewBox="-9 -9 18 18" style={{ transform: [{ rotate: `${ROT[d]}deg` }] }}><Polygon points="8,0 -6,-7 -6,7" fill={px.ink} /></Svg>;
 
 /** Hold a direction to keep walking. */
 export function DPad({ onMove, disabled }: { onMove: (d: Dir) => void; disabled?: boolean }) {
@@ -14,12 +17,12 @@ export function DPad({ onMove, disabled }: { onMove: (d: Dir) => void; disabled?
   const start = (d: Dir) => { stop(); onMove(d); timer.current = setInterval(() => onMove(d), 150); };
   const key = (d: Dir, style: object) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`Move ${d}`} disabled={disabled} onPressIn={() => start(d)} onPressOut={stop} style={[styles.key, style]}>
-      <PixelBox t={2} depth={1} padding={0} fill={px.cream}><View style={styles.keyInner}><Text style={styles.arrow}>{ARROW[d]}</Text></View></PixelBox>
+      <PixelBox t={2} depth={1} padding={0} fill={px.cream}><View style={styles.keyInner}><Arrow d={d} /></View></PixelBox>
     </Pressable>
   );
   return (
     <View style={styles.pad}>
-      {key('up', { left: 46, top: 0 })}{key('left', { left: 0, top: 46 })}{key('right', { left: 92, top: 46 })}{key('down', { left: 46, top: 92 })}
+      {key('up', { left: K, top: 0 })}{key('left', { left: 0, top: K })}{key('right', { left: K * 2, top: K })}{key('down', { left: K, top: K * 2 })}
     </View>
   );
 }
@@ -52,8 +55,9 @@ export function useKeyboard(handlers: { move: (d: Dir) => void; act: () => void;
   }, []);
 }
 
+const K = 56;
 const styles = StyleSheet.create({
-  pad: { width: 138, height: 138 }, key: { position: 'absolute', width: 46, height: 46 },
-  keyInner: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }, arrow: { fontFamily: pixelFont, fontSize: 16, color: px.ink },
-  action: { width: 60, height: 52, alignItems: 'center', justifyContent: 'center' }, actionText: { fontFamily: pixelFont, fontSize: 14, color: '#FFFFFF' },
+  pad: { width: K * 3, height: K * 3 }, key: { position: 'absolute', width: K, height: K },
+  keyInner: { width: K - 8, height: K - 8, alignItems: 'center', justifyContent: 'center' },
+  action: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center' }, actionText: { fontFamily: pixelFont, fontSize: 24, color: '#FFFFFF' },
 });

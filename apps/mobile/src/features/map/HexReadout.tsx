@@ -28,7 +28,7 @@ export function HexReadout({ cell }: { cell: HexCellProperties }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 12, top: 112, maxWidth: 210 },
+  wrap: { position: 'absolute', left: 12, top: 160, maxWidth: 230 },
   state: { fontFamily: pixelFont, fontSize: 15 },
   row: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: px.ink, marginTop: 2 },
   rule: { height: 2, backgroundColor: px.ink, opacity: 0.2, marginVertical: 4 },

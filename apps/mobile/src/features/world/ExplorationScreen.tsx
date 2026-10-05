@@ -9,7 +9,6 @@ import { AdventureScreen } from '../rpg/AdventureScreen';
 import { DexScreen } from '../dex/DexScreen';
 import { PlantSprite } from '../dex/PlantSprite';
 import { fieldLevel, lookForNow, walkStep } from '../game/progress';
-import { PixelChip } from '../../components/PixelChip';
 import { GameProvider, useGame } from '../game/GameProvider';
 import { H3_RES } from '../map/hexGrid';
 import { ProfileScreen } from '../profile/ProfileScreen';
@@ -59,7 +58,7 @@ function FieldCard({ accent, onQuests, onDex }: { accent: string; onQuests: () =
     </Pressable>}
     {look.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Plants to look for now" onPress={onDex} style={{ marginTop: 8 }}>
       <Text style={styles.eyebrow}>IN SEASON NEAR YOU · NOT FOUND YET</Text>
-      <View style={styles.lookRow}>{look.map((sp) => <View key={sp.id} style={styles.lookItem}><PlantSprite species={sp} size={34} /><Text style={styles.lookName} numberOfLines={1}>{sp.common}</Text></View>)}</View>
+      <View style={styles.lookRow}>{look.map((sp) => <View key={sp.id} style={styles.lookItem}><PlantSprite species={sp} size={34} /><Text style={styles.lookName} numberOfLines={2}>{sp.common}</Text></View>)}</View>
     </Pressable>}
     <View style={[styles.cardRow, { marginTop: 6 }]}>
       <Text style={styles.stat}>{liveLocation ? `WALKED ${(walkedToday / 1000).toFixed(2)} KM · +5 PER 0.5` : 'WALKING COUNTS WITH GPS'}</Text>
@@ -112,7 +111,16 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
       </View>
       <View style={styles.toastSlot} pointerEvents="box-none"><Toast /></View>
       <View style={styles.middle} pointerEvents="box-none">
-        {activeNav === 'MAP' && <View style={styles.modeRow} pointerEvents="box-none"><PixelChip small accent={selected.accent} label="FIELD" on={mode === 'field'} onPress={() => setMode('field')} /><PixelChip small accent={selected.accent} label="ADVENTURE" on={mode === 'adventure'} onPress={() => setMode('adventure')} /></View>}
+        {activeNav === 'MAP' && <View style={styles.modeRow} pointerEvents="box-none">
+          {([['field', 'REAL WORLD', 'map'], ['adventure', 'ADVENTURE', 'quests']] as const).map(([m, label, icon]) => {
+            const on = mode === m;
+            return <Pressable key={m} style={{ flex: 1 }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={() => setMode(m)}>
+              <PixelBox t={2} depth={on ? 0 : 1} padding={7} fill={on ? selected.accent : px.cream}>
+                <View style={styles.modeBtn}><PixelIcon name={icon} size={20} color={on ? '#FFFFFF' : px.ink} /><Text style={[styles.modeText, on && { color: '#FFFFFF' }]}>{label}</Text></View>
+              </PixelBox>
+            </Pressable>;
+          })}
+        </View>}
         {activeNav === 'MAP' && mode === 'adventure' && <AdventureScreen accent={selected.accent} avatarId={avatarId} />}
         {activeNav === 'DEX' && <DexScreen accent={selected.accent} />}
         {activeNav === 'SCAN' && <ScanScreen accent={selected.accent} />}
@@ -127,8 +135,8 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
             const on = item.label === activeNav;
             const scan = item.label === 'SCAN';
             return <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => setActiveNav(item.label)} style={styles.navSlot}>
-              {on || scan ? <PixelBox t={2} depth={0} padding={4} fill={on ? selected.accent : px.gold} style={styles.navActive}><View style={styles.navItem}><PixelIcon name={item.icon} size={22} color={on ? '#FFFFFF' : px.ink} /><Text style={[styles.navText, { color: on ? '#FFFFFF' : px.ink }]}>{item.label}</Text></View></PixelBox>
-                : <View style={styles.navItem}><PixelIcon name={item.icon} size={22} color={px.inkSoft} /><Text style={styles.navText}>{item.label}</Text></View>}
+              {on || scan ? <PixelBox t={2} depth={0} padding={4} fill={on ? selected.accent : px.gold} style={styles.navActive}><View style={styles.navItem}><PixelIcon name={item.icon} size={26} color={on ? '#FFFFFF' : px.ink} /><Text style={[styles.navText, { color: on ? '#FFFFFF' : px.ink }]}>{item.label}</Text></View></PixelBox>
+                : <View style={styles.navItem}><PixelIcon name={item.icon} size={26} color={px.inkSoft} /><Text style={styles.navText}>{item.label}</Text></View>}
             </Pressable>;
           })}</View>
         </PixelBox>
@@ -142,16 +150,16 @@ const styles = StyleSheet.create({
   screen: { flex: 1, width: '100%', maxWidth: 430, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#9ED66B' },
   // SafeAreaView owns its padding (device insets) and drops ours, so the side gutter lives on an inner view
   safeOuter: { flex: 1 }, safe: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 12 },
-  gap: { marginBottom: 6 }, toastSlot: { position: 'absolute', left: 14, right: 14, bottom: 96, zIndex: 5 }, toastWrap: {}, toastText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.3 }, middle: { flex: 1 }, modeRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 4, paddingTop: 6 }, dexBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B' },
+  gap: { marginBottom: 6 }, toastSlot: { position: 'absolute', left: 14, right: 14, bottom: 96, zIndex: 5 }, toastWrap: {}, toastText: { fontFamily: pixelFont, fontSize: 14, letterSpacing: 0.3 }, middle: { flex: 1 }, modeRow: { flexDirection: 'row', gap: 6, paddingTop: 8 }, modeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, modeText: { fontFamily: pixelFont, fontSize: 16, letterSpacing: 0.4, color: px.ink }, dexBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B' },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, paddingTop: 8 },
   profileBox: { flex: 1 }, profile: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   portrait: { width: 40, height: 40, overflow: 'hidden' }, portraitSheet: { position: 'absolute', width: 160, height: 80, left: 0, top: 0 },
-  name: { fontFamily: pixelFont, fontSize: 17, color: px.ink, lineHeight: 20 }, level: { fontFamily: pixelFontRegular, fontSize: 12, letterSpacing: 0.6, color: px.inkSoft },
+  name: { fontFamily: pixelFont, fontSize: 17, color: px.ink, lineHeight: 20 }, level: { fontFamily: pixelFontRegular, fontSize: 14, letterSpacing: 0.6, color: px.inkSoft },
   trophy: { width: 40, alignItems: 'center' }, trophyText: { fontFamily: pixelFont, fontSize: 13, color: px.ink, marginTop: 2 },
-  eyebrow: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 1, color: px.inkSoft },
+  eyebrow: { fontFamily: pixelFont, fontSize: 14, letterSpacing: 1, color: px.inkSoft },
   cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, cardTitle: { fontFamily: pixelFont, fontSize: 15, color: px.ink, marginTop: 2 }, cardCount: { fontFamily: pixelFont, fontSize: 14 },
-  lookRow: { flexDirection: 'row', gap: 6, marginTop: 3 }, lookItem: { flex: 1, alignItems: 'center', backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: px.ink, paddingVertical: 2 }, lookName: { fontFamily: pixelFont, fontSize: 12, color: px.ink, marginTop: 1, paddingHorizontal: 2 },
+  lookRow: { flexDirection: 'row', gap: 6, marginTop: 3 }, lookItem: { flex: 1, alignItems: 'center', backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: px.ink, paddingVertical: 2 }, lookName: { fontFamily: pixelFont, fontSize: 14, color: px.ink, marginTop: 1, paddingHorizontal: 2 },
   stat: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: px.inkSoft },
   navBox: {}, nav: { flexDirection: 'row' }, navSlot: { flex: 1 }, navActive: { alignSelf: 'stretch' },
-  navItem: { alignItems: 'center', gap: 3, paddingVertical: 4, paddingHorizontal: 2 }, navText: { fontFamily: pixelFont, fontSize: 11, letterSpacing: 0.4, color: px.inkSoft },
+  navItem: { alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 2 }, navText: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: px.inkSoft },
 });

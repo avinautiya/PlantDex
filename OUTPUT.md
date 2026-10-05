@@ -83,6 +83,12 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
 10. **Docs**: appended the stage-3 section to `docs/GAME_SYSTEMS.md`.
 11. Verified: tsc clean, lint 0 warnings, 42/42 tests. Web page text confirmed HUD shows objective arrow label, legend, TEAM/DEW/SEEDS, controls.
 
+## Latest additions (after the stage-3 commit)
+- **Living world** (`spawns.ts` `stepSpawns`, ticked every 700ms in `AdventureScreen.tsx` `tick`): wild plants wander within 4 tiles of home; Blight hunts within 5 tiles and ambushes (battle, 6s cooldown); natives flee within 2. `SpawnView` in `WorldView.tsx` animates them. Test: `living world` in `rpg.test.ts`.
+- **Random events** (`runEvent`, every 40 to 80s outdoors): dew shower (temporary `bonus` pickups, not saved), Blight surge (3 extra Blight), rare visitor (gold ring, `Spawn.rare`, level +3, prefers unowned natives).
+- **Ambient critters** (`Critter` in `WorldView.tsx`): 9 butterflies per outdoor map, visual only.
+- Still stationary: town NPCs, trainers, bosses. Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
+
 ## Status and honest limits
 - The new visuals (rings, pickups, scenery art, marker, HUD crowding) were **not seen in a screenshot**. Verify them first at 375x812.
 - Native iOS/Android untested (needs Mapbox token + Xcode + dev-client rebuild).

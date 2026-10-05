@@ -6,7 +6,7 @@ import type { Region } from './encounter';
  * Wild plants you can see on the map. Green ring = native (befriend it), red ring = Blight (battle it).
  * They refresh each visit after a few minutes, so a habitat always has something to find.
  */
-export type Spawn = { id: string; x: number; y: number; kind: 'native' | 'blight'; speciesId: string; level: number; /** Where it spawned; it wanders within a few tiles of here. */ hx: number; hy: number };
+export type Spawn = { id: string; x: number; y: number; kind: 'native' | 'blight'; speciesId: string; level: number; /** Where it spawned; it wanders within a few tiles of here. */ hx: number; hy: number; rare?: boolean };
 
 export function makeSpawns(map: GameMap, region: Region, owned: ReadonlySet<string>, epoch: number, counts = { natives: 10, blight: 5 }): Spawn[] {
   const r = rng(seedOf(`spawn:${map.id}:${epoch}`));

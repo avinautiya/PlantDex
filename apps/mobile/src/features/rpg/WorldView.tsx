@@ -35,10 +35,28 @@ function SpawnView({ sp }: { sp: Spawn }) {
   const hop = useAnimatedStyle(() => ({ transform: [{ translateY: Math.round(((x.value + y.value) / 6) % 2) * -3 }] }));
   return (
     <Animated.View style={[styles.abs, { left: 0, top: 0, width: TILE, height: TILE, alignItems: 'center', justifyContent: 'center' }, st]}>
-      <View style={[styles.ring, { borderColor: sp.kind === 'native' ? '#3FD07A' : '#E0533F', backgroundColor: sp.kind === 'native' ? 'rgba(63,208,122,0.22)' : 'rgba(224,83,63,0.25)' }]} />
+      <View style={[styles.ring, { borderColor: sp.rare ? '#F5B83D' : sp.kind === 'native' ? '#3FD07A' : '#E0533F', backgroundColor: sp.rare ? 'rgba(245,184,61,0.3)' : sp.kind === 'native' ? 'rgba(63,208,122,0.22)' : 'rgba(224,83,63,0.25)' }]} />
       <Animated.View style={hop}><PlantSprite species={speciesOf(sp.speciesId)} size={32} /></Animated.View>
     </Animated.View>
   );
+}
+
+const CRITTER = ['#FF8FB1', '#FFE066', '#B79CFF', '#FFFFFF', '#6EC4E8'];
+/** A butterfly or bird that drifts around. Purely visual. */
+function Critter({ w, h, i }: { w: number; h: number; i: number }) {
+  const x = useSharedValue((i * 97) % Math.max(w - 8, 1)), y = useSharedValue((i * 151) % Math.max(h - 8, 1));
+  useEffect(() => {
+    const t = setInterval(() => {
+      x.value = withTiming(Math.max(0, Math.min(w - 8, x.value + (Math.random() - 0.5) * 220)), { duration: 1800, easing: Easing.inOut(Easing.quad) });
+      y.value = withTiming(Math.max(0, Math.min(h - 8, y.value + (Math.random() - 0.5) * 220)), { duration: 1800, easing: Easing.inOut(Easing.quad) });
+    }, 1900 + i * 130);
+    return () => clearInterval(t);
+  }, [w, h, i, x, y]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }] }));
+  const flap = useSharedValue(0);
+  useEffect(() => { const t = setInterval(() => { flap.value = flap.value ? 0 : 1; }, 160 + i * 20); return () => clearInterval(t); }, [flap, i]);
+  const wing = useAnimatedStyle(() => ({ height: flap.value ? 3 : 7 }));
+  return <Animated.View pointerEvents="none" style={[styles.abs, { left: 0, top: 0 }, st]}><Animated.View style={[{ width: 9, backgroundColor: CRITTER[i % CRITTER.length], borderWidth: 1, borderColor: '#14231B' }, wing]} /></Animated.View>;
 }
 
 type Props = {
@@ -97,6 +115,7 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
           }
           return <View key={e.id} style={[styles.abs, { left: e.x * TILE, top: e.y * TILE }]}><Sprite avatarId={e.avatar} frame={0} flip={e.x > map.w / 2} /></View>;
         })}
+        {map.region && !map.indoor && Array.from({ length: 9 }, (_, i) => <Critter key={`${map.id}${i}`} w={mw} h={mh} i={i} />)}
         {pickups.map((p) => <View key={p.id} style={[styles.abs, { left: p.x * TILE, top: p.y * TILE }]}><PickupSprite kind={p.kind} /></View>)}
         {spawns.map((sp) => <SpawnView key={sp.id} sp={sp} />)}
         {marker && <View style={[styles.abs, styles.marker, { left: marker.x * TILE + TILE / 2 - 9, top: marker.y * TILE - 22 }]} pointerEvents="none" />}

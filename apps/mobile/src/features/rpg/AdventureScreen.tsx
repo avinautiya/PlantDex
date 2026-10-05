@@ -11,7 +11,7 @@ import { KIT_LABEL, KIT_OF, kitOptions, rightKit, type Kit } from './befriend';
 import { ActionButton, DPad, useKeyboard } from './Controls';
 import { REGIONS, REGION_ORDER, rollEncounter, shouldEncounter } from './encounter';
 import { itemName } from './items';
-import { DELTA, MAPS, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, tileAt, tileKey, walkable, type Scene } from './maps';
+import { WALKABLE, DELTA, MAPS, type Pickup, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, tileAt, tileKey, walkable, type Scene } from './maps';
 import { guide } from './objective';
 import { makeSpawns, stepSpawns, type Spawn } from './spawns';
 import { QUESTS } from './quests';
@@ -53,13 +53,16 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const [spawns, setSpawns] = useState<Spawn[]>([]);
   const spawnsRef = useRef<Spawn[]>([]);
   const calm = useRef(0);
+  const nextEvent = useRef(Date.now() + 30000);
+  const [bonus, setBonus] = useState<Pickup[]>([]);
+  const bonusRef = useRef<Pickup[]>([]);
   const [toast, setToast] = useState('');
 
   const [view, setView] = useState({ map: START_POS.map, x: START_POS.x, y: START_POS.y, dir: 'down' as Dir, moving: false, snap: 'init' });
   const [ui, setUiRaw] = useState<Ui>({ k: 'explore' });
   const setUi = useCallback((u: Ui) => { uiRef.current = u; setUiRaw(u); }, []);
   useEffect(() => { sref.current = rpg; });
-  useEffect(() => { spawnsRef.current = spawns; });
+  useEffect(() => { spawnsRef.current = spawns; bonusRef.current = bonus; });
 
   const commit = (fn: (s: RpgState) => RpgState) => { const next = fn(sref.current); sref.current = next; setRpg(() => next); };
   const showToast = (text: string) => { setToast(text); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 2400); };
@@ -84,6 +87,8 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     snapN.current += 1;
     setView({ map, x, y, dir, moving: false, snap: `${map}:${snapN.current}` });
     loadSpawns(map);
+    setBonus([]);
+    nextEvent.current = Date.now() + 25000;
     commitPos();
   };
   const startScript = (script: Cmd[], ctxKey?: string) => { if (!script.length) return; runRef.current = newRun(script, ctxKey); pump(); };
@@ -167,8 +172,8 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   };
 
   // ------------------------------------------------------------ walking
-  const collect = (pk: NonNullable<ReturnType<typeof pickupAt>>) => {
-    commit((s) => openTile(s, `pk:${pk.id}`));
+  const collect = (pk: Pickup, dynamic = false) => {
+    if (!dynamic) commit((s) => openTile(s, `pk:${pk.id}`));
     if (pk.kind === 'dew') { commit((s) => ({ ...s, dew: s.dew + (pk.n ?? 20) })); showToast(`+${pk.n ?? 20} dew`); }
     else if (pk.kind === 'seed') { commit((s) => giveItem(s, 'seed')); showToast('+1 seed pack'); }
     else if (pk.kind === 'nectar') { commit((s) => giveItem(s, 'nectar')); showToast('+1 nectar'); }
@@ -181,6 +186,8 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const map = MAPS[mapId], r = sref.current;
     const pk = pickupAt(map, x, y);
     if (pk && !r.opened.includes(`pk:${pk.id}`)) collect(pk);
+    const bp = bonusRef.current.find((q) => q.x === x && q.y === y);
+    if (bp) { setBonus((l) => l.filter((q) => q.id !== bp.id)); collect(bp, true); }
     for (const t of map.triggers) {
       const key = `trg:${t.id}`;
       if (t.x === x && t.y === y && !r.flags[key] && evalCond(t.when, r)) { commit((s) => setFlag(s, key)); startScript(t.run); return; }
@@ -260,10 +267,37 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   };
 
   // ------------------------------------------------------------ living world
+  /** A random happening near the player: dew shower, Blight surge or a rare visitor. */
+  const runEvent = (mapId: string) => {
+    const map = MAPS[mapId], r = sref.current, p = posRef.current, reg = REGIONS[map.region as RegionId];
+    const taken = new Set([...spawnsRef.current.map((q) => `${q.x},${q.y}`), ...bonusRef.current.map((q) => `${q.x},${q.y}`), `${p.x},${p.y}`]);
+    const spots: [number, number][] = [];
+    for (let n = 0; n < 60 && spots.length < 6; n++) {
+      const x = p.x + Math.round((Math.random() - 0.5) * 12), y = p.y + Math.round((Math.random() - 0.5) * 12);
+      if (x < 1 || y < 2 || x >= map.w - 1 || y >= map.h - 2 || !WALKABLE.has(map.tiles[y][x]) || map.tiles[y][x] === 'E' || Math.abs(x - p.x) + Math.abs(y - p.y) < 3 || taken.has(`${x},${y}`) || exitAt(map, x, y)) continue;
+      taken.add(`${x},${y}`); spots.push([x, y]);
+    }
+    if (spots.length < 3) return;
+    const roll = Math.random(), tag = Date.now().toString(36);
+    const addSpawns = (list: Spawn[]) => { spawnsRef.current = [...spawnsRef.current, ...list]; if (spawnCache.current[mapId]) spawnCache.current[mapId].list = spawnsRef.current; setSpawns(spawnsRef.current); };
+    if (roll < 0.4) {
+      const next = spots.map(([x, y], i) => ({ id: `ev${tag}${i}`, x, y, kind: 'dew' as const, n: 15 }));
+      setBonus((l) => [...l, ...next]); showToast('Dew shower! Grab the drops.');
+    } else if (roll < 0.75) {
+      addSpawns(spots.slice(0, 3).map(([x, y], i) => ({ id: `ev${tag}${i}`, x, y, kind: 'blight' as const, speciesId: reg.blight[Math.floor(Math.random() * reg.blight.length)], level: reg.levels[1] + 1, hx: x, hy: y })));
+      showToast('Blight surge! Three are closing in.');
+    } else {
+      const fresh = reg.natives.filter((id) => !ownedSet(r).has(id)), pool = fresh.length ? fresh : reg.natives;
+      const [x, y] = spots[0];
+      addSpawns([{ id: `ev${tag}`, x, y, kind: 'native', speciesId: pool[Math.floor(Math.random() * pool.length)], level: reg.levels[1] + 3, hx: x, hy: y, rare: true }]);
+      showToast('A rare visitor appeared! Gold ring.');
+    }
+  };
   const tick = () => {
     const u = uiRef.current, p = posRef.current, map = MAPS[p.map];
     if (u.k !== 'explore' || !map.region || map.indoor || !spawnsRef.current.length) return;
     const r = sref.current;
+    if (Date.now() > nextEvent.current) { nextEvent.current = Date.now() + 40000 + Math.random() * 40000; runEvent(p.map); }
     const { list, ambusher } = stepSpawns(spawnsRef.current, { map, opened: new Set(r.opened), player: p, blocked: (x, y) => !!entityAt(map, x, y, (c) => evalCond(c, r)) || !!exitAt(map, x, y), r: Math.random }, walkable);
     spawnsRef.current = list;
     if (spawnCache.current[p.map]) spawnCache.current[p.map].list = list;
@@ -311,7 +345,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const quest = rpg.started ? objective(rpg) : '';
   const opened = new Set(rpg.opened);
   const g = rpg.started ? guide(rpg, { map: view.map, x: view.x, y: view.y }) : null;
-  const pickups = map.pickups.filter((p) => !opened.has(`pk:${p.id}`));
+  const pickups = [...map.pickups.filter((p) => !opened.has(`pk:${p.id}`)), ...bonus];
   const [fdx, fdy] = DELTA[view.dir], fx = view.x + fdx, fy = view.y + fdy;
   const focus = (() => {
     const fs = spawns.find((q) => q.x === fx && q.y === fy);

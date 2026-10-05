@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "PlantDex",
+    "slug": "plantdex",
+    "scheme": "plantdex",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.plantdex.mobile"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.plantdex.mobile"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "PlantDex uses your location while you explore nearby ecological territory."
+        }
+      ],
+      "@rnmapbox/maps"
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+  }
+}

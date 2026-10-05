@@ -4,6 +4,7 @@ import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
 import { pixelFont, pixelFontRegular, px } from '../../design/pixel';
 import { PlantSprite } from '../dex/PlantSprite';
+import { FORM_LABEL } from '../dex/fieldGuide';
 import { KIT_LABEL, habitatClue, type Kit } from './befriend';
 import type { Act, Battle } from './battle';
 import { REGIONS, REGION_ORDER } from './encounter';
@@ -198,15 +199,17 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
   );
 }
 
-type MenuTab = 'TEAM' | 'QUESTS' | 'BAG';
+type MenuTab = 'TEAM' | 'HERBARIUM' | 'QUESTS' | 'BAG';
 export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose }: { rpg: RpgState; accent: string; tab: MenuTab; onTab: (t: MenuTab) => void; onToggle: (uid: string) => void; onClose: () => void }) {
   const active = Object.keys(QUESTS).filter((id) => rpg.quests[id] === 'active');
   const done = Object.keys(QUESTS).filter((id) => rpg.quests[id] === 'done');
+  const ownedIds = new Set(rpg.roster.map((c) => c.speciesId));
+  const wildflowerQuest = rpg.quests.flowers === 'active';
   const keyItems = Object.keys(ITEMS).filter((id) => ITEMS[id].key && itemCount(rpg, id) > 0);
   return (
     <View style={s.scrim}>
       <PixelBox padding={8}>
-        <View style={s.row}>{(['TEAM', 'QUESTS', 'BAG'] as MenuTab[]).map((t) => <Btn key={t} flex label={t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} />)}</View>
+        <View style={s.row}>{(['TEAM', 'HERBARIUM', 'QUESTS', 'BAG'] as MenuTab[]).map((t) => <Btn key={t} flex label={t === 'HERBARIUM' ? 'PLANTS' : t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} />)}</View>
         <ScrollView style={{ maxHeight: 360, marginTop: 6 }} showsVerticalScrollIndicator={false}>
           {tab === 'TEAM' && rpg.roster.map((c: Companion) => {
             const inParty = rpg.party.includes(c.uid), max = maxHpOf(c.speciesId, c.level);
@@ -218,9 +221,35 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose }: { rpg: 
               </View>
             );
           })}
+          {tab === 'HERBARIUM' && <>
+            <Text style={s.small}>Green = befriend. Red = battle. Befriended: {ownedIds.size}.</Text>
+            {REGION_ORDER.map((rid) => {
+              const reg = REGIONS[rid];
+              return (
+                <View key={rid} style={{ marginTop: 6 }}>
+                  <Text style={s.eyebrow}>{reg.title.toUpperCase()} · {reg.natives.filter((n) => ownedIds.has(n)).length}/{reg.natives.length}</Text>
+                  <View style={s.herb}>
+                    {reg.natives.map((id) => {
+                      const sp = speciesOf(id), own = ownedIds.has(id), counts = wildflowerQuest && sp.form === 'wildflower';
+                      return (
+                        <View key={id} style={[s.herbCell, { borderColor: own ? '#3FD07A' : '#B9B09A' }]}>
+                          <PlantSprite species={sp} size={34} silhouette={!own} silhouetteColor="#173024" />
+                          <Text style={s.herbName} numberOfLines={1}>{own ? sp.common : '???'}</Text>
+                          <Text style={s.herbForm}>{FORM_LABEL[sp.form]}{counts ? ' ★' : ''}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                  <Text style={s.eyebrow}>BLIGHT (battle only)</Text>
+                  <View style={s.herb}>{reg.blight.map((id) => <View key={id} style={[s.herbCell, { borderColor: '#E0533F' }]}><PlantSprite species={speciesOf(id)} size={34} /><Text style={s.herbName} numberOfLines={1}>{speciesOf(id).common}</Text></View>)}</View>
+                </View>
+              );
+            })}
+            {wildflowerQuest && <Text style={s.small}>★ counts toward Wildflower count.</Text>}
+          </>}
           {tab === 'QUESTS' && <>
             {active.length === 0 && <Text style={s.line}>No active quests.</Text>}
-            {active.map((id) => { const q = QUESTS[id]; const obj = q.objectives.find((o) => evalCond(o.when, rpg)); return <View key={id} style={s.quest}><Text style={s.name}>{q.main ? '★ ' : ''}{q.title}</Text><Text style={s.line}>{obj?.text}</Text></View>; })}
+            {active.map((id) => { const q = QUESTS[id]; const obj = q.objectives.find((o) => evalCond(o.when, rpg)); return <View key={id} style={s.quest}><Text style={s.name}>{q.main ? '★ ' : ''}{q.title}</Text><Text style={s.line}>{obj?.text}</Text>{q.progress && <Text style={s.small}>{q.progress(rpg)}</Text>}</View>; })}
             {done.length > 0 && <Text style={[s.eyebrow, { marginTop: 8 }]}>DONE</Text>}
             {done.map((id) => <Text key={id} style={s.small}>✓ {QUESTS[id].title}</Text>)}
           </>}
@@ -250,6 +279,7 @@ const s = StyleSheet.create({
   stage: { height: 190, backgroundColor: '#BFE6A0', overflow: 'hidden', borderWidth: 3, borderColor: px.ink }, sky: { position: 'absolute', left: 0, right: 0, top: 0, height: 70, backgroundColor: '#CDEBF2' },
   ground: { position: 'absolute', height: 14, backgroundColor: '#8FCB62' }, abs: { position: 'absolute' },
   log: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }, logLine: { fontFamily: pixelFontRegular, fontSize: 13, color: '#E8F3EA', lineHeight: 17 }, menu: { gap: 0 }, moveGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, moveCell: { width: '48.5%' }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 1 },
+  herb: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginVertical: 3 }, herbCell: { width: 64, alignItems: 'center', borderWidth: 2, paddingVertical: 2, backgroundColor: '#FFF8E6' }, herbName: { fontFamily: pixelFont, fontSize: 8, color: px.ink, marginTop: 1 }, herbForm: { fontFamily: pixelFontRegular, fontSize: 8, color: px.inkSoft },
   quest: { marginBottom: 8 }, title2: { ...StyleSheet.absoluteFill, backgroundColor: '#0E1B13', alignItems: 'center', justifyContent: 'center', zIndex: 20, padding: 16 },
   cardTitle: { fontFamily: pixelFont, fontSize: 30, color: '#F5D58A', textAlign: 'center', letterSpacing: 2 }, cardSub: { fontFamily: pixelFontRegular, fontSize: 12, color: '#9DB8A5', letterSpacing: 2, marginBottom: 10 },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },

@@ -120,3 +120,13 @@ Raises the cost of cheating, cannot stop it. Real protection needs a server.
 - At least 20 s between logs, 12 per hour, and a repeat of the same plant in the same cell within 6 h scores nothing.
 - Half the points and cell influence arrive up front; the other half when reviewers confirm.
 - Server work still needed: photo + EXIF/location checks, device attestation, real peer review, anomaly detection.
+
+## Adventure: world clarity (stage 3)
+
+- Visible spawns: each habitat shows wild plants with rings. Green = native (befriend via habitat kit). Red = Blight (battle). They refresh every 5 minutes. Surprise tall-grass encounters are now rare (about 1 in 20 steps).
+- Pickups: dew, seed packs, nectar and one journal page per habitat lie on the ground. Walk over to collect. Collected ones persist in `opened` as `pk:<id>`.
+- Journal pages 1 to 4 unlock the Elder's confession (twist) and a bonus Redbud.
+- PLANTS menu tab (Herbarium) lists every native and Blight per habitat, and marks which plants count for the Wildflower quest (`form === 'wildflower'`).
+- Objective arrow: `objective.ts` routes the main goal through exits (BFS). HUD shows direction and distance; a gold marker shows in-world.
+- Facing label ("A: Befriend X", "Clear vines", "needs a LEAF plant") removes guesswork.
+- Side quests: Wildflower count (with live progress) and Milkweed for monarchs.

@@ -5,10 +5,11 @@ import { crispImage } from '../../design/pixel';
 import { PlantSprite } from '../dex/PlantSprite';
 import { speciesOf } from './stats';
 import { AVATARS, type AvatarId } from '../world/PlayerAvatar';
-import { visibleEntities, type GameMap } from './maps';
+import { visibleEntities, type GameMap, type Pickup } from './maps';
 import { REGIONS } from './encounter';
 import type { Cond } from './script';
-import { MapSvg, TILE } from './tiles';
+import { MapSvg, PickupSprite, TILE } from './tiles';
+import type { Spawn } from './spawns';
 import type { Dir, RegionId } from './types';
 
 const SHEET_FRAMES = [0, 1, 2, 3, 7, 6, 5, 4];
@@ -33,9 +34,13 @@ type Props = {
   /** Habitats whose Blight Lord is beaten: their boss tile shows the saved guardian instead. */
   restored: RegionId[];
   show: (c?: Cond) => boolean;
+  spawns: Spawn[];
+  pickups: Pickup[];
+  /** Tile the objective arrow points at. */
+  marker: { x: number; y: number } | null;
 };
 
-export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, restored, show }: Props) {
+export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, restored, show, spawns, pickups, marker }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const px = useSharedValue(x * TILE), py = useSharedValue(y * TILE);
   const lastSnap = useRef(snapKey);
@@ -75,6 +80,14 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
           }
           return <View key={e.id} style={[styles.abs, { left: e.x * TILE, top: e.y * TILE }]}><Sprite avatarId={e.avatar} frame={0} flip={e.x > map.w / 2} /></View>;
         })}
+        {pickups.map((p) => <View key={p.id} style={[styles.abs, { left: p.x * TILE, top: p.y * TILE }]}><PickupSprite kind={p.kind} /></View>)}
+        {spawns.map((sp) => (
+          <View key={sp.id} style={[styles.abs, { left: sp.x * TILE, top: sp.y * TILE, width: TILE, height: TILE, alignItems: 'center', justifyContent: 'center' }]}>
+            <View style={[styles.ring, { borderColor: sp.kind === 'native' ? '#3FD07A' : '#E0533F', backgroundColor: sp.kind === 'native' ? 'rgba(63,208,122,0.22)' : 'rgba(224,83,63,0.25)' }]} />
+            <PlantSprite species={speciesOf(sp.speciesId)} size={32} />
+          </View>
+        ))}
+        {marker && <View style={[styles.abs, styles.marker, { left: marker.x * TILE + TILE / 2 - 9, top: marker.y * TILE - 22 }]} pointerEvents="none" />}
         <Animated.View style={[styles.abs, { left: 0, top: 0 }, me]}>
           <Sprite avatarId={avatarId} frame={moving ? SHEET_FRAMES[frame] : 0} flip={dir === 'left'} />
         </Animated.View>
@@ -86,6 +99,8 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
 const styles = StyleSheet.create({
   view: { flex: 1, overflow: 'hidden', backgroundColor: '#14231B' },
   abs: { position: 'absolute' },
+  ring: { position: 'absolute', left: 1, right: 1, bottom: 1, height: 14, borderWidth: 3, borderRadius: 14 },
+  marker: { width: 18, height: 18, backgroundColor: '#F5B83D', borderWidth: 3, borderColor: '#14231B', transform: [{ rotate: '45deg' }] },
   cell: { width: TILE, height: TILE, overflow: 'hidden' },
   sheet: { position: 'absolute', width: 144, height: 72 },
 });

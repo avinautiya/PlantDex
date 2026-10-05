@@ -2,19 +2,20 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SPECIES } from '../dex/species';
 import { act, foeChoice, newBattle, xpFor, type Act, type Battle } from './battle';
-import { KIT_OF, kitOptions, rightKit } from './befriend';
-import { BLIGHT_NEEDED, REGIONS, REGION_ORDER, rollEncounter, shouldEncounter } from './encounter';
+
+import { REGIONS, REGION_ORDER } from './encounter';
 import { ITEMS } from './items';
-import { DELTA, MAPS, WALKABLE, OBSTACLE, tileKey, tileAt, walkable, type GameMap } from './maps';
+import { bearing, guide, mainTarget, nextHop } from './objective';
+import { makeSpawns } from './spawns';
+import { ENTRY_X, REGION_H, DELTA, MAPS, WALKABLE, OBSTACLE, tileKey, tileAt, walkable, type GameMap } from './maps';
 import { QUESTS } from './quests';
 import { rng } from './rng';
 import { advance, afterBattle, choose, evalCond, newRun, type BattleCmd, type Cmd, type Cond, type Run } from './script';
-import { START_POS, SAVE_KEY, applyBattle, befriend, blackout, blightLeft, chooseStarter, dewFor, ensureTypes, giveItem, hasType, healAll, itemCount, newRpg, restoreRegion, sanitizeRpg, setParty, takeItem } from './state';
-import { PROLOGUE, SCENES } from './story';
-import { beats, bloomLevel, fighterOf, foeOf, isBloomed, learnsetOf, maxHpOf, multiplier, typeOf, xpNeeded } from './stats';
+import { befriend, chooseStarter, giveItem, hasType, newRpg } from './state';
+import { LORE, PROLOGUE, SCENES } from './story';
+import { beats, bloomLevel, fighterOf, foeOf, isBloomed, learnsetOf, maxHpOf, multiplier, typeOf } from './stats';
 import type { RpgState } from './types';
 
-const NOW = 1_000_000;
 const ALL_OPEN = new Set<string>();
 for (const m of Object.values(MAPS)) m.tiles.forEach((row, y) => [...row].forEach((t, x) => { if (t in OBSTACLE || t === 'X') ALL_OPEN.add(tileKey(m.id, x, y)); }));
 
@@ -319,7 +320,7 @@ test('maps: each habitat has tall grass, trainers and a boss or a door to one', 
   for (const id of REGION_ORDER) {
     const m = MAPS[id];
     assert.ok(m.tiles.join('').split('').filter((c) => c === ',').length >= 25, `${id} tall grass`);
-    assert.equal(m.entities.filter((e) => e.kind === 'trainer').length, 2);
+    assert.ok(m.entities.filter((e) => e.kind === 'trainer').length >= 2);
   }
   assert.ok(MAPS.prairie.entities.some((e) => e.kind === 'boss'));
   assert.ok(MAPS.hollow.entities.some((e) => e.kind === 'boss') && MAPS.vault.entities.some((e) => e.kind === 'boss'));
@@ -351,7 +352,7 @@ test('story: every referenced species, item, quest, map, flag and scene exists',
   }
   const cmds = allCmds(scripts);
   const set = new Set<string>();
-  const generated = (f: string) => f.startsWith('tr:') || f.startsWith('enter:') || f.startsWith('trg:');
+  const generated = (f: string) => f.startsWith('tr:') || f.startsWith('enter:') || f.startsWith('trg:') || /^note\d$/.test(f);
   for (const c of cmds) {
     if (c.c === 'set') set.add(c.flag);
     if (c.c === 'battle' || c.c === 'join') (c.c === 'battle' ? c.foes.map((f) => f.speciesId) : [c.speciesId]).forEach((id) => assert.ok(SPECIES.some((s) => s.id === id), `species ${id}`));
@@ -450,11 +451,67 @@ test('story: gates open only when earlier chapters are done', () => {
   const gate = (to: string) => MAPS.seedhaven.exits.find((e) => e.to === to)!;
   const s0 = chooseStarter(newRpg(), 'liveoak');
   assert.equal(evalCond(gate('prairie').when, s0), false);
-  assert.equal(evalCond(gate('prairie').when, { ...s0, flags: { prologue_done: true } }), true);
-  assert.equal(evalCond(gate('timbers').when, { ...s0, flags: { prologue_done: true } }), false);
+  assert.equal(evalCond(gate('prairie').when, { ...s0, flags: { prologue_done: true as const } }), true);
+  assert.equal(evalCond(gate('timbers').when, { ...s0, flags: { prologue_done: true as const } }), false);
   assert.equal(evalCond(gate('timbers').when, { ...s0, flags: { ch1_done: true } }), true);
   assert.equal(evalCond(gate('creek').when, { ...s0, flags: { ch2_done: true } }), true);
   assert.equal(evalCond(gate('town').when, { ...s0, flags: { ch3_done: true } }), true);
   assert.equal(evalCond(MAPS.town.exits.find((e) => e.to === 'nursery')!.when, s0), false);
   assert.equal(evalCond(MAPS.town.exits.find((e) => e.to === 'nursery')!.when, giveItem(s0, 'nurserykey')), true);
+});
+
+// ---------------------------------------------------------------- stage 3: visible world
+
+test('spawns: visible natives and Blight sit on open ground, never on props, and refresh by epoch', () => {
+  for (const id of REGION_ORDER) {
+    const m = MAPS[id], reg = REGIONS[id];
+    const a = makeSpawns(m, reg, new Set(), 1), b = makeSpawns(m, reg, new Set(), 1), c = makeSpawns(m, reg, new Set(), 2);
+    assert.deepEqual(a, b);
+    assert.notDeepEqual(a, c);
+    assert.ok(a.filter((x) => x.kind === 'native').length >= 7 && a.filter((x) => x.kind === 'blight').length >= 3, `${id} spawn count`);
+    const props = new Set([...m.entities, ...m.pickups, ...m.interact, ...m.exits].map((e) => `${e.x},${e.y}`));
+    for (const sp of a) {
+      assert.ok(WALKABLE.has(m.tiles[sp.y][sp.x]), `${id} spawn tile`);
+      assert.ok(!props.has(`${sp.x},${sp.y}`), `${id} spawn on prop`);
+      assert.ok((sp.kind === 'native' ? reg.natives : reg.blight).includes(sp.speciesId));
+    }
+    assert.equal(new Set(a.map((x) => `${x.x},${x.y}`)).size, a.length);
+  }
+  assert.deepEqual(makeSpawns(MAPS.hollow, REGIONS.timbers, new Set(), 1), []);
+});
+
+test('pickups: placed on open ground, each habitat has one journal page, all reachable', () => {
+  for (const id of REGION_ORDER) {
+    const m = MAPS[id];
+    assert.ok(m.pickups.length >= 8, `${id} pickups`);
+    assert.equal(m.pickups.filter((p) => p.kind === 'lore').length, 1);
+    const seen = reachableFrom(m, new Set(m.entities.map((e) => `${e.x},${e.y}`)));
+    for (const p of m.pickups) { assert.ok(WALKABLE.has(m.tiles[p.y][p.x])); assert.ok(seen.has(`${p.x},${p.y}`) || touches(seen, p.x, p.y), `${id} pickup ${p.id} reachable`); }
+    assert.ok(LORE[m.pickups.find((p) => p.kind === 'lore')!.note!]);
+  }
+});
+
+test('objective: points at the next goal and routes through exits', () => {
+  const s0 = chooseStarter(newRpg(), 'bluebonnet', 'normal');
+  assert.equal(mainTarget(s0), null);
+  const s1 = { ...s0, flags: { prologue_done: true as const } };
+  assert.equal(mainTarget(s1)?.map, 'prairie');
+  assert.deepEqual(nextHop('seedhaven', 'prairie'), { x: 12, y: 19 });
+  assert.ok(nextHop('seedhaven', 'hollow'));
+  assert.equal(nextHop('prairie', 'prairie'), null);
+  const g = guide(s1, { map: 'seedhaven', x: 12, y: 12 });
+  assert.ok(g && !g.local && g.dist === 7);
+  const far = guide(s1, { map: 'prairie', x: ENTRY_X, y: REGION_H - 2 });
+  assert.ok(far && far.local);
+  assert.equal(guide({ ...s1, flags: { ...s1.flags, heart_down: true } }, { map: 'seedhaven', x: 1, y: 1 }), null);
+  assert.equal(bearing(0, 0, 5, 0).glyph.length > 0, true);
+});
+
+test('quests: wildflower progress counts real wildflowers only', () => {
+  let s = chooseStarter(newRpg(), 'bluebonnet', 'normal');
+  assert.match(QUESTS.flowers.progress!(s), /Wildflowers: 1\/3/);
+  s = befriend(s, 'pecan', 5, 1).state;
+  assert.match(QUESTS.flowers.progress!(s), /1\/3/);
+  s = befriend(s, 'firewheel', 5, 2).state;
+  assert.match(QUESTS.flowers.progress!(s), /2\/3/);
 });

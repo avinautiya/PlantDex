@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Polygon } from 'react-native-svg';
 import { PixelBox } from '../../components/PixelBox';
 import { pixelFont, pixelFontRegular, px } from '../../design/pixel';
 import { PlantSprite } from '../dex/PlantSprite';
@@ -10,12 +11,14 @@ import { KIT_LABEL, KIT_OF, kitOptions, rightKit, type Kit } from './befriend';
 import { ActionButton, DPad, useKeyboard } from './Controls';
 import { REGIONS, REGION_ORDER, rollEncounter, shouldEncounter } from './encounter';
 import { itemName } from './items';
-import { DELTA, MAPS, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, tileAt, tileKey, walkable, type Scene } from './maps';
+import { DELTA, MAPS, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, tileAt, tileKey, walkable, type Scene } from './maps';
+import { guide } from './objective';
+import { makeSpawns, type Spawn } from './spawns';
 import { QUESTS } from './quests';
 import { BattleView, BefriendView, Btn, ChoiceBox, DialogueBox, MenuView, ShopView, StarterView, TitleCard, type BattleUi, type BefriendState } from './Overlays';
 import { advance, afterBattle, choose, evalCond, newRun, type BattleCmd, type Cmd, type Run } from './script';
 import { START_POS, applyBattle, befriend, blackout, chooseStarter, giveItem, openTile, ownedSet, setFlag, setParty, spendDew } from './state';
-import { PROLOGUE } from './story';
+import { LORE, PROLOGUE } from './story';
 import { fighterOf, foeOf, speciesOf, typeOf } from './stats';
 import { STEP_MS, WorldView } from './WorldView';
 import type { Dir, RegionId, RpgState } from './types';
@@ -24,10 +27,11 @@ type Ctx = { region: RegionId | null; trainerId?: string };
 type Ui =
   | { k: 'explore' } | { k: 'say'; who: string; text: string } | { k: 'choice'; who?: string; prompt: string; options: string[] }
   | { k: 'shop'; stock: { item: string; price: number }[] } | { k: 'title'; text: string; sub?: string }
-  | { k: 'starter' } | { k: 'menu'; tab: 'TEAM' | 'QUESTS' | 'BAG' } | { k: 'befriend'; st: BefriendState }
+  | { k: 'starter' } | { k: 'menu'; tab: 'TEAM' | 'HERBARIUM' | 'QUESTS' | 'BAG' } | { k: 'befriend'; st: BefriendState }
   | { k: 'battle'; ui: BattleUi; ctx: Ctx; cmd?: BattleCmd } | { k: 'end' };
 
 const sceneOf = (scenes: Scene[], s: RpgState) => scenes.find((x) => evalCond(x.when, s));
+const SPAWN_TTL = 5 * 60 * 1000;
 const objective = (s: RpgState) => QUESTS.vault.objectives.find((o) => evalCond(o.when, s))?.text ?? '';
 
 export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId: AvatarId }) {
@@ -43,6 +47,11 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const endShown = useRef(false);
   const api = useRef<Record<string, (...a: never[]) => unknown>>({});
   const uiRef = useRef<Ui>({ k: 'explore' });
+  const spawnCache = useRef<Record<string, { t: number; list: Spawn[] }>>({});
+  const pendingSpawn = useRef<Spawn | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [spawns, setSpawns] = useState<Spawn[]>([]);
+  const [toast, setToast] = useState('');
 
   const [view, setView] = useState({ map: START_POS.map, x: START_POS.x, y: START_POS.y, dir: 'down' as Dir, moving: false, snap: 'init' });
   const [ui, setUiRaw] = useState<Ui>({ k: 'explore' });
@@ -50,6 +59,20 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   useEffect(() => { sref.current = rpg; });
 
   const commit = (fn: (s: RpgState) => RpgState) => { const next = fn(sref.current); sref.current = next; setRpg(() => next); };
+  const showToast = (text: string) => { setToast(text); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 2400); };
+  const loadSpawns = (mapId: string) => {
+    const m = MAPS[mapId], now = Date.now();
+    if (!m.region || m.indoor) { setSpawns([]); return; }
+    let c = spawnCache.current[mapId];
+    if (!c || now - c.t > SPAWN_TTL) { c = { t: now, list: makeSpawns(m, REGIONS[m.region], ownedSet(sref.current), Math.floor(now / SPAWN_TTL)) }; spawnCache.current[mapId] = c; }
+    setSpawns([...c.list]);
+  };
+  const removeSpawn = (mapId: string, id: string) => {
+    const c = spawnCache.current[mapId];
+    if (c) c.list = c.list.filter((x) => x.id !== id);
+    setSpawns((l) => l.filter((x) => x.id !== id));
+  };
+  const spawnAt = (mapId: string, x: number, y: number) => (posRef.current.map === mapId ? spawns : []).find((sp) => sp.x === x && sp.y === y);
   const commitPos = () => { const p = { ...posRef.current }; commit((s) => ({ ...s, pos: p })); };
 
   // ------------------------------------------------------------ scripts
@@ -57,6 +80,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     posRef.current = { map, x, y, dir };
     snapN.current += 1;
     setView({ map, x, y, dir, moving: false, snap: `${map}:${snapN.current}` });
+    loadSpawns(map);
     commitPos();
   };
   const startScript = (script: Cmd[], ctxKey?: string) => { if (!script.length) return; runRef.current = newRun(script, ctxKey); pump(); };
@@ -67,6 +91,11 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
       commit((s) => setFlag(s, key));
       startScript(oe.run);
       return;
+    }
+    const m = MAPS[mapId];
+    if (m.region && !m.indoor && !sref.current.flags.tip_rings) {
+      commit((s) => setFlag(s, 'tip_rings'));
+      startScript([{ c: 'say', who: 'Pip', text: 'See the rings? Green means a native plant: befriend it.' }, { c: 'say', who: 'Pip', text: 'Red means Blight: battle it. Walk over glowing items to grab them.' }]);
     }
   };
   const afterRun = () => {
@@ -111,6 +140,8 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const endBattle = (ran = false) => {
     if (ui.k !== 'battle') return;
     const { b } = ui.ui;
+    if (pendingSpawn.current && (b.phase === 'won' || b.phase === 'lost')) { if (b.phase === 'won') removeSpawn(posRef.current.map, pendingSpawn.current.id); }
+    pendingSpawn.current = null;
     if (ran) commit((s) => applyBattle(s, b, ui.ctx, Date.now()).state);
     const scripted = ui.cmd && runRef.current;
     if (b.phase === 'lost' && !b.friendly) { commit((s) => blackout(s)); runRef.current = null; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); setUi({ k: 'explore' }); return; }
@@ -122,6 +153,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const onKit = (k: Kit) => {
     if (ui.k !== 'befriend') return;
     const { speciesId, level } = ui.st;
+    if (pendingSpawn.current) { removeSpawn(posRef.current.map, pendingSpawn.current.id); pendingSpawn.current = null; }
     const name = speciesOf(speciesId).common;
     if (!rightKit(speciesId, k)) { setUi({ k: 'befriend', st: { ...ui.st, result: { ok: false, text: `${name} wilts away. It needed a ${KIT_LABEL[KIT_OF[speciesId]].toLowerCase()} spot.` } } }); return; }
     const r = befriend(sref.current, speciesId, level, Date.now());
@@ -131,8 +163,20 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   };
 
   // ------------------------------------------------------------ walking
+  const collect = (pk: NonNullable<ReturnType<typeof pickupAt>>) => {
+    commit((s) => openTile(s, `pk:${pk.id}`));
+    if (pk.kind === 'dew') { commit((s) => ({ ...s, dew: s.dew + (pk.n ?? 20) })); showToast(`+${pk.n ?? 20} dew`); }
+    else if (pk.kind === 'seed') { commit((s) => giveItem(s, 'seed')); showToast('+1 seed pack'); }
+    else if (pk.kind === 'nectar') { commit((s) => giveItem(s, 'nectar')); showToast('+1 nectar'); }
+    else if (pk.kind === 'lore' && pk.note) {
+      commit((s) => setFlag(s, `note${pk.note}`));
+      startScript([{ c: 'say', who: 'Torn journal page', text: (LORE[pk.note] ?? [''])[0] }, ...(LORE[pk.note] ?? []).slice(1).map((text) => ({ c: 'say' as const, who: 'Torn journal page', text }))]);
+    }
+  };
   const afterStep = (mapId: string, x: number, y: number) => {
     const map = MAPS[mapId], r = sref.current;
+    const pk = pickupAt(map, x, y);
+    if (pk && !r.opened.includes(`pk:${pk.id}`)) collect(pk);
     for (const t of map.triggers) {
       const key = `trg:${t.id}`;
       if (t.x === x && t.y === y && !r.flags[key] && evalCond(t.when, r)) { commit((s) => setFlag(s, key)); startScript(t.run); return; }
@@ -154,7 +198,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const p = posRef.current, map = MAPS[p.map], [dx, dy] = DELTA[dir], r = sref.current, opened = new Set(r.opened);
     const nx = p.x + dx, ny = p.y + dy;
     if (p.dir !== dir) { posRef.current = { ...p, dir }; setView((v) => ({ ...v, dir })); }
-    if (!walkable(map, nx, ny, opened) || entityAt(map, nx, ny, (c) => evalCond(c, r))) return;
+    if (!walkable(map, nx, ny, opened) || entityAt(map, nx, ny, (c) => evalCond(c, r)) || spawnAt(p.map, nx, ny)) return;
     const ex = exitAt(map, nx, ny);
     if (ex) {
       if (ex.when && !evalCond(ex.when, r)) { startScript(ex.deny ?? []); return; }
@@ -194,6 +238,17 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const tx = p.x + dx, ty = p.y + dy, opened = new Set(r.opened);
     const e = entityAt(map, tx, ty, (c) => evalCond(c, r));
     if (e) { const sc = sceneOf(e.scenes, r); if (sc) startScript(sc.run); return; }
+    const sp = spawnAt(p.map, tx, ty);
+    if (sp && map.region) {
+      pendingSpawn.current = sp;
+      if (sp.kind === 'native') setUi({ k: 'befriend', st: { speciesId: sp.speciesId, level: sp.level, options: kitOptions(sp.speciesId, Math.random) } });
+      else {
+        beginBattle({ c: 'battle', name: REGIONS[map.region].title, foes: [{ speciesId: sp.speciesId, level: sp.level }], region: map.region });
+        const cur = uiRef.current;
+        if (cur.k === 'battle') setUi({ ...cur, cmd: undefined, ui: { ...cur.ui, canRun: true } });
+      }
+      return;
+    }
     const it = interactAt(map, tx, ty);
     const ch = tileAt(map, tx, ty, opened);
     if (it) { const sc = sceneOf(it.scenes, r); if (sc) { startScript(sc.run, tileKey(p.map, tx, ty)); return; } }
@@ -228,10 +283,25 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const show = (c?: Parameters<typeof evalCond>[0]) => evalCond(c, rpg);
   const alive = rpg.party.filter((u) => (rpg.roster.find((c) => c.uid === u)?.hp ?? 0) > 0).length;
   const quest = rpg.started ? objective(rpg) : '';
+  const opened = new Set(rpg.opened);
+  const g = rpg.started ? guide(rpg, { map: view.map, x: view.x, y: view.y }) : null;
+  const pickups = map.pickups.filter((p) => !opened.has(`pk:${p.id}`));
+  const [fdx, fdy] = DELTA[view.dir], fx = view.x + fdx, fy = view.y + fdy;
+  const focus = (() => {
+    const fs = spawns.find((q) => q.x === fx && q.y === fy);
+    if (fs) return `${fs.kind === 'native' ? 'Befriend' : 'Battle'} ${speciesOf(fs.speciesId).common} (LV ${fs.level})`;
+    const fe = entityAt(map, fx, fy, (c) => evalCond(c, rpg));
+    if (fe) return fe.kind === 'boss' ? `Challenge ${fe.name}` : `Talk to ${fe.name}`;
+    if (interactAt(map, fx, fy)) return 'Look';
+    const ft = tileAt(map, fx, fy, opened);
+    if (ft in OBSTACLE) { const need = OBSTACLE[ft]; const has = rpg.roster.some((c) => typeOf(c.speciesId) === need); return has ? `Clear ${OBSTACLE_NAME[ft]}` : `${OBSTACLE_NAME[ft]}: needs a ${need} plant`; }
+    return '';
+  })();
+  const outdoorsRegion = !!map.region && !map.indoor;
 
   return (
     <View style={styles.root}>
-      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={new Set(rpg.opened)} restored={rpg.restored} show={show} />
+      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={opened} restored={rpg.restored} show={show} spawns={spawns} pickups={pickups} marker={g ? { x: g.x, y: g.y } : null} />
 
       {ui.k !== 'title' && (
         <View style={styles.hud} pointerEvents="box-none">
@@ -239,6 +309,18 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
             <PixelBox t={2} depth={1} padding={4} fill={px.cream}>
               <Text style={styles.hudTitle}>{map.name}</Text>
               {quest ? <Text style={styles.hudSub} numberOfLines={2}>{quest}</Text> : null}
+              {g && (
+                <View style={styles.goRow}>
+                  <Svg width={12} height={12} viewBox="-6 -6 12 12" style={{ transform: [{ rotate: `${(Math.atan2(g.y - view.y, g.x - view.x) * 180) / Math.PI}deg` }] }}><Polygon points="6,0 -5,-5 -5,5" fill="#C98A1B" /></Svg>
+                  <Text style={styles.hudSub} numberOfLines={1}>{g.label} · {g.dist}</Text>
+                </View>
+              )}
+              {outdoorsRegion && (
+                <View style={styles.goRow}>
+                  <View style={[styles.dot, { backgroundColor: '#3FD07A' }]} /><Text style={styles.hudSub}>befriend</Text>
+                  <View style={[styles.dot, { backgroundColor: '#E0533F', marginLeft: 8 }]} /><Text style={styles.hudSub}>battle</Text>
+                </View>
+              )}
               <Text style={styles.hudSub}>TEAM {alive}/{rpg.party.length} · DEW {rpg.dew} · SEEDS {rpg.seeds}</Text>
             </PixelBox>
           </View>
@@ -246,6 +328,9 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
         </View>
       )}
 
+      {ui.k === 'explore' && (toast || focus) ? (
+        <View style={styles.focus} pointerEvents="none"><PixelBox t={2} depth={1} padding={4} fill={toast ? '#FFF3D2' : px.cream}><Text style={styles.hudSub}>{toast || `A: ${focus}`}</Text></PixelBox></View>
+      ) : null}
       {ui.k === 'explore' && (
         <View style={styles.controls} pointerEvents="box-none">
           <DPad onMove={onMove} />
@@ -257,7 +342,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
       {ui.k === 'title' && <TitleCard text={ui.text} sub={ui.sub} onDone={pump} />}
       {ui.k === 'shop' && <ShopView stock={ui.stock} dew={rpg.dew} accent={accent} onBuy={(item, price) => { const paid = spendDew(sref.current, price); if (paid) commit(() => giveItem(paid, item)); }} onClose={pump} />}
       {ui.k === 'starter' && <StarterView accent={accent} onPick={(id, d) => { commit((s) => chooseStarter(s, id, d)); synced.current = true; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); startScript(PROLOGUE); }} />}
-      {ui.k === 'befriend' && <BefriendView st={ui.st} accent={accent} onChoose={onKit} onClose={() => setUi({ k: 'explore' })} />}
+      {ui.k === 'befriend' && <BefriendView st={ui.st} accent={accent} onChoose={onKit} onClose={() => { pendingSpawn.current = null; setUi({ k: 'explore' }); }} />}
       {ui.k === 'battle' && <BattleView ui={ui.ui} accent={accent} onAct={onBattleAct} onSwitchOpen={(o) => setUi({ k: 'battle', ctx: ui.ctx, cmd: ui.cmd, ui: { ...ui.ui, switching: o } })} onRun={() => endBattle(true)} onEnd={() => endBattle(false)} />}
       {ui.k === 'menu' && <MenuView rpg={rpg} accent={accent} tab={ui.tab} onTab={(tab) => setUi({ k: 'menu', tab })} onToggle={(uid) => commit((s) => setParty(s, s.party.includes(uid) ? s.party.filter((x) => x !== uid) : [...s.party, uid]))} onClose={() => setUi({ k: 'explore' })} />}
       {ui.k === 'end' && (
@@ -278,6 +363,8 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
 
 const styles = StyleSheet.create({
   root: { flex: 1, marginTop: 6, marginBottom: 6, overflow: 'hidden' },
+  goRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }, dot: { width: 8, height: 8, borderWidth: 1, borderColor: px.ink },
+  focus: { position: 'absolute', left: 6, right: 6, bottom: 120, alignItems: 'center' },
   hud: { position: 'absolute', top: 4, left: 4, right: 4, flexDirection: 'row', alignItems: 'flex-start' },
   hudTitle: { fontFamily: pixelFont, fontSize: 13, color: px.ink }, hudSub: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 0.4, color: px.inkSoft },
   controls: { position: 'absolute', left: 6, right: 6, bottom: 6, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },

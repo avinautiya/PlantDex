@@ -73,6 +73,17 @@ const EPILOGUE: Cmd[] = [
   { c: 'dew', n: 500 }, { c: 'quest', id: 'vault', is: 'done' }, { c: 'finish' },
 ];
 
+// ---------------------------------------------------------------- lore (journal pages on the ground)
+
+/** Pages from Elder Moss's journal, one per habitat and one in the vault. Collecting 1 to 4 unlocks his confession. */
+export const LORE: Record<number, string[]> = {
+  1: ['Spring. Bright and I planted our new hedge.', '"Everbloom" grows twice as fast as anything native.', 'We are thrilled. Everyone wants it.'],
+  2: ['Summer. Birds carry Everbloom berries into the woods.', 'Bright calls that free advertising.', 'I laughed. I should not have.'],
+  3: ['Autumn. The creek is choking.', 'I asked Bright to stop selling. She refused.', 'I said nothing more. That was my mistake.'],
+  4: ['Winter. I sealed our original stock in the vault, roots and all.', 'If it dies down there, no harm done.', 'Forgive me, Greenwood.'],
+  5: ['Last page. If you can read this, the roots found the vault.', 'Plant them back, whoever you are.', '- M.'],
+};
+
 // ---------------------------------------------------------------- scenes
 
 export const SCENES: Record<string, Scene[]> = {
@@ -97,6 +108,19 @@ export const SCENES: Record<string, Scene[]> = {
     { when: not('heart_down'), run: talk('Neighbor Ash', 'Wild plants scare me.', 'But Blight scares me more.') },
     { run: talk('Neighbor Ash', 'I planted a prairie strip. Bees everywhere.') },
   ],
+  camper: [
+    { when: not('heart_down'), run: talk('Camper Hazel', 'Camping is peaceful out here.', 'Just avoid the poison ivy in the woods.') },
+    { run: talk('Camper Hazel', 'Fire is lit. Pull up a log!') },
+  ],
+  gardener: [
+    { when: not('ch1_done'), run: talk('Gardener Reed', 'Native plants need less water.', 'They came here first. They know how.') },
+    { when: not('heart_down'), run: talk('Gardener Reed', 'I replaced my hedge with natives.', 'Bees showed up within a week.') },
+    { run: talk('Gardener Reed', 'My whole yard is alive again.') },
+  ],
+  kid: [
+    { when: not('confessed'), run: talk('Little Moss', 'My grandpa is the Elder.', 'He gets sad when he reads old papers.') },
+    { run: talk('Little Moss', 'Grandpa smiles more now.') },
+  ],
   greenhouse: [{ run: [{ c: 'heal' }, say('Greenhouse', 'Your plants rest.'), say('Greenhouse', 'All healed.')] }],
   sign_hub: [{ run: talk('Sign', 'Seedhaven. Home of the seed-keepers.') }],
 
@@ -106,6 +130,15 @@ export const SCENES: Record<string, Scene[]> = {
       ...talk(ELDER, 'Four seeds. At last.', 'Place them, and the vault will wake.'),
       { c: 'set', flag: 'vault_open' }, { c: 'open', key: 'hall:6,0' },
       ...talk(ELDER, 'The door is open. Something below is feeding the Blight.', 'Go carefully. Juniper will meet you inside.'),
+    ] },
+    { when: { all: [f('vault_open'), f('note1'), f('note2'), f('note3'), f('note4'), not('confessed')] }, run: [
+      ...talk(ELDER, 'You found my journal pages.', 'Yes. Everbloom was mine, and Bright\'s mother\'s.', 'I sealed the stock below. The roots must have survived.'),
+      { c: 'choice', who: ELDER, prompt: 'He looks small, suddenly.', options: [
+        { label: 'Why did you hide it?', then: talk(ELDER, 'Shame. I let the Blight spread while I hid.', 'Do not do what I did.') },
+        { label: 'Everyone makes mistakes.', then: talk(ELDER, 'Kind of you. But mistakes need fixing.') },
+      ] },
+      ...talk(ELDER, 'Take Old Redbud. It grew from the first hedge I pulled up.', 'Fix what I could not.'),
+      { c: 'join', speciesId: 'redbud', level: 26 }, { c: 'set', flag: 'confessed' },
     ] },
     { when: not('prologue_done'), run: talk(ELDER, 'Go on. Pip will explain.') },
     { when: not('seed1'), run: talk(ELDER, 'Seeds: 0 of 4.', 'The prairie lies south.') },
@@ -122,13 +155,16 @@ export const SCENES: Record<string, Scene[]> = {
 
   // ----- Library
   fern: [
+    { when: { all: [{ quest: 'monarch', is: 'active' }, { owns: 'milkweed' }] }, run: [...talk('Fern', 'Green Milkweed! Monarch caterpillars eat nothing else.', 'You have given them a future.'), { c: 'give', item: 'seed', n: 3 }, { c: 'dew', n: 120 }, { c: 'quest', id: 'monarch', is: 'done' }] },
+    { when: { quest: 'monarch', is: 'active' }, run: talk('Fern', 'Befriend a Green Milkweed in the prairie.', 'It has green-white flower clusters and milky sap.') },
+    { when: { all: [{ quest: 'flowers', is: 'done' }, { quest: 'monarch', is: 'none' }] }, run: [...talk('Fern', 'One more thing. Monarchs are vanishing.', 'Their caterpillars eat only milkweed.'), { c: 'quest', id: 'monarch', is: 'active' }] },
     { when: { all: [{ quest: 'flowers', is: 'active' }, { wildflowers: 3 }] }, run: [...talk('Fern', 'Three wildflowers! Well done.'), { c: 'dew', n: 100 }, { c: 'give', item: 'nectar' }, { c: 'quest', id: 'flowers', is: 'done' }] },
     { when: { quest: 'flowers', is: 'active' }, run: talk('Fern', 'Still need 3 different wildflowers.', 'Befriend them in the grass.') },
     { when: { quest: 'flowers', is: 'done' }, run: talk('Fern', 'Every plant here has a story.', 'Check the dex for how to spot them.') },
     { run: [
       ...talk('Fern', 'Welcome to the Seed Library.'),
       { c: 'choice', who: 'Fern', prompt: 'Could you help with a collection?', options: [
-        { label: 'Sure.', then: [...talk('Fern', 'Befriend 3 different wildflowers.'), { c: 'quest', id: 'flowers', is: 'active' }] },
+        { label: 'Sure.', then: [...talk('Fern', 'Befriend 3 different WILDFLOWERS.', 'The menu Herbarium shows which plants count.'), { c: 'quest', id: 'flowers', is: 'active' }] },
         { label: 'Later.', then: talk('Fern', 'Come back any time.') },
       ] },
     ] },

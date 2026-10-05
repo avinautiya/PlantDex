@@ -11,6 +11,7 @@ import type { Dir, RegionId, Type } from './types';
  *  doors:    d walk-through door      X sealed vault door
  *  indoors:  f floor  r rug  W wall  k shelf  P pedestal
  *  props:    C chest (closed)  c chest (open)
+ *  scenery (solid): B bush  L log  T fence  Z campfire  N lamp post  O fountain  Y hay bale
  *  obstacles that a plant type clears: v vines (LEAF)  b boulder (ROOT)  w lily bed (BLOOM)
  */
 export const WALKABLE = new Set(['.', ',', '=', 'F', 'E', 'd', 'f', 'r']);
@@ -32,10 +33,16 @@ export type Exit = { x: number; y: number; to: string; tx: number; ty: number; d
 export type Interact = { x: number; y: number; scenes: Scene[] };
 export type Trigger = { id: string; x: number; y: number; when?: Cond; run: Cmd[] };
 export type OnEnter = { id: string; when?: Cond; run: Cmd[] };
+/** Things lying on the ground. Walk over them to collect. */
+export type Pickup = { id: string; x: number; y: number; kind: 'dew' | 'seed' | 'nectar' | 'lore'; n?: number; note?: number };
 export type GameMap = {
   id: string; name: string; region: RegionId | null; indoor: boolean; w: number; h: number; tiles: string[];
-  entities: Entity[]; exits: Exit[]; interact: Interact[]; triggers: Trigger[]; onEnter: OnEnter[]; spawn: { x: number; y: number };
+  entities: Entity[]; exits: Exit[]; interact: Interact[]; triggers: Trigger[]; onEnter: OnEnter[]; pickups: Pickup[]; spawn: { x: number; y: number };
 };
+
+export const REGION_W = 26;
+export const REGION_H = 40;
+export const ENTRY_X = 13;
 
 // ---------------------------------------------------------------- grid helpers
 
@@ -48,7 +55,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const scenes = (id: string): Scene[] => SCENES[id] ?? [];
 
 function blank(id: string, name: string, region: RegionId | null, indoor: boolean, g: G): GameMap {
-  return { id, name, region, indoor, w: g[0].length, h: g.length, tiles: rows(g), entities: [], exits: [], interact: [], triggers: [], onEnter: [], spawn: { x: 1, y: 1 } };
+  return { id, name, region, indoor, w: g[0].length, h: g.length, tiles: rows(g), entities: [], exits: [], interact: [], triggers: [], onEnter: [], pickups: [], spawn: { x: 1, y: 1 } };
 }
 const npc = (id: string, name: string, avatar: AvatarKey, x: number, y: number, visible?: Cond): Entity => ({ id, kind: 'npc', name, avatar, x, y, scenes: scenes(id), visible });
 
@@ -65,6 +72,10 @@ function hub(): GameMap {
   rect(g, 2, 15, 4, 16, '~'); rect(g, 16, 15, 17, 16, 'R'); rect(g, 7, 17, 9, 17, 'F');
   [[5, 8], [19, 9], [8, 14], [20, 14], [3, 12], [14, 16]].forEach(([x, y]) => { g[y][x] = '#'; });
   g[6][13] = 'S';
+  // village life: lamps, fountain, fences, bushes, hay, a campsite and a cottage
+  [[11, 9], [13, 9], [11, 11], [13, 11]].forEach(([x, y]) => { g[y][x] = 'N'; });
+  g[7][15] = 'O'; rect(g, 1, 7, 4, 7, 'T'); [[6, 5], [8, 5], [15, 5], [19, 5], [20, 7], [3, 11], [9, 13]].forEach(([x, y]) => { g[y][x] = 'B'; });
+  rect(g, 19, 12, 20, 12, 'Y'); rect(g, 19, 16, 19, 16, 'Z'); rect(g, 17, 17, 18, 17, 'L'); rect(g, 2, 17, 5, 18, 'H'); g[17][14] = 'B'; g[16][8] = 'L';
   g[19][12] = 'E'; g[0][21] = 'E'; g[10][23] = 'E'; g[10][0] = 'E';
   const m = blank('seedhaven', 'Seedhaven', null, false, g);
   m.spawn = { x: 12, y: 12 };
@@ -73,14 +84,17 @@ function hub(): GameMap {
     npc('dewey', 'Dewey', 'shiba', 14, 9),
     npc('villager1', 'Neighbor Wren', 'otter', 8, 9),
     npc('villager2', 'Neighbor Ash', 'tabby', 16, 11),
+    npc('camper', 'Camper Hazel', 'shiba', 20, 15),
+    npc('gardener', 'Gardener Reed', 'rabbit', 4, 9),
+    npc('kid', 'Little Moss', 'otter', 8, 11),
   ];
   m.exits = [
     { x: 12, y: 4, to: 'hall', tx: 6, ty: 8, dir: 'up' },
     { x: 18, y: 3, to: 'library', tx: 6, ty: 7, dir: 'up' },
-    { x: 12, y: 19, to: 'prairie', tx: 10, ty: 24, dir: 'up', when: { flag: 'prologue_done' }, deny: [{ c: 'say', who: 'Gate', text: 'Talk to Elder Moss first.' }] },
-    { x: 21, y: 0, to: 'timbers', tx: 10, ty: 24, dir: 'up', when: { flag: 'ch1_done' }, deny: [{ c: 'say', who: 'Gate', text: 'Overgrown with Blight. Finish the prairie first.' }] },
-    { x: 23, y: 10, to: 'creek', tx: 10, ty: 24, dir: 'up', when: { flag: 'ch2_done' }, deny: [{ c: 'say', who: 'Gate', text: 'Overgrown with Blight. Finish the timbers first.' }] },
-    { x: 0, y: 10, to: 'town', tx: 10, ty: 24, dir: 'up', when: { flag: 'ch3_done' }, deny: [{ c: 'say', who: 'Gate', text: 'Overgrown with Blight. Finish Creek Bottom first.' }] },
+    { x: 12, y: 19, to: 'prairie', tx: ENTRY_X, ty: REGION_H - 2, dir: 'up', when: { flag: 'prologue_done' }, deny: [{ c: 'say', who: 'Gate', text: 'Talk to Elder Moss first.' }] },
+    { x: 21, y: 0, to: 'timbers', tx: ENTRY_X, ty: REGION_H - 2, dir: 'up', when: { flag: 'ch1_done' }, deny: [{ c: 'say', who: 'Gate', text: 'Overgrown with Blight. Finish the prairie first.' }] },
+    { x: 23, y: 10, to: 'creek', tx: ENTRY_X, ty: REGION_H - 2, dir: 'up', when: { flag: 'ch2_done' }, deny: [{ c: 'say', who: 'Gate', text: 'Overgrown with Blight. Finish the timbers first.' }] },
+    { x: 0, y: 10, to: 'town', tx: ENTRY_X, ty: REGION_H - 2, dir: 'up', when: { flag: 'ch3_done' }, deny: [{ c: 'say', who: 'Gate', text: 'Overgrown with Blight. Finish Creek Bottom first.' }] },
   ];
   m.interact = [{ x: 5, y: 3, scenes: scenes('greenhouse') }, { x: 13, y: 6, scenes: scenes('sign_hub') }];
   return m;
@@ -176,6 +190,7 @@ function vault(): GameMap {
     { x: 10, y: 6, scenes: scenes('altar_door') }, { x: 11, y: 6, scenes: scenes('altar_door') },
   ];
   m.onEnter = [{ id: 'vault_enter', when: { not: 'vault_seen' }, run: SCENES.vault_enter?.[0]?.run ?? [] }];
+  m.pickups = [{ id: 'note5', x: 2, y: 24, kind: 'lore', note: 5 }];
   return m;
 }
 
@@ -188,7 +203,13 @@ const BIOME: Record<RegionId, { trees: number; flowers: number; rocks: number; r
   creek: { trees: 0.1, flowers: 0.04, rocks: 0.015, river: true, pond: false },
   town: { trees: 0.06, flowers: 0.05, rocks: 0.03, river: false, pond: false },
 };
-const TRAINER_NAMES: Record<RegionId, string[]> = { prairie: ['Ranger Sol Jr.', 'Ranger Dune'], timbers: ['Ranger Birch Jr.', 'Ranger Fern Jr.'], creek: ['Ranger Reed Jr.', 'Ranger Brook'], town: ['Ranger Lane', 'Ranger Ivy'] };
+const TRAINER_NAMES: Record<RegionId, string[]> = { prairie: ['Ranger Dune', 'Ranger Clover', 'Ranger Sol Jr.'], timbers: ['Ranger Fern', 'Ranger Hickory', 'Ranger Briar'], creek: ['Ranger Brook', 'Ranger Willow', 'Ranger Pebble'], town: ['Ranger Lane', 'Ranger Ivy', 'Ranger Cobble'] };
+const WANDERERS: Record<RegionId, { name: string; line: string }[]> = {
+  prairie: [{ name: 'Beekeeper Mae', line: 'Bees need blooms from spring to fall.' }, { name: 'Hiker Tom', line: 'This used to be a sea of grass. Now look.' }],
+  timbers: [{ name: 'Birder Jay', line: 'Berries feed the birds. Privet berries spread the Blight.' }, { name: 'Forager Lu', line: 'Never eat a plant unless an expert says so.' }],
+  creek: [{ name: 'Angler Cy', line: 'Roots hold the bank. Reed canes just clog it.' }, { name: 'Kid Poppy', line: 'Cottonwood fluff is like summer snow!' }],
+  town: [{ name: 'Shopkeeper Vi', line: 'Folks keep asking for native plants now.' }, { name: 'Jogger Max', line: 'Callery pears smell awful in spring.' }],
+};
 const TRAINER_LINES = ['Spar with me?', 'Friendly match!', 'Show me your team!'];
 
 function tipLine(reg: Region, r: Rng): string {
@@ -200,18 +221,18 @@ function tipLine(reg: Region, r: Rng): string {
 type Built = { map: GameMap; pathX: number[]; topX: number };
 
 function region(reg: Region): Built {
-  const w = 20, h = 26;
+  const w = REGION_W, h = REGION_H;
   const r = rng(seedOf(`map:${reg.id}`));
   const b = BIOME[reg.id];
   const g = grid(w, h, '.');
   border(g, '#');
-  g[h - 1][10] = 'E';
+  g[h - 1][ENTRY_X] = 'E';
 
   const pathX: number[] = [];
-  let x = 10;
+  let x = ENTRY_X;
   for (let y = h - 2; y >= 2; y--) {
     pathX[y] = x; g[y][x] = '='; g[y][x + 1] = '=';
-    if (y > 5 && y < h - 4 && r() < 0.35) x = clamp(x + (r() < 0.5 ? -1 : 1), 3, w - 5);
+    if (y > 5 && y < h - 4 && r() < 0.4) x = clamp(x + (r() < 0.5 ? -1 : 1), 4, w - 6);
   }
   const topX = pathX[2];
   for (let y = 1; y <= 3; y++) for (let dx = -3; dx <= 4; dx++) { const xx = topX + dx; if (xx > 0 && xx < w - 1) g[y][xx] = '='; }
@@ -220,9 +241,11 @@ function region(reg: Region): Built {
   const nearPath = (xx: number, yy: number, d: number) => { for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (g[yy + dy]?.[xx + dx] === '=') return true; return false; };
 
   if (b.river) { const ry = Math.floor(h * 0.45); for (let xx = 1; xx < w - 1; xx++) for (const yy of [ry, ry + 1]) if (free(xx, yy)) g[yy][xx] = '~'; }
-  if (b.pond) { const cx = between(r, 3, 6), cy = between(r, 8, 12); for (let yy = cy - 1; yy <= cy + 1; yy++) for (let xx = cx - 2; xx <= cx + 2; xx++) if (free(xx, yy) && !nearPath(xx, yy, 1)) g[yy][xx] = '~'; }
-  for (let k = 0; k < 8; k++) {
-    const cx = between(r, 2, w - 3), cy = between(r, 5, h - 7), rx = between(r, 2, 3), ry = between(r, 2, 3);
+  const pond = (cx: number, cy: number, rw: number, rh: number) => { for (let yy = cy - rh; yy <= cy + rh; yy++) for (let xx = cx - rw; xx <= cx + rw; xx++) if (xx > 0 && yy > 3 && xx < w - 1 && yy < h - 5 && free(xx, yy) && !nearPath(xx, yy, 2) && ((xx - cx) / rw) ** 2 + ((yy - cy) / rh) ** 2 <= 1.1) g[yy][xx] = '~'; };
+  if (b.pond) { pond(between(r, 4, 8), between(r, 10, 14), 3, 2); pond(between(r, w - 9, w - 5), between(r, 24, 30), 3, 2); }
+  else if (reg.id !== 'town') pond(between(r, 4, 7), between(r, 22, 28), 2, 1);
+  for (let k = 0; k < 15; k++) {
+    const cx = between(r, 2, w - 3), cy = between(r, 5, h - 7), rx = between(r, 2, 4), ry = between(r, 2, 4);
     for (let yy = cy - ry; yy <= cy + ry; yy++) for (let xx = cx - rx; xx <= cx + rx; xx++) {
       if (xx < 1 || yy < 4 || xx >= w - 1 || yy >= h - 5 || !free(xx, yy)) continue;
       if (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1) g[yy][xx] = ',';
@@ -235,10 +258,14 @@ function region(reg: Region): Built {
     else if (q < b.trees + b.rocks && !nearPath(xx, yy, 1)) g[yy][xx] = 'R';
     else if (q < b.trees + b.rocks + b.flowers) g[yy][xx] = 'F';
   }
-  for (let yy = h - 5; yy <= h - 2; yy++) for (let xx = 6; xx <= 14; xx++) if (g[yy][xx] === '#' || g[yy][xx] === 'R') g[yy][xx] = '.';
+  // groves, bushes, logs and fence runs so no stretch of ground feels bare
+  for (let k = 0; k < 5; k++) { const cx = between(r, 2, w - 3), cy = between(r, 6, h - 8); for (let n = 0; n < 7; n++) { const xx = cx + between(r, -2, 2), yy = cy + between(r, -2, 2); if (xx > 0 && yy > 3 && xx < w - 1 && yy < h - 5 && free(xx, yy) && !nearPath(xx, yy, 2)) g[yy][xx] = reg.id === 'prairie' ? 'B' : '#'; } }
+  for (let yy = 4; yy < h - 5; yy++) for (let xx = 1; xx < w - 1; xx++) { if (!free(xx, yy) || nearPath(xx, yy, 1)) continue; const q = r(); if (q < 0.012) g[yy][xx] = 'B'; else if (q < 0.018) g[yy][xx] = 'L'; }
+  if (reg.id === 'prairie' || reg.id === 'town') for (let k = 0; k < 3; k++) { const fy = between(r, 8, h - 10), fx = r() < 0.5 ? between(r, 1, 3) : between(r, w - 8, w - 5); for (let n = 0; n < 5; n++) if (fx + n < w - 1 && free(fx + n, fy)) g[fy][fx + n] = 'T'; }
+  for (let yy = h - 5; yy <= h - 2; yy++) for (let xx = ENTRY_X - 4; xx <= ENTRY_X + 4; xx++) if (g[yy][xx] !== '=' && g[yy][xx] !== 'E') g[yy][xx] = '.';
 
   const m = blank(reg.id, reg.title, reg.id, false, g);
-  m.spawn = { x: 10, y: h - 3 };
+  m.spawn = { x: ENTRY_X, y: h - 3 };
   const place = (e: Omit<Entity, 'x' | 'y'>, yy: number, side: -1 | 1) => {
     const ex = side < 0 ? pathX[yy] - 1 : pathX[yy] + 2;
     g[yy][ex] = '.';
@@ -246,7 +273,9 @@ function region(reg: Region): Built {
   };
   place({ id: `${reg.id}-guide`, kind: 'npc', name: reg.id === 'prairie' ? 'Ranger Sol' : reg.id === 'timbers' ? 'Ranger Lark' : reg.id === 'creek' ? 'Reed' : 'Clerk Dot', avatar: pick(r, AVATARS), scenes: scenes(`${reg.id}-guide`).length ? scenes(`${reg.id}-guide`) : [{ run: [{ c: 'say', who: 'Ranger Lark', text: tipLine(reg, r) }] }], region: reg.id }, h - 6, -1);
   const names = TRAINER_NAMES[reg.id];
-  [Math.round(h * 0.62), Math.round(h * 0.38)].forEach((yy, i) => {
+  // two wanderers with a word about the habitat
+  [Math.round(h * 0.88), Math.round(h * 0.28)].forEach((yy, i) => place({ id: `${reg.id}-wander-${i}`, kind: 'npc', name: WANDERERS[reg.id][i].name, avatar: pick(r, AVATARS), scenes: scenes(`${reg.id}-wander-${i}`).length ? scenes(`${reg.id}-wander-${i}`) : [{ run: [{ c: 'say', who: WANDERERS[reg.id][i].name, text: WANDERERS[reg.id][i].line }] }], region: reg.id }, yy, i === 0 ? 1 : -1));
+  [Math.round(h * 0.78), Math.round(h * 0.58), Math.round(h * 0.36)].forEach((yy, i) => {
     const party = [0, 1, 2].map(() => ({ speciesId: pick(r, reg.natives), level: between(r, reg.levels[0] + 1, reg.levels[1] + 1) }));
     const id = `${reg.id}-trainer-${i}`;
     place({ id, kind: 'trainer', name: names[i], avatar: pick(r, AVATARS), region: reg.id, scenes: [
@@ -257,7 +286,7 @@ function region(reg: Region): Built {
   g[1][topX] = '=';
   m.entities.push({ id: `${reg.id}-boss`, kind: 'boss', name: reg.boss.name, avatar: 'tabby', x: topX, y: 1, region: reg.id, sprite: reg.boss.speciesId, scenes: scenes(`${reg.id}-boss`) });
   const hubExit = { prairie: { tx: 12, ty: 18, dir: 'up' as Dir }, timbers: { tx: 21, ty: 1, dir: 'down' as Dir }, creek: { tx: 22, ty: 10, dir: 'left' as Dir }, town: { tx: 1, ty: 10, dir: 'right' as Dir } }[reg.id];
-  m.exits = [{ x: 10, y: h - 1, to: 'seedhaven', tx: hubExit.tx, ty: hubExit.ty, dir: hubExit.dir }];
+  m.exits = [{ x: ENTRY_X, y: h - 1, to: 'seedhaven', tx: hubExit.tx, ty: hubExit.ty, dir: hubExit.dir }];
   m.onEnter = [{ id: `enter_${reg.id}`, run: SCENES[`enter_${reg.id}`]?.[0]?.run ?? [] }];
   m.tiles = rows(g);
   return { map: m, pathX, topX };
@@ -281,7 +310,7 @@ function decorate(b: Built, id: RegionId): void {
 
   if (id === 'prairie') {
     across(Math.round(h * 0.5), 'b');
-    sideChest(h - 9, true, 'chest_pouch');
+    sideChest(h - 11, true, 'chest_pouch');
   }
   if (id === 'timbers') {
     across(Math.round(h * 0.5), 'b'); across(Math.round(h * 0.72), 'v');
@@ -293,7 +322,7 @@ function decorate(b: Built, id: RegionId): void {
   if (id === 'creek') {
     const ry = Math.floor(h * 0.45);
     for (const yy of [ry, ry + 1]) across(yy, 'w');
-    sideChest(h - 8, false, 'chest_creek');
+    sideChest(h - 12, false, 'chest_creek');
     const jy = Math.round(h * 0.3);
     m.entities.push(npc('juniper_creek', 'Juniper', 'tabby', pathX[jy] - 1, jy, { all: [{ flag: 'ch2_done' }, { not: 'ch3_done' }] }));
     g[jy][pathX[jy] - 1] = '.';
@@ -308,7 +337,30 @@ function decorate(b: Built, id: RegionId): void {
   void w;
 }
 
-const builtAll = Object.fromEntries(REGION_ORDER.map((rid) => { const b = region(REGIONS[rid]); decorate(b, rid); return [rid, b]; })) as Record<RegionId, Built>;
+const NOTE_OF: Record<RegionId, number> = { prairie: 1, timbers: 2, creek: 3, town: 4 };
+
+/** Scatters collectibles on open ground: dew, seed packs, a rare nectar and one journal page. */
+function placePickups(m: GameMap, id: RegionId): void {
+  const r = rng(seedOf(`pickups:${id}`));
+  const ok = (x: number, y: number) => ['.', ',', 'F'].includes(m.tiles[y][x]);
+  const open = (x: number, y: number) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => WALKABLE.has(m.tiles[y + dy]?.[x + dx] ?? '#')).length >= 3;
+  const taken = new Set(m.entities.map((e) => `${e.x},${e.y}`));
+  m.interact.forEach((i) => taken.add(`${i.x},${i.y}`));
+  const near = (x: number, y: number) => [...taken].some((k) => { const [tx, ty] = k.split(',').map(Number); return Math.abs(tx - x) + Math.abs(ty - y) < 3; });
+  const pick1 = (y0: number, y1: number): [number, number] | null => {
+    for (let tries = 0; tries < 400; tries++) {
+      const x = between(r, 2, m.w - 3), y = between(r, y0, y1);
+      if (ok(x, y) && open(x, y) && !near(x, y)) { taken.add(`${x},${y}`); return [x, y]; }
+    }
+    return null;
+  };
+  const kinds: Pickup['kind'][] = ['dew', 'dew', 'dew', 'dew', 'dew', 'dew', 'seed', 'seed', 'nectar'];
+  kinds.forEach((kind, i) => { const p = pick1(5, m.h - 6); if (p) m.pickups.push({ id: `${id}-p${i}`, x: p[0], y: p[1], kind, n: kind === 'dew' ? between(r, 15, 35) : 1 }); });
+  const note = pick1(5, 14);
+  if (note) m.pickups.push({ id: `note${NOTE_OF[id]}`, x: note[0], y: note[1], kind: 'lore', note: NOTE_OF[id] });
+}
+
+const builtAll = Object.fromEntries(REGION_ORDER.map((rid) => { const b = region(REGIONS[rid]); decorate(b, rid); placePickups(b.map, rid); return [rid, b]; })) as Record<RegionId, Built>;
 const builtRegions = Object.fromEntries(REGION_ORDER.map((rid) => [rid, builtAll[rid].map])) as Record<RegionId, GameMap>;
 
 export const MAPS: Record<string, GameMap> = { seedhaven: hub(), hall: hall(), library: library(), hollow: hollow(), nursery: nursery(), vault: vault(), ...builtRegions };
@@ -337,5 +389,6 @@ export const visibleEntities = (m: GameMap, show: (c?: Cond) => boolean) => m.en
 export const entityAt = (m: GameMap, x: number, y: number, show: (c?: Cond) => boolean) => visibleEntities(m, show).find((e) => e.x === x && e.y === y);
 export const exitAt = (m: GameMap, x: number, y: number) => m.exits.find((e) => e.x === x && e.y === y);
 export const interactAt = (m: GameMap, x: number, y: number) => m.interact.find((i) => i.x === x && i.y === y);
+export const pickupAt = (m: GameMap, x: number, y: number) => m.pickups.find((p) => p.x === x && p.y === y);
 
 export const NONE: ReadonlySet<string> = new Set<string>();

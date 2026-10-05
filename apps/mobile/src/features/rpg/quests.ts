@@ -1,9 +1,13 @@
+import { SPECIES } from '../dex/species';
 import type { Cond } from './script';
+import type { RpgState } from './types';
 
 export type QuestDef = {
   id: string; title: string; main?: boolean;
   /** First matching line is the current objective. */
   objectives: { when?: Cond; text: string }[];
+  /** Extra line showing live progress. */
+  progress?: (s: RpgState) => string;
 };
 
 export const QUESTS: Record<string, QuestDef> = {
@@ -21,7 +25,14 @@ export const QUESTS: Record<string, QuestDef> = {
     { when: { item: 'pouch' }, text: 'Return the pouch to Ranger Sol.' },
     { text: 'Find the pouch: a chest behind vines (needs LEAF).' },
   ] },
-  flowers: { id: 'flowers', title: 'Wildflower count', objectives: [{ text: 'Befriend 3 different wildflowers. Tell Fern in the library.' }] },
+  flowers: { id: 'flowers', title: 'Wildflower count', objectives: [
+    { when: { wildflowers: 3 }, text: 'Tell Fern in the library.' },
+    { text: 'Befriend 3 different WILDFLOWERS (check the Herbarium for which plants count).' },
+  ], progress: (s) => { const got = s.roster.filter((c) => SPECIES.find((x) => x.id === c.speciesId)?.form === 'wildflower').map((c) => SPECIES.find((x) => x.id === c.speciesId)!.common); return `Wildflowers: ${Math.min(3, got.length)}/3${got.length ? ` (${got.join(', ')})` : ''}`; } },
+  monarch: { id: 'monarch', title: 'Milkweed for monarchs', objectives: [
+    { when: { owns: 'milkweed' }, text: 'Tell Fern.' },
+    { text: 'Befriend a Green Milkweed in the Blackland Prairie. It has green-white clusters and milky sap.' },
+  ] },
   weeds: { id: 'weeds', title: 'Neighborly weeds', objectives: [
     { when: { blight: 'town', min: 3 }, text: 'Tell Clerk Dot.' },
     { text: 'Clear 3 Blight in Brickfield.' },

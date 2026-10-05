@@ -34,5 +34,5 @@ export function rollEncounter(region: Region, owned: ReadonlySet<string>, r: Rng
   return { kind: 'battle', speciesId: pick(r, region.blight), level };
 }
 
-/** Roughly one encounter every 9 grass steps, never twice within 3 steps. */
-export const shouldEncounter = (sinceLast: number, r: Rng) => sinceLast >= 3 && r() < 0.11;
+/** Roughly one surprise encounter every 20 grass steps, never twice within 3 steps. */
+export const shouldEncounter = (sinceLast: number, r: Rng) => sinceLast >= 3 && r() < 0.05;

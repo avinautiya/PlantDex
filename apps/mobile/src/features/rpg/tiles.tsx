@@ -30,6 +30,18 @@ const BOULDER = ['............', '...RRRRRR...', '..RLLLRRRR..', '.RLLRRRRRRD.',
 const boulderGrid = BOULDER.map((r) => [...r].map((c) => (c === 'R' ? C.rock : c === 'L' ? C.rockL : c === 'D' ? C.rockD : null)));
 const PEDESTAL = ['............', '....gggg....', '...gGGGGg...', '....gggg....', '...SSSSSS...', '...SssssS...', '....SssS....', '....SssS....', '...SSSSSS...', '..SSSSSSSS..', '............', '............'];
 const pedestalGrid = PEDESTAL.map((r) => [...r].map((c) => (c === 'g' ? '#B8F0CC' : c === 'G' ? C.glow : c === 'S' ? C.stoneL : c === 's' ? C.stone : null)));
+const grid = (art: string[], pal: Record<string, string>) => art.map((r) => [...r].map((c) => pal[c] ?? null));
+const BUSH = grid(['............', '............', '....GGGG....', '..GGgGGGGG..', '.GGGGGgGGGD.', '.GgGGGGGpGD.', '.GGGGpGGGGD.', '..DDGGGGDD..', '...DDDDDD...', '............', '............', '............'], { G: '#4C9A4A', g: '#7ED070', D: '#2E6E3A', p: '#E86A8A' });
+const LOG = grid(['............', '............', '............', '............', '..dDDDDDDd..', '.dBbbbbbbBd.', '.dBbBbbbbBd.', '.dBbbbbbbBd.', '..dBBBBBBd..', '............', '............', '............'], { D: '#7A4B2A', B: '#5E3519', b: '#A3622F', d: '#C98F4E' });
+const FIRE = grid(['............', '............', '.....oo.....', '....oyyo....', '....oyyo....', '...ooyyoo...', '...oooooo...', '.RRRRRRRRRR.', '.RrWWWWWWrR.', '..RRRRRRRR..', '............', '............'], { o: '#F58A3D', y: '#FFE066', R: '#6C6A7C', r: '#9A97A8', W: '#5E3519' });
+const LAMP = grid(['............', '.....LL.....', '....LyyL....', '....LyyL....', '....LLLL....', '.....PP.....', '.....PP.....', '.....PP.....', '.....PP.....', '....PPPP....', '............', '............'], { L: '#3A3A4A', y: '#FFE066', P: '#4B4A5C' });
+const FOUNT = grid(['............', '.....ww.....', '....wWWw....', '.....SS.....', '.....SS.....', '.SSSSSSSSSS.', 'SsbbbbbbbbsS', 'SsbWbbbbWbsS', '.SsbbbbbbsS.', '..SSSSSSSS..', '............', '............'], { S: '#8A889C', s: '#6C6A7C', b: '#58B4E0', W: '#B8EAF8', w: '#B8EAF8' });
+const HAY = grid(['............', '............', '............', '..YYYYYYYY..', '.YyYYYYYyYY.', '.YYYyYYYYYy.', '.YyYYYYyYYY.', '.YYYYYYYYyY.', '.yyyyyyyyyy.', '............', '............', '............'], { Y: '#E8C65A', y: '#B98B33' });
+const DEW = grid(['............', '............', '.....bb.....', '....bBBb....', '...bBwBBb...', '...bBBBBb...', '...bBBBBb...', '....bBBb....', '.....bb.....', '............', '............', '............'], { b: '#2F7FB5', B: '#6EC4E8', w: '#FFFFFF' });
+const SEEDP = grid(['............', '............', '....GG......', '...GGGG.....', '..bbbbbb....', '.bBBBBBBb...', '.bBgBBgBb...', '.bBBBBBBb...', '..bbbbbb....', '............', '............', '............'], { G: '#4FA85A', b: '#5E3519', B: '#C98F4E', g: '#F5B83D' });
+const NECT = grid(['............', '.....pp.....', '....pPPp....', '...pPwwPp...', '..pPwYYwPp..', '..pPwYYwPp..', '...pPwwPp...', '....pPPp....', '.....pp.....', '............', '............', '............'], { p: '#B5487A', P: '#FF8FB1', w: '#FFFFFF', Y: '#F5B83D' });
+const NOTE = grid(['............', '............', '..BBBBBBB...', '..BwwwwwBB..', '..BwkkkwBw..', '..BwwwwwBB..', '..BwkkkkwB..', '..BwwwwwwB..', '..BwkkkwwB..', '..BBBBBBBB..', '............', '............'], { B: '#8C6A3F', w: '#F4E8C4', k: '#7A5A30' });
+const PICK_ART = { dew: DEW, seed: SEEDP, nectar: NECT, lore: NOTE };
 const TREE_PAL = { L: '#3F8A4F', D: '#2A6A3E', S: '#6DB36A' };
 const PINE_PAL = { L: '#3C7A4E', D: '#265B3A', S: '#7A9CC2' };
 
@@ -51,6 +63,7 @@ function tileRects(map: GameMap, opened: ReadonlySet<string>): R[] {
       case 'r': floorLines(); out.push({ x: ox + 3, y: oy, w: 30, h: TILE, fill: C.rug }, { x: ox + 3, y: oy, w: 3, h: TILE, fill: C.rugG }, { x: ox + 30, y: oy, w: 3, h: TILE, fill: C.rugG }); break;
       case 'W': base(C.stone); out.push({ x: ox, y: oy + 11, w: TILE, h: 2, fill: C.stoneD }, { x: ox, y: oy + 23, w: TILE, h: 2, fill: C.stoneD }, { x: ox + (y % 2 ? 9 : 21), y: oy, w: 2, h: 12, fill: C.stoneD }, { x: ox + (y % 2 ? 21 : 9), y: oy + 12, w: 2, h: 12, fill: C.stoneD }, { x: ox, y: oy, w: TILE, h: 3, fill: C.stoneL }); break;
       case 'k': base(C.stoneD); [0, 1, 2].forEach((k) => { out.push({ x: ox + 3, y: oy + 3 + k * 10, w: TILE - 6, h: 2, fill: '#2A1A0C' }); for (let n = 0; n < 5; n++) out.push({ x: ox + 4 + n * 6, y: oy + 5 + k * 10, w: 5, h: 7, fill: ['#B5483B', '#4F6FD2', '#F5B83D', '#4FA85A', '#8C6A3F'][(n + k + x) % 5] }); }); break;
+      case 'T': out.push({ x: ox, y: oy + 12, w: TILE, h: 3, fill: '#C98F4E' }, { x: ox, y: oy + 21, w: TILE, h: 3, fill: '#C98F4E' }, { x: ox + 3, y: oy + 6, w: 6, h: 24, fill: '#A3622F' }, { x: ox + 27, y: oy + 6, w: 6, h: 24, fill: '#A3622F' }, { x: ox + 3, y: oy + 6, w: 6, h: 3, fill: '#E8CFA0' }, { x: ox + 27, y: oy + 6, w: 6, h: 3, fill: '#E8CFA0' }); break;
       case 'P': floorLines(); out.push({ x: ox + 3, y: oy + 30, w: 30, h: 3, fill: 'rgba(0,0,0,0.18)' }); break;
       case 'v': out.push({ x: ox + 3, y: oy + 3, w: 30, h: 30, fill: C.vine }); for (let k = 0; k < 9; k++) out.push({ x: ox + 3 + Math.floor(hash(x, y, k) * 9) * 3, y: oy + 3 + Math.floor(hash(x, y, k + 11) * 9) * 3, w: 6, h: 3, fill: k % 3 === 0 ? C.vineL : C.vineD }); out.push({ x: ox + 15, y: oy, w: 3, h: TILE, fill: C.vineD }); break;
       case 'w': base(C.water); out.push({ x: ox, y: oy + 30, w: TILE, h: 6, fill: C.waterD }); [[6, 6], [21, 15], [9, 24]].forEach(([dx, dy]) => out.push({ x: ox + dx, y: oy + dy, w: 12, h: 9, fill: C.pad })); out.push({ x: ox + 18, y: oy + 6, w: 6, h: 6, fill: C.lily }); break;
@@ -105,12 +118,12 @@ function tileRects(map: GameMap, opened: ReadonlySet<string>): R[] {
 function MapSvgBase({ map, openedKey, opened }: { map: GameMap; openedKey: string; opened: ReadonlySet<string> }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const rects = useMemo(() => tileRects(map, opened), [map, openedKey]);
-  const sym = useMemo(() => ({ tree: gridRects(spriteGrid('tree', TREE_PAL), 0, 0), pine: gridRects(spriteGrid('conifer', PINE_PAL), 0, 0), rock: gridRects(rockGrid, 0, 0), sign: gridRects(signGrid, 0, 0), chest: gridRects(chestGrid, 0, 0), chestOpen: gridRects(chestOpenGrid, 0, 0), boulder: gridRects(boulderGrid, 0, 0), pedestal: gridRects(pedestalGrid, 0, 0) }), []);
+  const sym = useMemo(() => ({ tree: gridRects(spriteGrid('tree', TREE_PAL), 0, 0), pine: gridRects(spriteGrid('conifer', PINE_PAL), 0, 0), rock: gridRects(rockGrid, 0, 0), sign: gridRects(signGrid, 0, 0), chest: gridRects(chestGrid, 0, 0), chestOpen: gridRects(chestOpenGrid, 0, 0), boulder: gridRects(boulderGrid, 0, 0), pedestal: gridRects(pedestalGrid, 0, 0), bush: gridRects(BUSH, 0, 0), log: gridRects(LOG, 0, 0), fire: gridRects(FIRE, 0, 0), lamp: gridRects(LAMP, 0, 0), fountain: gridRects(FOUNT, 0, 0), hay: gridRects(HAY, 0, 0) }), []);
   const uses = useMemo(() => {
     const list: { key: string; id: string; x: number; y: number }[] = [];
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
       const t = tileAt(map, x, y, opened);
-      const id = t === '#' ? (map.region === 'timbers' && hash(x, y, 5) < 0.45 ? 'pine' : 'tree') : t === 'R' ? 'rock' : t === 'S' ? 'sign' : t === 'C' ? 'chest' : t === 'c' ? 'chestOpen' : t === 'b' ? 'boulder' : t === 'P' ? 'pedestal' : null;
+      const id = t === '#' ? (map.region === 'timbers' && hash(x, y, 5) < 0.45 ? 'pine' : 'tree') : t === 'R' ? 'rock' : t === 'S' ? 'sign' : t === 'C' ? 'chest' : t === 'c' ? 'chestOpen' : t === 'b' ? 'boulder' : t === 'P' ? 'pedestal' : t === 'B' ? 'bush' : t === 'L' ? 'log' : t === 'Z' ? 'fire' : t === 'N' ? 'lamp' : t === 'O' ? 'fountain' : t === 'Y' ? 'hay' : null;
       if (id) list.push({ key: `${x},${y}`, id, x: x * TILE, y: y * TILE });
     }
     return list;
@@ -118,7 +131,7 @@ function MapSvgBase({ map, openedKey, opened }: { map: GameMap; openedKey: strin
   }, [map, openedKey]);
   return (
     <Svg width={map.w * TILE} height={map.h * TILE} style={crispSvg}>
-      <Defs>{(['tree', 'pine', 'rock', 'sign', 'chest', 'chestOpen', 'boulder', 'pedestal'] as const).map((k) => <G key={k} id={`sym-${k}`}>{PRIM(k, sym[k])}</G>)}</Defs>
+      <Defs>{(['tree', 'pine', 'rock', 'sign', 'chest', 'chestOpen', 'boulder', 'pedestal', 'bush', 'log', 'fire', 'lamp', 'fountain', 'hay'] as const).map((k) => <G key={k} id={`sym-${k}`}>{PRIM(k, sym[k])}</G>)}</Defs>
       <Rect x={0} y={0} width={map.w * TILE} height={map.h * TILE} fill={map.indoor ? C.floor : C.grass} />
       {PRIM('t', rects)}
       {uses.map((u) => <Use key={u.key} href={`#sym-${u.id}`} x={u.x} y={u.y} />)}
@@ -126,4 +139,11 @@ function MapSvgBase({ map, openedKey, opened }: { map: GameMap; openedKey: strin
   );
 }
 export const MapSvg = memo(MapSvgBase);
+
+export type PickupKind = keyof typeof PICK_ART;
+/** Small collectible drawn from the same pixel grids as the map. */
+export function PickupSprite({ kind }: { kind: PickupKind }) {
+  const rects = useMemo(() => gridRects(PICK_ART[kind], 0, 0), [kind]);
+  return <Svg width={TILE} height={TILE} style={crispSvg}>{PRIM('p', rects)}</Svg>;
+}
 export { SPRITE_SIZE };

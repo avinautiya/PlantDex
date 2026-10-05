@@ -87,6 +87,7 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
 - **Living world** (`spawns.ts` `stepSpawns`, ticked every 700ms in `AdventureScreen.tsx` `tick`): wild plants wander within 4 tiles of home; Blight hunts within 5 tiles and ambushes (battle, 6s cooldown); natives flee within 2. `SpawnView` in `WorldView.tsx` animates them. Test: `living world` in `rpg.test.ts`.
 - **Random events** (`runEvent`, every 40 to 80s outdoors): dew shower (temporary `bonus` pickups, not saved), Blight surge (3 extra Blight), rare visitor (gold ring, `Spawn.rare`, level +3, prefers unowned natives).
 - **Ambient critters** (`Critter` in `WorldView.tsx`): 9 butterflies per outdoor map, visual only.
+- **Rival Bram Gale** (Mayor Bright's nephew): three duels (prairie L8, timbers L13, creek L17) via scenes `rival_prairie|timbers|creek` in `story.ts`, placed by `rival()` in `maps.ts` `decorate()`. Flags `rival1..3`, `rival_turned` (he turns on Everbloom after the creek). Not yet used afterwards: next, have Bram appear in town/nursery and help in the finale when `rival_turned`.
 - Still stationary: town NPCs, trainers, bosses. Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
 
 ## Status and honest limits

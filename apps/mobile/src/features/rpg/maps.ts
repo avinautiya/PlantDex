@@ -308,11 +308,14 @@ function decorate(b: Built, id: RegionId): void {
     m.interact.push({ x: step(2), y, scenes: scenes(id2) });
   };
 
+  const rival = (rid: string, sid: string, y: number, vis: Cond) => { g[y][pathX[y] - 1] = '.'; m.entities.push(npc(sid, 'Bram Gale', 'shiba', pathX[y] - 1, y, vis)); void rid; };
   if (id === 'prairie') {
+    rival('r1', 'rival_prairie', Math.round(h * 0.62), { all: [{ flag: 'prologue_done' }, { not: 'ch1_done' }] });
     across(Math.round(h * 0.5), 'b');
     sideChest(h - 11, true, 'chest_pouch');
   }
   if (id === 'timbers') {
+    rival('r2', 'rival_timbers', Math.round(h * 0.4), { all: [{ flag: 'ch1_done' }, { not: 'ch2_done' }] });
     across(Math.round(h * 0.5), 'b'); across(Math.round(h * 0.72), 'v');
     m.entities = m.entities.filter((e) => e.kind !== 'boss');
     g[1][topX] = 'd'; g[2][topX] = '='; g[3][topX] = '=';
@@ -320,6 +323,7 @@ function decorate(b: Built, id: RegionId): void {
     rect(g, topX - 2, 0, topX - 1, 0, '#');
   }
   if (id === 'creek') {
+    rival('r3', 'rival_creek', Math.round(h * 0.62), { all: [{ flag: 'ch2_done' }, { not: 'ch3_done' }] });
     const ry = Math.floor(h * 0.45);
     for (const yy of [ry, ry + 1]) across(yy, 'w');
     sideChest(h - 12, false, 'chest_creek');

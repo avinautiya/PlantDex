@@ -108,6 +108,27 @@ export const SCENES: Record<string, Scene[]> = {
     { when: not('heart_down'), run: talk('Neighbor Ash', 'Wild plants scare me.', 'But Blight scares me more.') },
     { run: talk('Neighbor Ash', 'I planted a prairie strip. Bees everywhere.') },
   ],
+  rival_prairie: [
+    { when: not('rival1'), run: [
+      ...talk('Bram Gale', 'You the Elder\'s new helper? Cute.', 'I am Bram. Mayor Bright is my aunt.', 'Everbloom sells itself. Your weeds are just weeds.'),
+      { c: 'battle', name: 'Bram Gale', foes: [{ speciesId: 'bradford', level: 8 }, { speciesId: 'honeysuckle', level: 8 }], friendly: true, region: 'prairie', win: [{ c: 'set', flag: 'rival1' }, { c: 'dew', n: 60 }, ...talk('Bram Gale', 'Lucky. Do not get used to it.')], lose: [{ c: 'set', flag: 'rival1' }, ...talk('Bram Gale', 'Told you. Go home, helper.')] },
+    ] },
+    { run: talk('Bram Gale', 'I am watching the Everbloom crates.') },
+  ],
+  rival_timbers: [
+    { when: not('rival2'), run: [
+      ...talk('Bram Gale', 'You again! The woods are our hedge now.', 'Chinaberry grows fast. Money grows faster.'),
+      { c: 'battle', name: 'Bram Gale', foes: [{ speciesId: 'chinaberry', level: 13 }, { speciesId: 'privet', level: 13 }], friendly: true, region: 'timbers', win: [{ c: 'set', flag: 'rival2' }, { c: 'give', item: 'nectar' }, ...talk('Bram Gale', 'Hm. Maybe the birds do not like it.')], lose: [{ c: 'set', flag: 'rival2' }, ...talk('Bram Gale', 'Sell more. Win more.')] },
+    ] },
+    { run: talk('Bram Gale', 'Aunt Bright says keep planting.') },
+  ],
+  rival_creek: [
+    { when: not('rival3'), run: [
+      ...talk('Bram Gale', 'The creek is choking. Look at it.', 'Did our plants do this?', 'No. I will not believe it. Battle me!'),
+      { c: 'battle', name: 'Bram Gale', foes: [{ speciesId: 'tallow', level: 17 }, { speciesId: 'arundo', level: 17 }, { speciesId: 'privet', level: 17 }], friendly: true, region: 'creek', win: [{ c: 'set', flag: 'rival3' }, { c: 'set', flag: 'rival_turned' }, { c: 'dew', n: 120 }, { c: 'give', item: 'nectar', n: 2 }, ...talk('Bram Gale', 'I was wrong. We hurt this place.', 'Tell Aunt Bright I will help fix it.', 'Take this. I am done with Everbloom.')], lose: [{ c: 'set', flag: 'rival3' }, { c: 'set', flag: 'rival_turned' }, ...talk('Bram Gale', 'I won, and I feel awful.', 'The creek is dying. I am done with Everbloom.')] },
+    ] },
+    { run: talk('Bram Gale', 'I am pulling privet out by hand now.') },
+  ],
   camper: [
     { when: not('heart_down'), run: talk('Camper Hazel', 'Camping is peaceful out here.', 'Just avoid the poison ivy in the woods.') },
     { run: talk('Camper Hazel', 'Fire is lit. Pull up a log!') },

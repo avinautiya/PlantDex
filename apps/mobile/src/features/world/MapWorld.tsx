@@ -5,7 +5,7 @@ import { HexReadout } from '../map/HexReadout';
 import { DISCOVERY_SOURCE, HEX_SOURCE, QUEST_SOURCE, animatedHexLayers, lowerHexLayers, markerLayers, selectionLayers } from '../map/hexLayers';
 import { PATTERN_SCALE, patternAssets } from '../map/patterns';
 import { buildBaseStyle, mapboxSchema, type StyleLayer } from '../map/pixelStyle';
-import { useHexScene } from '../map/useHexScene';
+import { useMapScene } from '../map/useMapScene';
 import type { PlayerMotion } from './usePlayerMotion.native';
 
 const mapboxToken = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
@@ -31,7 +31,7 @@ function AnimatedHexLayers() {
 }
 
 export function MapWorld({ motion }: { motion: PlayerMotion }) {
-  const { grid, selectedId, selected, select } = useHexScene(motion.coordinate);
+  const { grid, selectedId, selected, select } = useMapScene();
   useEffect(() => { if (mapboxToken) Mapbox.setAccessToken(mapboxToken); }, []);
   const lower = useMemo(() => lowerHexLayers(), []);
   const upper = useMemo(() => selectionLayers(selectedId), [selectedId]);

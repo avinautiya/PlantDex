@@ -1,3 +1,5 @@
+import { GUIDE, type Form } from './fieldGuide';
+
 /**
  * Prototype species catalogue for the North Texas (Plano) region.
  * Statuses and facts are written from general botanical knowledge and are NOT yet verified
@@ -23,11 +25,18 @@ export type Species = {
   note: string;
   hazard?: string;
   sprite: { kind: SpriteKind; pal: Palette };
+  /** From the field guide: how to spot it. */
+  form: Form;
+  look: string;
+  marks: string[];
+  lookalike?: string;
 };
+
+type BaseSpecies = Omit<Species, 'form' | 'look' | 'marks' | 'lookalike'>;
 
 const m = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
-export const SPECIES: Species[] = [
+const BASE: BaseSpecies[] = [
   { id: 'bluebonnet', no: 1, common: 'Texas Bluebonnet', sci: 'Lupinus texensis', family: 'Fabaceae', status: 'native', rarity: 2, habitat: 'Open prairie, roadsides, sunny disturbed soil', season: m(3, 5), note: 'One of several bluebonnet species recognised as the Texas state flower. Like other legumes, its roots host bacteria that fix nitrogen.', sprite: { kind: 'spike', pal: { P: '#4F6FD2', S: '#F2F5FF', L: '#4FA85A' } } },
   { id: 'paintbrush', no: 2, common: 'Indian Paintbrush', sci: 'Castilleja indivisa', family: 'Orobanchaceae', status: 'native', rarity: 3, habitat: 'Prairies and roadsides, often beside bluebonnets', season: m(3, 5), note: 'The bright red parts are bracts, not petals. It is a partial parasite: its roots tap into neighbouring plants for water and nutrients.', sprite: { kind: 'spike', pal: { P: '#DD3F2A', S: '#F28A4B', L: '#5FA351' } } },
   { id: 'firewheel', no: 3, common: 'Firewheel', sci: 'Gaillardia pulchella', family: 'Asteraceae', status: 'native', rarity: 1, habitat: 'Sandy or well-drained sunny ground, roadsides', season: m(5, 9), note: 'Also called Indian blanket. Drought-tolerant and reseeds freely, so it often forms colourful colonies.', sprite: { kind: 'daisy', pal: { P: '#D8442B', S: '#F5B83D', C: '#8C3B22' } } },
@@ -53,6 +62,8 @@ export const SPECIES: Species[] = [
   { id: 'dandelion', no: 23, common: 'Dandelion', sci: 'Taraxacum officinale', family: 'Asteraceae', status: 'introduced', rarity: 1, habitat: 'Lawns, sidewalks, open ground', season: [3, 4, 5, 6, 9, 10], note: 'Introduced from Eurasia. Its early blooms give bees some of the first spring nectar.', sprite: { kind: 'puff', pal: { S: '#FFFFFF', P: '#D9DFE0', C: '#9AA3A6', L: '#4FA85A' } } },
   { id: 'bermuda', no: 24, common: 'Bermudagrass', sci: 'Cynodon dactylon', family: 'Poaceae', status: 'introduced', rarity: 1, habitat: 'Lawns, sports fields, roadsides', season: m(4, 10), note: 'A common lawn grass that spreads by runners above and below ground. It turns tan when dormant in winter.', sprite: { kind: 'grass', pal: { L: '#6BBE5A', P: '#8CCB6A', S: '#CFE8A0' } } },
 ];
+
+export const SPECIES: Species[] = BASE.map((b) => ({ ...b, ...GUIDE[b.id] }));
 
 export const STATUS_LABEL: Record<Status, string> = { native: 'NATIVE', introduced: 'INTRODUCED', invasive: 'INVASIVE' };
 export const RARITY_LABEL: Record<Rarity, string> = { 1: 'COMMON', 2: 'UNCOMMON', 3: 'RARE' };

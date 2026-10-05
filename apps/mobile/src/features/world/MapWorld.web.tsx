@@ -6,7 +6,7 @@ import { HexReadout } from '../map/HexReadout';
 import { DISCOVERY_SOURCE, HEX_SOURCE, QUEST_SOURCE, animatedHexLayers, lowerHexLayers, markerLayers, selectionLayers } from '../map/hexLayers';
 import { PATTERN_SCALE, patternAssets } from '../map/patterns';
 import { buildBaseStyle, openMapTilesSchema } from '../map/pixelStyle';
-import { useHexScene } from '../map/useHexScene';
+import { useMapScene } from '../map/useMapScene';
 import type { PlayerMotion } from './usePlayerMotion.native';
 
 /**
@@ -53,7 +53,7 @@ function loadImageData(uri: string): Promise<ImageData> {
 export function MapWorld({ motion }: { motion: PlayerMotion }) {
   const host = useRef<View>(null);
   const mapRef = useRef<MapLibre.Map | null>(null);
-  const { grid, selectedId, selected, select } = useHexScene(motion.coordinate);
+  const { grid, selectedId, selected, select } = useMapScene();
   const live = useRef({ grid, selectedId, select });
   useEffect(() => { live.current = { grid, selectedId, select }; });
 

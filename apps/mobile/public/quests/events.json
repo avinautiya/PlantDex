@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "id": "fall-color-2026",
+      "title": "Fall Color Watch",
+      "desc": "Log two plants that show off in autumn.",
+      "hint": "Look for red leaves, purple berries or coppery grass.",
+      "reward": 120,
+      "startsAt": "2026-10-01T00:00:00",
+      "endsAt": "2026-11-15T00:00:00",
+      "rule": { "type": "log_species", "speciesIds": ["tallow", "beautyberry", "bluestem", "cedarelm"], "count": 2 }
+    },
+    {
+      "id": "invader-week-oct",
+      "title": "Invader Week",
+      "desc": "Log three invasive plants this week to help map where they are spreading.",
+      "reward": 160,
+      "startsAt": "2026-10-05T00:00:00",
+      "endsAt": "2026-10-12T00:00:00",
+      "rule": { "type": "log_status", "status": "invasive", "count": 3 }
+    },
+    {
+      "id": "bluebonnet-season-2027",
+      "title": "Bluebonnet Season",
+      "desc": "Find a bluebonnet or an Indian paintbrush.",
+      "reward": 150,
+      "startsAt": "2027-03-10T00:00:00",
+      "endsAt": "2027-05-05T00:00:00",
+      "rule": { "type": "log_species", "speciesIds": ["bluebonnet", "paintbrush"], "count": 1 }
+    }
+  ]
+}

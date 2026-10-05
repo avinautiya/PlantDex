@@ -1,10 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
 import { PixelIcon, type IconName } from '../../components/PixelIcon';
 import { crispImage, pixelFont, pixelFontRegular, px } from '../../design/pixel';
+import { latLngToCell } from 'h3-js';
 import { DexScreen } from '../dex/DexScreen';
+import { GameProvider, useGame } from '../game/GameProvider';
+import { H3_RES } from '../map/hexGrid';
+import { ProfileScreen } from '../profile/ProfileScreen';
+import { QuestsScreen } from '../quests/QuestsScreen';
 import { MapWorld } from './MapWorld';
 import { AVATARS, type AvatarId, PlayerAvatar } from './PlayerAvatar';
 import { usePlayerMotion } from './usePlayerMotion';
@@ -13,15 +18,32 @@ const navItems: { label: string; icon: IconName }[] = [
   { label: 'MAP', icon: 'map' }, { label: 'DEX', icon: 'dex' }, { label: 'SKINS', icon: 'skins' }, { label: 'QUESTS', icon: 'quests' }, { label: 'PROFILE', icon: 'profile' },
 ];
 
+const TOAST_COLOR = { good: '#7BD64F', warn: '#EBB838', info: '#F6EBC3' } as const;
+
+function Toast() {
+  const { toast, dismissToast } = useGame();
+  useEffect(() => { if (!toast) return; const t = setTimeout(dismissToast, 4200); return () => clearTimeout(t); }, [toast, dismissToast]);
+  if (!toast) return null;
+  return <Pressable onPress={dismissToast} accessibilityRole="alert" style={styles.toastWrap}>
+    <PixelBox t={2} depth={1} padding={4} fill={px.ink} border={TOAST_COLOR[toast.tone]}><Text style={[styles.toastText, { color: TOAST_COLOR[toast.tone] }]}>{toast.text}</Text></PixelBox>
+  </Pressable>;
+}
+
+/** Owns the game store: the player's H3 cell decides which neighbourhood the territory model covers. */
 export function ExplorationScreen() {
   const motion = usePlayerMotion();
+  const originId = latLngToCell(motion.coordinate[1], motion.coordinate[0], H3_RES);
+  return <GameProvider originId={originId}><Screen motion={motion} /></GameProvider>;
+}
+
+function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
   const [avatarId, setAvatarId] = useState<AvatarId>('fox');
   const [activeNav, setActiveNav] = useState('MAP');
   const selected = AVATARS.find((a) => a.id === avatarId) ?? AVATARS[0];
   return <View style={styles.screen}>
     <MapWorld motion={motion} />
     <PlayerAvatar motion={motion} avatarId={avatarId} />
-    {activeNav === 'DEX' && <View style={styles.dexBackdrop} />}
+    {activeNav !== 'MAP' && activeNav !== 'SKINS' && <View style={styles.dexBackdrop} />}
     <SafeAreaView pointerEvents="box-none" style={styles.safe}>
       <View style={styles.topBar}>
         <PixelBox padding={6} style={styles.profileBox}>
@@ -36,7 +58,8 @@ export function ExplorationScreen() {
         </PixelBox>
         <PixelBox padding={6} fill={px.creamDeep}><View style={styles.weather}><PixelIcon name="sun" size={24} color={px.gold} /><Text style={styles.weatherText}>72°</Text></View></PixelBox>
       </View>
-      <View style={styles.middle} pointerEvents="box-none">{activeNav === 'DEX' && <DexScreen accent={selected.accent} />}</View>
+      <View style={styles.toastSlot} pointerEvents="box-none"><Toast /></View>
+      <View style={styles.middle} pointerEvents="box-none">{activeNav === 'DEX' && <DexScreen accent={selected.accent} />}{activeNav === 'QUESTS' && <QuestsScreen accent={selected.accent} onShowMap={() => setActiveNav('MAP')} />}{activeNav === 'PROFILE' && <ProfileScreen accent={selected.accent} />}</View>
       <View>
         {activeNav === 'SKINS' && <PixelBox style={styles.gap} padding={8}>
           <View style={styles.rosterHead}><View><Text style={styles.eyebrow}>LAUNCH ROSTER</Text><Text style={styles.rosterTitle}>Choose your guide</Text></View><View style={styles.count}><Text style={styles.countText}>6</Text></View></View>
@@ -73,7 +96,7 @@ export function ExplorationScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, width: '100%', maxWidth: 430, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#9ED66B' },
   safe: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 12 },
-  gap: { marginBottom: 6 }, middle: { flex: 1 }, dexBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B' },
+  gap: { marginBottom: 6 }, toastSlot: { position: 'absolute', left: 14, right: 14, top: 86, zIndex: 5 }, toastWrap: {}, toastText: { fontFamily: pixelFont, fontSize: 11, letterSpacing: 0.3 }, middle: { flex: 1 }, dexBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B' },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, paddingTop: 8 },
   profileBox: { flex: 1 }, profile: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   portrait: { width: 40, height: 40, overflow: 'hidden' }, portraitSheet: { position: 'absolute', width: 160, height: 80, left: 0, top: 0 },

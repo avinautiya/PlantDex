@@ -1,0 +1,35 @@
+/**
+ * Identification aids: what to look for, so a plant can be found without knowing its name.
+ * Written from general botanical knowledge; verify against a field guide before publishing.
+ */
+export type Form = 'wildflower' | 'tree' | 'shrub' | 'grass' | 'cactus' | 'vine';
+export type Guide = { form: Form; look: string; marks: string[]; lookalike?: string };
+
+export const FORM_LABEL: Record<Form, string> = { wildflower: 'WILDFLOWER', tree: 'TREE', shrub: 'SHRUB', grass: 'GRASS', cactus: 'CACTUS', vine: 'VINE' };
+
+export const GUIDE: Record<string, Guide> = {
+  bluebonnet: { form: 'wildflower', look: 'Low plant with spikes of blue-violet, pea-like flowers, each spike tipped with white.', marks: ['Usually under a foot tall', 'Leaves are palmate: about five leaflets fanning out from one point like a hand', 'The white tip of each flower turns reddish with age'], lookalike: 'Several native bluebonnet species look alike. Any of them counts.' },
+  paintbrush: { form: 'wildflower', look: 'Spikes of bright red-orange that look dipped in paint, often standing among bluebonnets.', marks: ['Usually under two feet tall', 'The colour comes from bracts at the top; the true flowers are small and tucked inside', 'Narrow leaves along the stem'] },
+  firewheel: { form: 'wildflower', look: 'Daisy-like head with red petals tipped in yellow around a dark red-brown centre.', marks: ['Each petal has three small lobes at the tip', 'Leaves and stems are slightly hairy', 'Plants are about one to two feet tall'] },
+  blackeyed: { form: 'wildflower', look: 'Golden-yellow petals around a dark brown dome, on bristly-hairy stems.', marks: ['About 8 to 20 petals', 'Rough, hairy leaves and stems', 'One to three feet tall'], lookalike: 'Mexican Hat has a much taller centre cone. Sunflowers are far larger.' },
+  mexicanhat: { form: 'wildflower', look: 'Drooping yellow or red-brown petals around a tall, thumb-like column in the middle.', marks: ['The centre column is much taller than it is wide', 'Leaves are deeply cut and feathery', 'One to three feet tall'] },
+  sunflower: { form: 'wildflower', look: 'Large yellow flower head with a brown centre on a tall, rough stem.', marks: ['Heads often several inches across', 'Stems and leaves are rough and hairy', 'Commonly three feet tall or more'] },
+  turkscap: { form: 'shrub', look: 'Bright red flowers that stay twisted shut like a bud, with a long column sticking out.', marks: ['Soft, fuzzy leaves with shallow lobes, a bit like a maple leaf', 'Often grows in shade', 'Hummingbirds visit it'] },
+  redbud: { form: 'tree', look: 'Small tree covered in magenta-pink flowers on bare branches in early spring.', marks: ['Leaves are heart-shaped with a pointed tip', 'Flat, bean-like pods hang in summer', 'Flowers grow straight from branches and trunk'] },
+  liveoak: { form: 'tree', look: 'Broad, spreading oak with small, oval, leathery leaves that stay on most of the year.', marks: ['Leaves are dark and glossy above, usually with smooth edges', 'Low, wide crown with big horizontal limbs', 'Small dark acorns in clusters'] },
+  postoak: { form: 'tree', look: 'Oak with stiff, rough leaves shaped like a cross or a mitten.', marks: ['Leaves feel sandpapery on top', 'Short, crooked trunk and a dense, rounded crown', 'Deeply furrowed bark'] },
+  buroak: { form: 'tree', look: 'Large oak with deeply lobed leaves and a big acorn wearing a fringed cap.', marks: ['Leaves are narrowed in the middle between big rounded lobes', 'The acorn cap has a shaggy, mossy fringe', 'Young twigs can have corky ridges'] },
+  cedarelm: { form: 'tree', look: 'Tree with small, rough, oval leaves with toothed edges, flowering in fall.', marks: ['Leaves are only an inch or two long and feel like sandpaper', 'Uneven at the base', 'Blooms in late summer to fall, unusual for an elm'] },
+  pecan: { form: 'tree', look: 'Tall tree with long leaves made of many narrow leaflets, and oval nuts in a husk.', marks: ['Each leaf has about 9 to 17 leaflets', 'The husk splits into four parts when ripe', 'Scaly, furrowed bark'] },
+  bluestem: { form: 'grass', look: 'Clumping grass with bluish-green blades that turn rusty orange in fall, with fluffy white seeds.', marks: ['Grows in tight bunches two to four feet tall', 'Bluish tint near the base of the blades', 'Silvery-white tufts along the seed stems in fall'] },
+  pricklypear: { form: 'cactus', look: 'Cactus made of flat, paddle-shaped green pads with yellow flowers and red-purple fruit.', marks: ['The pads are stems, not leaves', 'Spines plus fine barbed hairs that are hard to see', 'Fruits are red-purple and called tunas'], lookalike: 'Do not touch. The tiny hairs are hard to remove.' },
+  beautyberry: { form: 'shrub', look: 'Shrub with tight rings of bright purple berries circling the stem at the leaf joints.', marks: ['Leaves are opposite, toothed ovals', 'Berries grow in clusters all the way around the stem', 'Usually in shade, about three to six feet tall'] },
+  poisonivy: { form: 'vine', look: 'Three glossy leaflets on one stalk, as a vine or low plant. Leaves of three, let it be.', marks: ['The middle leaflet has a longer stalk than the two side ones', 'Climbing vines have hairy, rope-like roots', 'Leaves turn red in fall; berries are whitish'], lookalike: 'Virginia creeper has five leaflets, not three.' },
+  redcedar: { form: 'tree', look: 'Dense evergreen with scale-like foliage and dusty blue berry-like cones.', marks: ['Smells like cedar when crushed', 'Reddish bark that peels in long strips', 'Cone-shaped when young'] },
+  crapemyrtle: { form: 'tree', look: 'Small multi-stemmed tree with frilly crinkled flowers in summer and smooth, mottled, peeling bark.', marks: ['Petals look crinkled like crepe paper', 'Smooth trunk that sheds bark in patches', 'Planted along streets and in yards'] },
+  tallow: { form: 'tree', look: 'Tree with heart-shaped leaves that end in a long point and flutter in the wind, bright red in fall.', marks: ['Leaf base is rounded and the tip is drawn out sharply', 'White, waxy seeds in fall', 'Broken stems leak milky sap'] },
+  johnsongrass: { form: 'grass', look: 'Tall coarse grass with a white stripe down each broad leaf and open reddish seed heads.', marks: ['Three to eight feet tall', 'White midrib line on each leaf', 'Thick underground stems called rhizomes'] },
+  privet: { form: 'shrub', look: 'Dense shrub with small oval leaves in pairs and clusters of small white flowers in spring.', marks: ['Leaves are one to two inches long and opposite', 'Forms thickets along fences and creeks', 'Dark blue-black berries later'] },
+  dandelion: { form: 'wildflower', look: 'Yellow flower head that turns into a white puffball, with toothed leaves in a flat rosette.', marks: ['Leaves are toothed and grow in a rosette at ground level', 'One flower per hollow stem', 'Stems leak milky sap'] },
+  bermuda: { form: 'grass', look: 'Fine-textured lawn grass with gray-green blades and seed heads like thin fingers from one point.', marks: ['Spreads by runners across the ground', 'Seed head has several slender spikes radiating from one point', 'Turns tan in winter'] },
+};

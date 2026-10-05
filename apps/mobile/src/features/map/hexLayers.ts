@@ -9,6 +9,7 @@ export const DISCOVERY_SOURCE = 'plantdex-discoveries';
 const z = (...stops: [number, number][]) => ['interpolate', ['linear'], ['zoom'], ...stops.flat()];
 const fogged = ['==', ['get', 'fog'], 1];
 const resolved = ['==', ['get', 'fog'], 0];
+const questCell = ['==', ['get', 'quest'], 1];
 const stateIs = (...s: string[]) => ['match', ['get', 'state'], s, true, false];
 
 /** Layer order is the contract: terrain (base style) < fog < texture < perimeters < activity < selection < markers. */
@@ -30,8 +31,8 @@ export function lowerHexLayers(): StyleLayer[] {
     { id: 'hex-edge-other', type: 'line', source: HEX_SOURCE, filter: stateIs('other'), layout: { 'line-join': 'miter' }, paint: { 'line-color': P.other, 'line-width': z([13, 1.6], [17, 3.2]) } },
     { id: 'hex-edge-contested-base', type: 'line', source: HEX_SOURCE, filter: stateIs('contested'), paint: { 'line-color': P.contestedA, 'line-width': z([13, 2], [17, 3.6]) } },
     // quest: survey-tape perimeter (yellow with ink dashes), readable from far away
-    { id: 'hex-edge-quest', type: 'line', source: HEX_SOURCE, filter: stateIs('quest'), paint: { 'line-color': P.quest, 'line-width': z([12, 2.4], [17, 4.2]) } },
-    { id: 'hex-edge-quest-tape', type: 'line', source: HEX_SOURCE, filter: stateIs('quest'), paint: { 'line-color': P.selectedB, 'line-width': z([12, 2.4], [17, 4.2]), 'line-dasharray': [1.5, 1.5] } },
+    { id: 'hex-edge-quest', type: 'line', source: HEX_SOURCE, filter: questCell, paint: { 'line-color': P.quest, 'line-width': z([12, 2.4], [17, 4.2]) } },
+    { id: 'hex-edge-quest-tape', type: 'line', source: HEX_SOURCE, filter: questCell, paint: { 'line-color': P.selectedB, 'line-width': z([12, 2.4], [17, 4.2]), 'line-dasharray': [1.5, 1.5] } },
   ];
 }
 

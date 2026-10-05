@@ -15,8 +15,8 @@ function hint(c: HexCellProperties): string {
   return 'Log a plant here to claim it.';
 }
 
-export function HexReadout({ cell }: { cell: HexCellProperties }) {
-  return <View pointerEvents="none" style={styles.wrap}>
+export function HexReadout({ cell, top }: { cell: HexCellProperties; top?: number }) {
+  return <View pointerEvents="none" style={[styles.wrap, top !== undefined && { top }]}>
     <PixelBox t={2} depth={1} padding={6} fill={px.cream}>
       <Text style={[styles.state, { color: COLOR[cell.state] }]}>{TITLE[cell.state]}{cell.quest ? ' · QUEST' : ''}</Text>
       <Text style={styles.row}>YOU {cell.mine} PTS{cell.rivalName ? ` · ${cell.rivalName.toUpperCase()} ${cell.rivalPts}` : ''}</Text>

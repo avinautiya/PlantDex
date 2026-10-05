@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Platform, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
 import { PixelIcon, type IconName } from '../../components/PixelIcon';
@@ -8,6 +8,8 @@ import { latLngToCell } from 'h3-js';
 import { AdventureScreen } from '../rpg/AdventureScreen';
 import { DexScreen } from '../dex/DexScreen';
 import { PlantSprite } from '../dex/PlantSprite';
+import { checklist } from '../rpg/objective';
+import { speciesOf } from '../rpg/stats';
 import { fieldLevel, lookForNow, walkStep } from '../game/progress';
 import { NearbyProvider, useNearby, type Spot } from '../field/NearbyProvider';
 import { fmtDistance } from '../field/nearby';
@@ -163,69 +165,138 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
   }, [motion.coordinate, addWalk]);
   const rank = leaderboard.findIndex((r) => r.isMe) + 1;
   const selected = AVATARS.find((a) => a.id === avatarId) ?? AVATARS[0];
+  const { width: ww, height: wh } = useWindowDimensions();
+  const wide = Platform.OS === 'web' && ww >= 1000 && wh >= 480;
+  const touch = Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+  const sideW = ww >= 1300 ? 470 : 420;
+  const zoom = wh >= 760 ? 2 : 1.5;
+  const accent = selected.accent;
+  const fieldMode = activeNav === 'MAP' && mode === 'field';
+
+  const topBar = <View style={styles.topBar}>
+    <PixelBox padding={6} style={styles.profileBox}>
+      <View style={styles.profile}>
+        <PixelBox t={2} depth={0} padding={0} fill={accent + '33'}><View style={styles.portrait}><Image source={selected.source} resizeMethod="scale" style={[styles.portraitSheet, crispImage]} /></View></PixelBox>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.name}>Rowan</Text>
+          <Text style={styles.level}>LV {String(lv.level).padStart(2, '0')} · {lv.title} · {lv.into}/{lv.need} XP</Text>
+          <View style={{ marginTop: 4 }}><PixelBar value={lv.progress} color={accent} segments={12} /></View>
+        </View>
+      </View>
+    </PixelBox>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Leaderboard, rank ${rank}`} onPress={() => setActiveNav('RANKS')}>
+      <PixelBox padding={6} fill={activeNav === 'RANKS' ? accent : px.gold}>
+        <View style={styles.trophy}><PixelIcon name="trophy" size={24} color={activeNav === 'RANKS' ? '#FFFFFF' : px.ink} /><Text style={[styles.trophyText, activeNav === 'RANKS' && { color: '#FFFFFF' }]}>#{rank}</Text></View>
+      </PixelBox>
+    </Pressable>
+  </View>;
+  const modeRow = <View style={styles.modeRow} pointerEvents="box-none">
+    {([['field', 'REAL WORLD', 'map'], ['adventure', 'ADVENTURE', 'quests']] as const).map(([m, label, icon]) => {
+      const on = mode === m;
+      return <Pressable key={m} style={{ flex: 1 }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={() => setMode(m)}>
+        <PixelBox t={2} depth={on ? 0 : 1} padding={7} fill={on ? accent : px.cream}>
+          <View style={styles.modeBtn}><PixelIcon name={icon} size={20} color={on ? '#FFFFFF' : px.ink} /><Text style={[styles.modeText, on && { color: '#FFFFFF' }]}>{label}</Text></View>
+        </PixelBox>
+      </Pressable>;
+    })}
+  </View>;
+  const tabContent = <>
+    {activeNav === 'DEX' && <DexScreen accent={accent} />}
+    {activeNav === 'SCAN' && <ScanScreen accent={accent} />}
+    {activeNav === 'QUESTS' && <QuestsScreen accent={accent} onShowMap={() => setActiveNav('MAP')} />}
+    {activeNav === 'RANKS' && <RanksScreen accent={accent} />}
+    {activeNav === 'PROFILE' && <ProfileScreen accent={accent} avatarId={avatarId} onPickAvatar={setAvatarId} />}
+  </>;
+  const fieldPanel = spot ? <HotspotPanel spot={spot} accent={accent} onClose={() => selectSpot(null)} /> : <FieldCard accent={accent} onQuests={() => setActiveNav('QUESTS')} onDex={() => setActiveNav('DEX')} onRewards={() => setActiveNav('PROFILE')} />;
+  const navBar = <PixelBox padding={4} style={styles.navBox} fill={px.cream}>
+    <View style={styles.nav}>{navItems.map((item) => {
+      const on = item.label === activeNav;
+      const scan = item.label === 'SCAN';
+      return <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => setActiveNav(item.label)} style={styles.navSlot}>
+        {on || scan ? <PixelBox t={2} depth={0} padding={4} fill={on ? accent : px.gold} style={styles.navActive}><View style={styles.navItem}><PixelIcon name={item.icon} size={26} color={on ? '#FFFFFF' : px.ink} /><Text style={[styles.navText, { color: on ? '#FFFFFF' : px.ink }]}>{item.label}</Text></View></PixelBox>
+          : <View style={styles.navItem}><PixelIcon name={item.icon} size={26} color={px.inkSoft} /><Text style={styles.navText}>{item.label}</Text></View>}
+      </Pressable>;
+    })}</View>
+  </PixelBox>;
+
+  // ---------------------------------------------------------------- desktop: panels on the left, a big stage on the right
+  if (wide) {
+    return <View style={styles.wideRoot}>
+      <View style={[styles.side, { width: sideW }]}>
+        {topBar}
+        {activeNav === 'MAP' && modeRow}
+        <View style={styles.sideMiddle}>
+          {activeNav === 'MAP' ? <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 8 }}>{mode === 'field' ? fieldPanel : <AdventureSide accent={accent} />}</ScrollView> : <View style={{ flex: 1 }}>{tabContent}</View>}
+        </View>
+        <View style={styles.toastSlot} pointerEvents="box-none"><Toast /></View>
+        {navBar}
+        <Text style={styles.keys}>KEYS: 1-5 TABS · T MODE · ARROWS OR WASD WALK · ENTER ACT · ESC BACK</Text>
+      </View>
+      <View style={styles.stage}>
+        {activeNav === 'MAP' && mode === 'adventure'
+          ? <AdventureScreen accent={accent} avatarId={avatarId} scale={zoom} controls={touch} />
+          : <>
+            <MapWorld motion={motion} pad={{ top: 0, bottom: 0 }} compact />
+            <WindLayer fromDeg={wind.fromDeg} strength={windStrength(wind.kmh)} />
+            <PlayerAvatar motion={motion} avatarId={avatarId} />
+          </>}
+      </View>
+    </View>;
+  }
+
+  // ---------------------------------------------------------------- phone and tablet: one column over the map
   return <View style={styles.screen}>
     <MapWorld motion={motion} />
-    {activeNav === 'MAP' && mode === 'field' && <WindLayer fromDeg={wind.fromDeg} strength={windStrength(wind.kmh)} />}
-    <PlayerAvatar motion={motion} avatarId={avatarId} shiftY={activeNav === 'MAP' && mode === 'field' ? AVATAR_SHIFT : 0} />
+    {fieldMode && <WindLayer fromDeg={wind.fromDeg} strength={windStrength(wind.kmh)} />}
+    <PlayerAvatar motion={motion} avatarId={avatarId} shiftY={fieldMode ? AVATAR_SHIFT : 0} />
     {(activeNav !== 'MAP' || mode === 'adventure') && <View style={styles.dexBackdrop} />}
     <SafeAreaView pointerEvents="box-none" style={styles.safeOuter}>
     <View pointerEvents="box-none" style={styles.safe}>
-      <View style={styles.topBar}>
-        <PixelBox padding={6} style={styles.profileBox}>
-          <View style={styles.profile}>
-            <PixelBox t={2} depth={0} padding={0} fill={selected.accent + '33'}><View style={styles.portrait}><Image source={selected.source} resizeMethod="scale" style={[styles.portraitSheet, crispImage]} /></View></PixelBox>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.name}>Rowan</Text>
-              <Text style={styles.level}>LV {String(lv.level).padStart(2, '0')} · {lv.title} · {lv.into}/{lv.need} XP</Text>
-              <View style={{ marginTop: 4 }}><PixelBar value={lv.progress} color={selected.accent} segments={12} /></View>
-            </View>
-          </View>
-        </PixelBox>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Leaderboard, rank ${rank}`} onPress={() => setActiveNav('RANKS')}>
-          <PixelBox padding={6} fill={activeNav === 'RANKS' ? selected.accent : px.gold}>
-            <View style={styles.trophy}><PixelIcon name="trophy" size={24} color={activeNav === 'RANKS' ? '#FFFFFF' : px.ink} /><Text style={[styles.trophyText, activeNav === 'RANKS' && { color: '#FFFFFF' }]}>#{rank}</Text></View>
-          </PixelBox>
-        </Pressable>
-      </View>
+      {topBar}
       <View style={styles.toastSlot} pointerEvents="box-none"><Toast /></View>
       <View style={styles.middle} pointerEvents="box-none">
-        {activeNav === 'MAP' && <View style={styles.modeRow} pointerEvents="box-none">
-          {([['field', 'REAL WORLD', 'map'], ['adventure', 'ADVENTURE', 'quests']] as const).map(([m, label, icon]) => {
-            const on = mode === m;
-            return <Pressable key={m} style={{ flex: 1 }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={() => setMode(m)}>
-              <PixelBox t={2} depth={on ? 0 : 1} padding={7} fill={on ? selected.accent : px.cream}>
-                <View style={styles.modeBtn}><PixelIcon name={icon} size={20} color={on ? '#FFFFFF' : px.ink} /><Text style={[styles.modeText, on && { color: '#FFFFFF' }]}>{label}</Text></View>
-              </PixelBox>
-            </Pressable>;
-          })}
-        </View>}
-        {activeNav === 'MAP' && mode === 'adventure' && <AdventureScreen accent={selected.accent} avatarId={avatarId} />}
-        {activeNav === 'DEX' && <DexScreen accent={selected.accent} />}
-        {activeNav === 'SCAN' && <ScanScreen accent={selected.accent} />}
-        {activeNav === 'QUESTS' && <QuestsScreen accent={selected.accent} onShowMap={() => setActiveNav('MAP')} />}
-        {activeNav === 'RANKS' && <RanksScreen accent={selected.accent} />}
-        {activeNav === 'PROFILE' && <ProfileScreen accent={selected.accent} avatarId={avatarId} onPickAvatar={setAvatarId} />}
+        {activeNav === 'MAP' && modeRow}
+        {activeNav === 'MAP' && mode === 'adventure' && <AdventureScreen accent={accent} avatarId={avatarId} />}
+        {tabContent}
       </View>
       <View>
-        {activeNav === 'MAP' && mode === 'field' && (spot ? <HotspotPanel spot={spot} accent={selected.accent} onClose={() => selectSpot(null)} /> : <FieldCard accent={selected.accent} onQuests={() => setActiveNav('QUESTS')} onDex={() => setActiveNav('DEX')} onRewards={() => setActiveNav('PROFILE')} />)}
-        <PixelBox padding={4} style={styles.navBox} fill={px.cream}>
-          <View style={styles.nav}>{navItems.map((item) => {
-            const on = item.label === activeNav;
-            const scan = item.label === 'SCAN';
-            return <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => setActiveNav(item.label)} style={styles.navSlot}>
-              {on || scan ? <PixelBox t={2} depth={0} padding={4} fill={on ? selected.accent : px.gold} style={styles.navActive}><View style={styles.navItem}><PixelIcon name={item.icon} size={26} color={on ? '#FFFFFF' : px.ink} /><Text style={[styles.navText, { color: on ? '#FFFFFF' : px.ink }]}>{item.label}</Text></View></PixelBox>
-                : <View style={styles.navItem}><PixelIcon name={item.icon} size={26} color={px.inkSoft} /><Text style={styles.navText}>{item.label}</Text></View>}
-            </Pressable>;
-          })}</View>
-        </PixelBox>
+        {fieldMode && fieldPanel}
+        {navBar}
       </View>
     </View>
     </SafeAreaView>
   </View>;
 }
 
+/** Desktop side panel for Adventure: the chapter checklist and the team, so the big stage stays clear. */
+function AdventureSide({ accent }: { accent: string }) {
+  const { rpg } = useGame();
+  const list = checklist(rpg);
+  const team = rpg.party.map((u) => rpg.roster.find((c) => c.uid === u)).filter((c): c is NonNullable<typeof c> => !!c);
+  return <View style={{ gap: 8 }}>
+    <PixelBox padding={10} t={2}>
+      <Text style={styles.eyebrow}>{list ? list.title : 'GREENWOOD RESTORED'}</Text>
+      {list ? list.steps.map((st, i) => <View key={i} style={styles.sideStep}>
+        <View style={[styles.sideBox, st.done && { backgroundColor: accent }]} />
+        <Text style={[styles.sideStepText, st.done && { color: px.inkSoft, textDecorationLine: 'line-through' }]}>{st.text}</Text>
+      </View>) : <Text style={styles.sideStepText}>The Blight is gone. Keep exploring, search bushes and befriend every plant.</Text>}
+    </PixelBox>
+    <PixelBox padding={10} t={2}>
+      <Text style={styles.eyebrow}>YOUR TEAM</Text>
+      {team.map((c) => <View key={c.uid} style={styles.sideStep}><PlantSprite species={speciesOf(c.speciesId)} size={34} /><Text style={styles.sideStepText}>{speciesOf(c.speciesId).common} · LV {c.level}</Text></View>)}
+      <Text style={styles.sideHint}>Walk with arrows or WASD. Enter or E to talk, search and open. M opens the menu.</Text>
+    </PixelBox>
+  </View>;
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, width: '100%', maxWidth: 430, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#9ED66B' },
+  wideRoot: { flex: 1, flexDirection: 'row', backgroundColor: '#1F3A2B' },
+  side: { backgroundColor: '#1F3A2B', paddingHorizontal: 12, paddingBottom: 8, borderRightWidth: 4, borderRightColor: '#0F1D15' },
+  sideMiddle: { flex: 1, minHeight: 0 }, stage: { flex: 1, overflow: 'hidden', position: 'relative', backgroundColor: '#9ED66B' },
+  keys: { fontFamily: pixelFontRegular, fontSize: 12, lineHeight: 16, color: '#9DB8A5', textAlign: 'center', marginTop: 8 },
+  sideStep: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }, sideBox: { width: 18, height: 18, borderWidth: 2, borderColor: px.ink, backgroundColor: '#FFF8E6' },
+  sideStepText: { flex: 1, fontFamily: pixelFontRegular, fontSize: 15, lineHeight: 19, color: px.ink }, sideHint: { fontFamily: pixelFontRegular, fontSize: 13, lineHeight: 17, color: px.inkSoft, marginTop: 8 },
+  screen: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#9ED66B' },
   // SafeAreaView owns its padding (device insets) and drops ours, so the side gutter lives on an inner view
   safeOuter: { flex: 1 }, safe: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 12 },
   gap: { marginBottom: 6 }, toastSlot: { position: 'absolute', left: 14, right: 14, bottom: 96, zIndex: 5 }, toastWrap: {}, toastText: { fontFamily: pixelFont, fontSize: 14, letterSpacing: 0.3 }, middle: { flex: 1 }, modeRow: { flexDirection: 'row', gap: 6, paddingTop: 8 }, modeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, modeText: { fontFamily: pixelFont, fontSize: 16, letterSpacing: 0.4, color: px.ink }, dexBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B' },

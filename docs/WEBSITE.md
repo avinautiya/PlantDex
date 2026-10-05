@@ -3,6 +3,15 @@
 The same game as the phone app, as a website anyone can open: a pixel home screen at `/`, the game at `/play`.
 Desktop gets a framed game with keyboard shortcuts; phones get it full screen. The native app is unchanged.
 
+## Screen sizes
+
+| Window | Layout |
+|---|---|
+| 1000 px wide and 480 px tall or more (laptops, desktops, iPad landscape) | Desktop: panels on the left, big map or Adventure stage on the right, keyboard shortcuts |
+| 600-999 px (tablets, small windows) | One centred column, up to 560 px wide |
+| Phones | Full screen, like the app |
+| Phone held sideways | A friendly "turn your phone" message |
+
 ## Build and preview
 
 ```bash

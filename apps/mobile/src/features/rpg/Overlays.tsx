@@ -20,6 +20,13 @@ import type { Companion, Difficulty, Fighter, RpgState, Type } from './types';
 export const TYPE_COLOR: Record<Type, string> = { ROOT: '#8C6A3F', LEAF: '#4FA85A', BLOOM: '#D9709A' };
 const hpColor = (r: number) => (r > 0.5 ? '#6BC46A' : r > 0.25 ? '#EBB838' : '#E8684A');
 
+/** Overlay panels stay a readable width (620 px) however wide the stage is, and still fill a phone. */
+export const MAX_PANEL = 620;
+export const gutter = (w: number) => Math.max(6, (w - MAX_PANEL) / 2);
+export function Scrim({ children, style }: { children: React.ReactNode; style?: object }) {
+  const [w, setW] = useState(0);
+  return <View style={[s.scrim, { paddingHorizontal: gutter(w) }, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>{children}</View>;
+}
 export function Btn({ label, onPress, fill, color = '#FFFFFF', flex, disabled, tight }: { label: string; onPress: () => void; fill: string; color?: string; flex?: boolean; disabled?: boolean; /** Narrow tab: less padding, one line. */ tight?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={disabled ? undefined : onPress} style={[flex && { flex: 1 }, disabled && { opacity: 0.4 }]}>
@@ -44,7 +51,7 @@ export function DialogueBox({ name, line, onNext, last }: { name: string; line: 
 export function StarterView({ accent, onPick }: { accent: string; onPick: (id: string, d: Difficulty) => void }) {
   const [diff, setDiff] = useState<Difficulty>('normal');
   return (
-    <View style={s.scrim}>
+    <Scrim>
       <PixelBox padding={8}>
         <Text style={s.title}>Pick your first companion</Text>
         <View style={s.row}>{STARTERS.map((id) => {
@@ -62,7 +69,7 @@ export function StarterView({ accent, onPick }: { accent: string; onPick: (id: s
         <View style={s.row}>{(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => <Btn key={d} flex label={DIFFICULTY[d].label} onPress={() => setDiff(d)} fill={d === diff ? accent : px.creamDeep} color={d === diff ? '#FFFFFF' : px.ink} />)}</View>
         <Text style={s.small}>{diff === 'easy' ? 'Foes are a level weaker and softer.' : diff === 'hard' ? 'Foes are 3 levels stronger and tougher. Plan your team.' : 'Foes match the story. Bring a balanced team.'}</Text>
       </PixelBox>
-    </View>
+    </Scrim>
   );
 }
 
@@ -87,14 +94,14 @@ export function TitleCard({ text, sub, onDone }: { text: string; sub?: string; o
 
 export function ShopView({ stock, dew, accent, onBuy, onClose }: { stock: { item: string; price: number }[]; dew: number; accent: string; onBuy: (item: string, price: number) => void; onClose: () => void }) {
   return (
-    <View style={s.scrim}>
+    <Scrim>
       <PixelBox padding={8}>
         <View style={s.rowBetween}><Text style={s.title}>Dewey&apos;s stall</Text><Text style={s.small}>DEW {dew}</Text></View>
         <View style={s.col}>{stock.map((it) => <Btn key={it.item} label={`${itemName(it.item)} · ${it.price} dew`} onPress={() => onBuy(it.item, it.price)} fill={dew >= it.price ? accent : px.creamDeep} color={dew >= it.price ? '#FFFFFF' : px.ink} disabled={dew < it.price} />)}</View>
         <Text style={s.small}>Seed pack heals half. Nectar heals fully.</Text>
         <View style={{ marginTop: 6 }}><Btn label="CLOSE" onPress={onClose} fill={px.creamDeep} color={px.ink} /></View>
       </PixelBox>
-    </View>
+    </Scrim>
   );
 }
 
@@ -102,7 +109,7 @@ export type BefriendState = { speciesId: string; level: number; options: Kit[]; 
 export function BefriendView({ st, accent, onChoose, onClose }: { st: BefriendState; accent: string; onChoose: (k: Kit) => void; onClose: () => void }) {
   const sp = speciesOf(st.speciesId);
   return (
-    <View style={s.scrim}>
+    <Scrim>
       <PixelBox padding={8}>
         <Text style={s.eyebrow}>A WILD PLANT</Text>
         <View style={s.rowC}>
@@ -117,7 +124,7 @@ export function BefriendView({ st, accent, onChoose, onClose }: { st: BefriendSt
           <View style={{ marginTop: 6 }}><Btn label="CONTINUE" onPress={onClose} fill={accent} /></View>
         </>}
       </PixelBox>
-    </View>
+    </Scrim>
   );
 }
 
@@ -207,8 +214,9 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
   const over = b.phase !== 'choose';
   const full = me.hp >= me.maxHp;
   const foeHit = useHits(foe.uid, foe.hp), allyHit = useHits(me.uid, me.hp);
+  const [bw, setBw] = useState(0);
   return (
-    <ScrollView style={s.battle} contentContainerStyle={{ gap: 6, flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={s.battle} contentContainerStyle={{ gap: 6, flexGrow: 1, paddingHorizontal: gutter(bw) }} showsVerticalScrollIndicator={false} onLayout={(e) => setBw(e.nativeEvent.layout.width)}>
       <Text style={s.eyebrowL}>{ui.region.toUpperCase()}{b.friendly ? ' · FRIENDLY SPAR' : b.boss ? ' · BLIGHT LORD' : ' · BLIGHT'}{ui.recommended ? ` · RECOMMENDED LV ${ui.recommended}` : ''}{b.foes.length > 1 ? ` · FOE ${b.foe + 1}/${b.foes.length}` : ''}</Text>
       <FighterCard f={foe} tag={b.boss ? 'BOSS' : b.friendly ? undefined : 'BLIGHT'} small />
       <Stage foeSprite={foe.speciesId} allySprite={me.speciesId} boss={b.boss} foeHit={foeHit} allyHit={allyHit} foeFainted={foe.hp <= 0} allyFainted={me.hp <= 0} />
@@ -261,7 +269,7 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose, onDuel }:
   const wildflowerQuest = rpg.quests.flowers === 'active';
   const keyItems = Object.keys(ITEMS).filter((id) => ITEMS[id].key && itemCount(rpg, id) > 0);
   return (
-    <View style={s.scrim}>
+    <Scrim>
       <PixelBox padding={8}>
         <View style={[s.row, { gap: 4 }]}>{(['TEAM', 'HERBARIUM', 'QUESTS', 'BAG', 'DUEL'] as MenuTab[]).map((t) => <Btn key={t} flex tight label={t === 'HERBARIUM' ? 'PLANTS' : t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} />)}</View>
         <ScrollView style={{ maxHeight: 360, marginTop: 6 }} showsVerticalScrollIndicator={false}>
@@ -326,7 +334,7 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose, onDuel }:
         <View style={s.rowC}>{REGION_ORDER.map((id) => { const dn = rpg.restored.includes(id); return <View key={id} style={{ opacity: dn ? 1 : 0.35 }}><PlantSprite species={speciesOf(REGIONS[id].guardian)} size={36} silhouette={!dn} silhouetteColor="#173024" /></View>; })}</View>
         <View style={{ marginTop: 8 }}><Btn label="CLOSE" onPress={onClose} fill={accent} /></View>
       </PixelBox>
-    </View>
+    </Scrim>
   );
 }
 

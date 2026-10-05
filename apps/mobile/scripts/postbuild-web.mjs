@@ -6,6 +6,8 @@ const description = 'Explore your real neighbourhood, find real plants, befriend
 const site = (process.env.SITE_URL ?? '').replace(/\/$/, '');
 const tags = [
   `<title>${title}</title>`,
+  '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+  '<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PlantDex"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
   `<meta name="description" content="${description}">`,
   '<meta name="theme-color" content="#1F3A2B">',
   `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}">`,
@@ -14,7 +16,7 @@ const tags = [
 ].join('\n');
 
 let html = readFileSync('dist/index.html', 'utf8');
-html = html.replace(/<title>[^<]*<\/title>/, '').replace(/<meta name="(description|theme-color)"[^>]*>\n?/g, '').replace('</head>', `${tags}\n</head>`);
+html = html.replace(/<title>[^<]*<\/title>/, '').replace(/<meta name="(description|theme-color|viewport)"[^>]*>\n?/g, '').replace('</head>', `${tags}\n</head>`);
 writeFileSync('dist/index.html', html);
 // Static hosts that cannot rewrite: serve the app for any path (GitHub Pages) or rewrite (Netlify/Cloudflare Pages)
 copyFileSync('dist/index.html', 'dist/404.html');

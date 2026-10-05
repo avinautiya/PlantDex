@@ -151,12 +151,16 @@ type Props = {
   marker: { x: number; y: number } | null;
   /** Trainer currently shouting "!" at the player. */
   alert?: string | null;
+  /** Draw everything bigger (desktop). Pixel art is scaled with nearest-neighbour, so it stays crisp. */
+  scale?: number;
   /** Unopened chests and key objects that should sparkle. */
   treasure?: { x: number; y: number }[];
   pops?: Pop[];
+  /** Space the HUD (top) and the on-screen controls (bottom) cover; the camera keeps the player clear of it. */
+  insets?: { top: number; bottom: number };
 };
 
-export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, restored, show, spawns, pickups, marker, alert, treasure = [], pops = [] }: Props) {
+export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, restored, show, spawns, pickups, marker, alert, treasure = [], pops = [], scale = 1, insets = { top: PAD_TOP, bottom: PAD_BOTTOM } }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const px = useSharedValue(x * TILE), py = useSharedValue(y * TILE);
   const lastSnap = useRef(snapKey);
@@ -180,18 +184,18 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
   }, [moving]);
 
   const cam = useAnimatedStyle(() => {
-    const cx = mw <= size.w ? (size.w - mw) / 2 : Math.min(0, Math.max(size.w - mw, size.w / 2 - (px.value + TILE / 2)));
-    // the HUD covers the top and the controls the bottom, so the camera may slide past the map edge by that much
-    const free = size.h - PAD_TOP - PAD_BOTTOM;
-    // small rooms sit centred in the space between HUD and controls; big maps follow the player
-    const cy = mh <= free ? PAD_TOP + (free - mh) / 2 : Math.min(PAD_TOP, Math.max(size.h - mh - PAD_BOTTOM, size.h / 2 - (py.value + TILE / 2)));
-    return { transform: [{ translateX: cx }, { translateY: cy }] };
+    const sw = mw * scale, sh = mh * scale;
+    const cx = sw <= size.w ? (size.w - sw) / 2 : Math.min(0, Math.max(size.w - sw, size.w / 2 - (px.value + TILE / 2) * scale));
+    const free = size.h - insets.top - insets.bottom;
+    // small rooms sit centred between the HUD and the controls; big maps follow the player
+    const cy = sh <= free ? insets.top + (free - sh) / 2 : Math.min(insets.top, Math.max(size.h - sh - insets.bottom, size.h / 2 - (py.value + TILE / 2) * scale));
+    return { transform: [{ translateX: cx }, { translateY: cy }, { scale }] };
   });
   const me = useAnimatedStyle(() => ({ transform: [{ translateX: px.value }, { translateY: py.value }] }));
 
   return (
     <View style={styles.view} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-      <Animated.View style={[{ width: mw, height: mh }, cam]}>
+      <Animated.View style={[{ width: mw, height: mh, transformOrigin: '0 0' } as object, cam]}>
         <MapSvg map={map} opened={opened} openedKey={openedKey} mood={mood} />
         {visibleEntities(map, show).map((e, idx) => {
           if (e.kind === 'boss') {

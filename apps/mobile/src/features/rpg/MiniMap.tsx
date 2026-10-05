@@ -5,7 +5,7 @@ import { PixelBox } from '../../components/PixelBox';
 import { crispSvg, pixelFont, pixelFontRegular, px } from '../../design/pixel';
 import { tileAt, type GameMap } from './maps';
 import type { Step } from './objective';
-import { Btn } from './Overlays';
+import { Btn, Scrim } from './Overlays';
 
 /** Flat colour per tile so the whole map reads at a glance. */
 const TILE_COLOR: Record<string, string> = {
@@ -34,7 +34,7 @@ export function MiniMap({ map, opened, dots, checklist, accent, onClose }: { map
     return out;
   }, [map, opened]);
   return (
-    <View style={s.scrim}>
+    <Scrim style={s.mapScrim}>
       <PixelBox padding={8}>
         <ScrollView style={{ maxHeight: 620 }} showsVerticalScrollIndicator={false}>
           <Text style={s.title}>{map.name}</Text>
@@ -64,12 +64,12 @@ export function MiniMap({ map, opened, dots, checklist, accent, onClose }: { map
         </ScrollView>
         <View style={{ marginTop: 8 }}><Btn label="CLOSE MAP" onPress={onClose} fill={accent} /></View>
       </PixelBox>
-    </View>
+    </Scrim>
   );
 }
 
 const s = StyleSheet.create({
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,27,19,0.82)', justifyContent: 'center', padding: 6, zIndex: 12 },
+  mapScrim: { backgroundColor: 'rgba(14,27,19,0.82)', zIndex: 12 },
   title: { fontFamily: pixelFont, fontSize: 18, color: px.ink, textAlign: 'center' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 8 },
   key: { flexDirection: 'row', alignItems: 'center', gap: 4 }, swatch: { width: 12, height: 12, borderWidth: 2, borderColor: px.ink }, keyText: { fontFamily: pixelFont, fontSize: 12, color: px.ink },

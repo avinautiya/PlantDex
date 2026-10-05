@@ -51,10 +51,12 @@ function loadImageData(uri: string): Promise<ImageData> {
   });
 }
 
-export function MapWorld({ motion }: { motion: PlayerMotion }) {
+/** `pad` keeps the player in the visible gap between overlays; `compact` is the desktop stage, which has no overlays on top. */
+export function MapWorld({ motion, pad = MAP_PAD, compact = false }: { motion: PlayerMotion; pad?: { top: number; bottom: number }; compact?: boolean }) {
   const host = useRef<View>(null);
   const mapRef = useRef<MapLibre.Map | null>(null);
   const { grid, selectedId, selected, select, selectHotspot } = useMapScene();
+  const padRef = useRef(pad);
   const live = useRef({ grid, selectedId, select, selectHotspot });
   useEffect(() => { live.current = { grid, selectedId, select, selectHotspot }; });
 
@@ -74,7 +76,7 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
         attributionControl: { compact: true },
       });
       mapRef.current = map;
-      map.setPadding({ top: MAP_PAD.top, bottom: MAP_PAD.bottom, left: 0, right: 0 });
+      map.setPadding({ top: padRef.current.top, bottom: padRef.current.bottom, left: 0, right: 0 });
       (window as any).__plantdexMap = map; // dev-preview hook for visual checks
       map.touchZoomRotate.disableRotation();
       const supply = (name: string) => { const data = images.get(name); if (data && !map.hasImage(name)) map.addImage(name, data, { pixelRatio: PATTERN_SCALE }); };
@@ -120,11 +122,13 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
     selectionLayers(selectedId).forEach((l) => { if (l.filter) map.setFilter(l.id, l.filter); });
   }, [selectedId]);
 
+  const padTop = pad.top, padBottom = pad.bottom;
+  useEffect(() => { padRef.current = { top: padTop, bottom: padBottom }; mapRef.current?.easeTo({ padding: { top: padTop, bottom: padBottom, left: 0, right: 0 }, duration: 0 }); }, [padTop, padBottom]);
   useEffect(() => { mapRef.current?.easeTo({ center: motion.coordinate, duration: 900 }); }, [motion.coordinate]);
 
   return <View style={styles.world}>
     <View ref={host} style={styles.host} />
-    <HexReadout cell={selected} />
+    <HexReadout cell={selected} top={compact ? 16 : undefined} />
   </View>;
 }
 

@@ -19,7 +19,7 @@ import { checklist, guide } from './objective';
 import { DOT, MiniMap, type Dot } from './MiniMap';
 import { makeSpawns, stepSpawns, type Spawn } from './spawns';
 import { QUESTS } from './quests';
-import { BattleView, BefriendView, Btn, ChoiceBox, DialogueBox, MenuView, ShopView, StarterView, TitleCard, type BattleUi, type BefriendState } from './Overlays';
+import { Scrim, BattleView, BefriendView, Btn, ChoiceBox, DialogueBox, MenuView, ShopView, StarterView, TitleCard, type BattleUi, type BefriendState } from './Overlays';
 import { advance, afterBattle, choose, evalCond, newRun, type BattleCmd, type Cmd, type Run } from './script';
 import { START_POS, applyBattle, befriend, blackout, chooseStarter, giveItem, openTile, ownedSet, setFlag, setParty, spendDew } from './state';
 import { LORE, PROLOGUE } from './story';
@@ -43,7 +43,7 @@ const STEPS4: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const SEARCHABLE: Record<string, string> = { B: 'bush', Y: 'hay bale', L: 'log' };
 const objective = (s: RpgState) => QUESTS.vault.objectives.find((o) => evalCond(o.when, s))?.text ?? '';
 
-export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId: AvatarId }) {
+export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }: { accent: string; avatarId: AvatarId; scale?: number; controls?: boolean }) {
   const { rpg, setRpg } = useGame();
   const sref = useRef<RpgState>(rpg);
   const runRef = useRef<Run | null>(null);
@@ -461,7 +461,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
 
   return (
     <View style={styles.root}>
-      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={opened} restored={rpg.restored} show={show} alert={alert} treasure={treasure} pops={pops} spawns={spawns} pickups={pickups} marker={g ? { x: g.x, y: g.y } : null} />
+      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={opened} restored={rpg.restored} show={show} alert={alert} scale={scale} insets={{ top: 100, bottom: controls ? 180 : 24 }} treasure={treasure} pops={pops} spawns={spawns} pickups={pickups} marker={g ? { x: g.x, y: g.y } : null} />
 
       {ui.k !== 'title' && (
         <View style={styles.hud} pointerEvents="box-none">
@@ -496,7 +496,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
       {ui.k === 'explore' && (toast || focus) ? (
         <View style={styles.focus} pointerEvents="none"><PixelBox t={2} depth={1} padding={4} fill={toast ? '#FFF3D2' : px.cream}><Text style={styles.hudSub}>{toast || `A: ${focus}`}</Text></PixelBox></View>
       ) : null}
-      {ui.k === 'explore' && (
+      {ui.k === 'explore' && controls && (
         <View style={[styles.controls, { opacity: 0.88 }]} pointerEvents="box-none">
           <DPad onMove={onMove} />
           <ActionButton label="A" onPress={onAct} fill={accent} />
@@ -512,7 +512,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
       {ui.k === 'menu' && <MenuView rpg={rpg} accent={accent} tab={ui.tab} onTab={(tab) => setUi({ k: 'menu', tab })} onToggle={(uid) => commit((s) => setParty(s, s.party.includes(uid) ? s.party.filter((x) => x !== uid) : [...s.party, uid]))} onClose={() => setUi({ k: 'explore' })} onDuel={(code) => { const foes = decodeDuel(code); if (!foes) return; setUi({ k: 'explore' }); beginBattle({ c: 'battle', name: 'Friend duel', foes, friendly: true, trainerId: `duel:${code}` }); }} />}
       {ui.k === 'map' && <MiniMap map={map} opened={opened} dots={dots} checklist={checklist(rpg)} accent={accent} onClose={() => setUi({ k: 'explore' })} />}
       {ui.k === 'end' && (
-        <View style={styles.scrim}>
+        <Scrim style={{ zIndex: 10 }}>
           <PixelBox padding={10}>
             <Text style={styles.finale}>THE END</Text>
             <Text style={styles.hudSub}>Greenwood is restored.</Text>
@@ -520,7 +520,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
             <Text style={styles.hudSub}>{rpg.saved.map((id) => speciesOf(id).common).join(' · ')}</Text>
             <View style={{ marginTop: 8 }}><Btn label="KEEP EXPLORING" onPress={() => setUi({ k: 'explore' })} fill={accent} /></View>
           </PixelBox>
-        </View>
+        </Scrim>
       )}
       <Text style={styles.hidden}>{itemName('seed')}</Text>
     </View>
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
   hud: { position: 'absolute', top: 4, left: 4, right: 4, flexDirection: 'row', alignItems: 'flex-start' },
   hudTitle: { fontFamily: pixelFont, fontSize: 16, color: px.ink }, hudSub: { fontFamily: pixelFontRegular, fontSize: 14, letterSpacing: 0.3, color: px.ink },
   controls: { position: 'absolute', left: 6, right: 6, bottom: 6, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  dialogue: { position: 'absolute', left: 6, right: 6, bottom: 6 },
+  dialogue: { position: 'absolute', left: 6, right: 6, bottom: 6, maxWidth: 680, marginHorizontal: 'auto' as unknown as number, width: '100%' },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,27,19,0.8)', justifyContent: 'center', padding: 6, zIndex: 10 },
   finale: { fontFamily: pixelFont, fontSize: 26, color: px.ink, textAlign: 'center', marginBottom: 4 }, row: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 8 },
   hidden: { position: 'absolute', width: 1, height: 1, opacity: 0 },

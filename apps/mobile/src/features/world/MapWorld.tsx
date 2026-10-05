@@ -32,7 +32,7 @@ function AnimatedHexLayers() {
   return <>{animatedHexLayers(tick).map((s) => <SpecLayer key={s.id} spec={s} />)}</>;
 }
 
-export function MapWorld({ motion }: { motion: PlayerMotion }) {
+export function MapWorld({ motion, pad = MAP_PAD, compact = false }: { motion: PlayerMotion; pad?: { top: number; bottom: number }; compact?: boolean }) {
   const { grid, selectedId, selected, select, selectHotspot } = useMapScene();
   const spots = useMemo(() => hotspotLayers(), []);
   useEffect(() => { if (mapboxToken) Mapbox.setAccessToken(mapboxToken); }, []);
@@ -46,7 +46,7 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
   return <View style={StyleSheet.absoluteFill}>
     <MapView style={StyleSheet.absoluteFill} styleJSON={baseStyleJSON} logoEnabled={false} compassEnabled={false} scaleBarEnabled={false} rotateEnabled={false} pitchEnabled={false}>
       <Images images={patternImages as any} />
-      <Camera centerCoordinate={camera} padding={{ paddingTop: MAP_PAD.top, paddingBottom: MAP_PAD.bottom, paddingLeft: 0, paddingRight: 0 }} zoomLevel={16.1} minZoomLevel={14} maxZoomLevel={18.5} animationMode="flyTo" animationDuration={900} />
+      <Camera centerCoordinate={camera} padding={{ paddingTop: pad.top, paddingBottom: pad.bottom, paddingLeft: 0, paddingRight: 0 }} zoomLevel={16.1} minZoomLevel={14} maxZoomLevel={18.5} animationMode="flyTo" animationDuration={900} />
       <ShapeSource id={HEX_SOURCE} shape={grid.cells} onPress={pick}>
         <>
           {lower.map((s) => <SpecLayer key={s.id} spec={s} />)}
@@ -60,7 +60,7 @@ export function MapWorld({ motion }: { motion: PlayerMotion }) {
         <>{spots.map((s) => <SpecLayer key={s.id} spec={s} />)}</>
       </ShapeSource>
     </MapView>
-    <HexReadout cell={selected} />
+    <HexReadout cell={selected} top={compact ? 16 : undefined} />
   </View>;
 }
 

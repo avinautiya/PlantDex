@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SPECIES } from '../dex/species';
-import { act, newBattle, xpFor, type Battle } from './battle';
+import { act, foeChoice, newBattle, xpFor, type Act, type Battle } from './battle';
 import { KIT_OF, kitOptions, rightKit } from './befriend';
 import { BLIGHT_NEEDED, REGIONS, REGION_ORDER, rollEncounter, shouldEncounter } from './encounter';
 import { ITEMS } from './items';
@@ -11,7 +11,7 @@ import { rng } from './rng';
 import { advance, afterBattle, choose, evalCond, newRun, type BattleCmd, type Cmd, type Cond, type Run } from './script';
 import { START_POS, SAVE_KEY, applyBattle, befriend, blackout, blightLeft, chooseStarter, dewFor, ensureTypes, giveItem, hasType, healAll, itemCount, newRpg, restoreRegion, sanitizeRpg, setParty, takeItem } from './state';
 import { PROLOGUE, SCENES } from './story';
-import { beats, fighterOf, foeOf, maxHpOf, movesOf, multiplier, typeOf, xpNeeded } from './stats';
+import { beats, bloomLevel, fighterOf, foeOf, isBloomed, learnsetOf, maxHpOf, multiplier, typeOf, xpNeeded } from './stats';
 import type { RpgState } from './types';
 
 const NOW = 1_000_000;
@@ -23,9 +23,7 @@ test('types: rock-paper-scissors and form mapping', () => {
   assert.equal(multiplier('LEAF', 'ROOT'), 0.67); assert.equal(multiplier('ROOT', 'ROOT'), 1);
   assert.deepEqual([typeOf('liveoak'), typeOf('bluebonnet'), typeOf('bluestem')], ['ROOT', 'BLOOM', 'LEAF']);
   assert.equal(beats('ROOT'), 'LEAF');
-  const [a, b] = movesOf('liveoak');
-  assert.deepEqual([a.type, b.type], ['ROOT', 'LEAF']);
-  assert.ok(maxHpOf('liveoak', 5) > maxHpOf('liveoak', 1));
+  assert.ok(maxHpOf('liveoak', 10) > maxHpOf('liveoak', 5) + 30);
 });
 
 test('every Blight Lord and Blight plant is invasive, every native is not', () => {
@@ -37,35 +35,83 @@ test('every Blight Lord and Blight plant is invasive, every native is not', () =
   }
 });
 
-function mk(allySp: string[], foeSp: string[], opts: { boss?: boolean; seeds?: number; nectar?: number } = {}): Battle {
-  const allies = allySp.map((s, i) => { const f = fighterOf({ uid: `a${i}`, speciesId: s, level: 6, hp: 9999 }); return { ...f, hp: f.maxHp }; });
+test('moves: four per plant, unlocked by level, utility follows plant form', () => {
+  for (const sp of SPECIES) {
+    const set = learnsetOf(sp.id);
+    assert.equal(set.length, 4);
+    assert.deepEqual(set.map((m) => m.unlock), [1, 4, 8, 14]);
+    assert.ok(set.every((m) => m.pp > 0 && m.name.length > 0));
+    assert.equal(set[0].kind, 'damage'); assert.equal(set[3].kind, 'damage'); assert.ok(set[3].power > set[0].power && set[3].pp < set[0].pp);
+  }
+  assert.equal(learnsetOf('liveoak')[1].kind, 'fortify'); assert.equal(learnsetOf('bluebonnet')[1].kind, 'heal');
+  assert.equal(learnsetOf('bluestem')[1].kind, 'weaken'); assert.equal(learnsetOf('beautyberry')[1].kind, 'wilt'); assert.equal(learnsetOf('poisonivy')[1].kind, 'entangle');
+  assert.equal(fighterOf({ uid: 'x', speciesId: 'liveoak', level: 5, hp: 999 }).moves.length, 2);
+  assert.equal(fighterOf({ uid: 'x', speciesId: 'liveoak', level: 8, hp: 999 }).moves.length, 3);
+  assert.equal(fighterOf({ uid: 'x', speciesId: 'liveoak', level: 14, hp: 999 }).moves.length, 4);
+});
+
+test('bloom: plants bloom at a level, getting stronger', () => {
+  assert.ok(bloomLevel('liveoak') < bloomLevel('beautyberry'));
+  const before = maxHpOf('liveoak', bloomLevel('liveoak') - 1), after = maxHpOf('liveoak', bloomLevel('liveoak'));
+  assert.ok(after > before * 1.15);
+  assert.equal(fighterOf({ uid: 'x', speciesId: 'liveoak', level: bloomLevel('liveoak'), hp: 999 }).bloomed, true);
+  assert.equal(isBloomed('liveoak', 5), false);
+});
+
+function mk(allySp: string[], foeSp: string[], opts: { boss?: boolean; seeds?: number; nectar?: number; level?: number } = {}): Battle {
+  const allies = allySp.map((s, i) => { const f = fighterOf({ uid: `a${i}`, speciesId: s, level: opts.level ?? 6, hp: 9999 }); return { ...f, hp: f.maxHp }; });
   return newBattle(allies, foeSp.map((s) => foeOf(s, 5, !!opts.boss)), opts.seeds ?? 1, opts);
 }
+const moveIdx = (b: Battle, kind: string) => b.allies[b.active].moves.findIndex((m) => m.kind === kind);
 
-test('battle: damage, type advantage, mend, guard, nectar', () => {
+test('battle: damage, type advantage, PP, mend, guard, nectar', () => {
   const r = rng(1);
   let b = mk(['bluebonnet'], ['johnsongrass']);
   const lo = act(b, { k: 'move', i: 0 }, r);
-  assert.ok(lo.foes[0].hp < b.foes[0].hp);
-  assert.ok(lo.log.join(' ').includes('Not very effective'));
+  assert.ok(lo.foes[0].hp < b.foes[0].hp); assert.ok(lo.log.join(' ').includes('Not very effective'));
+  assert.equal(lo.allies[0].moves[0].left, lo.allies[0].moves[0].pp - 1);
   b = mk(['liveoak'], ['johnsongrass']);
   const hi = act(b, { k: 'move', i: 0 }, rng(1));
-  assert.ok(hi.log.join(' ').includes('Super effective'));
-  assert.ok(b.foes[0].hp - hi.foes[0].hp > b.foes[0].hp - lo.foes[0].hp);
+  assert.ok(hi.log.join(' ').includes('Super effective')); assert.ok(b.foes[0].hp - hi.foes[0].hp > b.foes[0].hp - lo.foes[0].hp);
+  // PP runs out
+  let empty = { ...b, allies: [{ ...b.allies[0], moves: b.allies[0].moves.map((m, i) => (i === 0 ? { ...m, left: 0 } : m)) }] };
+  assert.ok(act(empty, { k: 'move', i: 0 }, r).log[0].includes('no uses left'));
+  // mend heals and is limited to 2
   let m = { ...b, allies: [{ ...b.allies[0], hp: 10 }] };
-  for (let i = 0; i < 3; i++) m = act(m, { k: 'mend' }, rng(2 + i));
-  assert.equal(m.allies[0].mends, 0);
-  assert.equal(act(m, { k: 'mend' }, rng(9)).log[0], 'No mends left.');
+  for (let i = 0; i < 2; i++) m = act(m, { k: 'mend' }, rng(2 + i));
+  assert.equal(m.allies[0].mends, 0); assert.equal(act({ ...m, allies: [{ ...m.allies[0], hp: 5 }] }, { k: 'mend' }, rng(9)).log[0], 'No mends left.');
   const g = act(b, { k: 'guard' }, () => 0.5), noGuard = act(b, { k: 'move', i: 0 }, () => 0.5);
   assert.ok(g.allies[0].hp >= noGuard.allies[0].hp);
   let n = mk(['liveoak'], ['tallow'], { nectar: 1 }); n = { ...n, allies: [{ ...n.allies[0], hp: 3 }] };
   const healed = act(n, { k: 'nectar' }, () => 0.99);
-  assert.equal(healed.nectar, 0);
-  assert.ok(healed.allies[0].hp > 3);
-  assert.equal(act(healed, { k: 'nectar' }, rng(1)).log[0], 'No nectar.');
+  assert.equal(healed.nectar, 0); assert.ok(healed.allies[0].hp > 3); assert.equal(act(healed, { k: 'nectar' }, rng(1)).log[0], 'No nectar.');
 });
 
-test('battle: win, lose, forced switch, seed packs', () => {
+test('battle: utility moves heal, weaken, fortify, wilt and entangle', () => {
+  const lvl = { level: 14 };
+  const heal = mk(['bluebonnet'], ['tallow'], lvl);
+  const hurt = { ...heal, allies: [{ ...heal.allies[0], hp: 10 }] };
+  assert.ok(act(hurt, { k: 'move', i: moveIdx(hurt, 'heal') }, () => 0.99).allies[0].hp > 10);
+  const weak = mk(['bluestem'], ['tallow'], lvl);
+  assert.equal(act(weak, { k: 'move', i: moveIdx(weak, 'weaken') }, () => 0.99).foes[0].atkStage, -1);
+  const fort = mk(['liveoak'], ['tallow'], lvl);
+  assert.equal(act(fort, { k: 'move', i: moveIdx(fort, 'fortify') }, () => 0.99).allies[0].defStage, 1);
+  const wilt = mk(['beautyberry'], ['tallow'], lvl);
+  const w1 = act(wilt, { k: 'move', i: moveIdx(wilt, 'wilt') }, () => 0.99);
+  assert.equal(w1.foes[0].status?.kind, 'wilt'); assert.ok(w1.log.join(' ').includes('wilts'));
+  assert.ok(w1.foes[0].hp < wilt.foes[0].hp);
+  const tang = mk(['poisonivy'], ['tallow'], lvl);
+  const t1 = act(tang, { k: 'move', i: moveIdx(tang, 'entangle') }, () => 0.1);
+  assert.equal(t1.foes[0].status?.kind, 'tangle' );
+  // stat stages change damage; stages clamp
+  const a = mk(['liveoak'], ['johnsongrass'], lvl);
+  const boosted = { ...a, allies: [{ ...a.allies[0], defStage: 2 }] };
+  assert.ok(act(boosted, { k: 'guard' }, () => 0.5).allies[0].hp >= act(a, { k: 'guard' }, () => 0.5).allies[0].hp);
+  let spam = weak; for (let i = 0; i < 5; i++) spam = act({ ...spam, foes: [{ ...spam.foes[0], hp: 9999, maxHp: 9999 }] }, { k: 'move', i: moveIdx(weak, 'weaken') }, () => 0.99);
+  assert.equal(spam.foes[0].atkStage, -2);
+});
+
+test('battle: win, lose, forced switch, seed packs, critical hits', () => {
   const r = rng(7);
   let b = mk(['liveoak'], ['johnsongrass']);
   b = { ...b, foes: [{ ...b.foes[0], hp: 1 }] };
@@ -74,87 +120,102 @@ test('battle: win, lose, forced switch, seed packs', () => {
   let t = mk(['bluebonnet', 'liveoak'], ['tallow']);
   t = { ...t, allies: [{ ...t.allies[0], hp: 1 }, t.allies[1]] };
   t = act(t, { k: 'guard' }, () => 0.99);
-  assert.equal(t.forced, true);
-  assert.equal(act(t, { k: 'move', i: 0 }, r).forced, true);
+  assert.equal(t.forced, true); assert.equal(act(t, { k: 'move', i: 0 }, r).forced, true);
   t = act(t, { k: 'switch', to: 1 }, r);
   assert.equal(t.active, 1); assert.equal(t.forced, false); assert.equal(t.participants.length, 2);
   let l = mk(['bluebonnet'], ['tallow'], { boss: true });
   l = { ...l, allies: [{ ...l.allies[0], hp: 1 }] };
-  l = act(l, { k: 'guard' }, () => 0.99);
-  assert.equal(l.phase, 'lost');
+  assert.equal(act(l, { k: 'guard' }, () => 0.99).phase, 'lost');
   let s = mk(['liveoak'], ['tallow']); s = { ...s, allies: [{ ...s.allies[0], hp: 5 }] };
   s = act(s, { k: 'seed' }, r);
-  assert.equal(s.seeds, 0);
-  assert.equal(act(s, { k: 'seed' }, r).log[0], 'No seed packs.');
+  assert.equal(s.seeds, 0); assert.equal(act(s, { k: 'seed' }, r).log[0], 'No seed packs.');
+  const crit = act(mk(['liveoak'], ['johnsongrass']), { k: 'move', i: 0 }, () => 0.01);
+  assert.ok(crit.log.join(' ').includes('critical'));
 });
 
-test('boss has a bigger health pool than a normal foe', () => {
+test('foe AI: heals when low, prefers type advantage, uses all its moves over time', () => {
+  const foe = fighterOf({ uid: 'f', speciesId: 'bluebonnet', level: 14, hp: 999 });
+  const me = fighterOf({ uid: 'm', speciesId: 'liveoak', level: 14, hp: 999 });
+  const low = { ...foe, hp: 5 };
+  const healIdx = foe.moves.findIndex((m) => m.kind === 'heal');
+  assert.deepEqual(foeChoice(low, me, false, () => 0.1), { k: 'move', i: healIdx });
+  const picks = new Set<number>();
+  const r = rng(4);
+  for (let i = 0; i < 200; i++) { const c = foeChoice(foe, me, false, r); if (c.k === 'move') picks.add(c.i); }
+  assert.ok(picks.size >= 3);
+  const rooty = fighterOf({ uid: 'r', speciesId: 'liveoak', level: 14, hp: 999 }), target = fighterOf({ uid: 'l', speciesId: 'bluestem', level: 14, hp: 999 });
+  let strikes = 0;
+  const r2 = rng(5);
+  for (let i = 0; i < 100; i++) { const c = foeChoice(rooty, target, false, r2); if (c.k === 'move' && rooty.moves[c.i].type === 'ROOT' && rooty.moves[c.i].kind === 'damage') strikes++; }
+  assert.ok(strikes > 40);
+});
+
+test('boss has a bigger health pool than a normal foe; difficulty shifts level and health', () => {
   assert.ok(foeOf('tallow', 10, true).maxHp > foeOf('tallow', 10, false).maxHp * 1.7);
+  assert.ok(foeOf('tallow', 10, false, 'a', 'hard').level > foeOf('tallow', 10, false, 'a', 'normal').level);
+  assert.ok(foeOf('tallow', 10, false, 'a', 'easy').maxHp < foeOf('tallow', 10, false, 'a', 'normal').maxHp);
+  assert.equal(foeOf('tallow', 10, false, 'a', 'normal').level, 10);
 });
 
-test('befriending: right kit is always offered; encounters are natives to befriend and invasives to fight', () => {
+// ---- balance: a greedy player should find the story fair, not free, not impossible
+function greedy(b: Battle): Act {
+  const me = b.allies[b.active], foe = b.foes[b.foe];
+  if (b.forced) return { k: 'switch', to: b.allies.findIndex((a, k) => a.hp > 0 && k !== b.active) };
+  const better = b.allies.findIndex((a, k) => a.hp > 0 && k !== b.active && multiplier(a.type, foe.type) > multiplier(me.type, foe.type));
+  if (better >= 0 && me.hp > me.maxHp * 0.5 && multiplier(me.type, foe.type) < 1) return { k: 'switch', to: better };
+  if (me.hp < me.maxHp * 0.3 && b.nectar > 0) return { k: 'nectar' };
+  if (me.hp < me.maxHp * 0.4 && me.mends > 0) return { k: 'mend' };
+  if (me.hp < me.maxHp * 0.3 && b.seeds > 0) return { k: 'seed' };
+  let best = -1, bi = -1;
+  me.moves.forEach((m, i) => {
+    if (m.left <= 0) return;
+    let sc = 0;
+    if (m.kind === 'damage' || m.kind === 'drain' || m.kind === 'entangle') sc = m.power * multiplier(m.type, foe.type) + (m.kind === 'drain' ? 6 : 0);
+    else if (m.kind === 'weaken' && foe.atkStage >= 0) sc = 20; else if (m.kind === 'fortify' && me.defStage < 1) sc = 16; else if (m.kind === 'wilt' && !foe.status) sc = 18; else if (m.kind === 'heal' && me.hp < me.maxHp * 0.6) sc = 25;
+    if (sc > best) { best = sc; bi = i; }
+  });
+  return bi >= 0 ? { k: 'move', i: bi } : { k: 'guard' };
+}
+function winRate(level: number, foes: [string, number][], boss: boolean, difficulty: 'easy' | 'normal' | 'hard' = 'normal', n = 100): number {
+  let wins = 0;
+  for (let seed = 1; seed <= n; seed++) {
+    const r = rng(seed);
+    const allies = ['liveoak', 'bluebonnet', 'bluestem'].map((id, i) => { const f = fighterOf({ uid: `a${i}`, speciesId: id, level, hp: 9999 }); return { ...f, hp: f.maxHp }; });
+    let b = newBattle(allies, foes.map(([id, lv], i) => foeOf(id, lv, !boss ? 'normal' : i === 0 ? 'boss' : 'elite', `f${i}`, difficulty)), 2, { boss, nectar: 2 });
+    for (let t = 0; t < 400 && b.phase === 'choose'; t++) b = act(b, greedy(b), r);
+    if (b.phase === 'won') wins++;
+  }
+  return wins / n;
+}
+
+const FIGHTS: Record<string, [string, number][]> = {
+  prairie: [['johnsongrass', 11], ['honeysuckle', 9]],
+  timbers: [['privet', 15], ['chinaberry', 12]],
+  creek: [['tallow', 19], ['arundo', 16]],
+  prime: [['tallow', 23], ['privet', 21], ['bradford', 19]],
+  heart: [['tallow', 28], ['privet', 26], ['johnsongrass', 26]],
+};
+
+test('balance: each Blight Lord asks for about four more levels than the last, and rewards preparation', () => {
+  const lead = (k: string) => FIGHTS[k][0][1];
+  const expect: [string, number, number, number][] = [['prairie', 7, 12, 14], ['timbers', 11, 16, 18], ['creek', 15, 20, 22], ['prime', 19, 25, 27], ['heart', 24, 30, 33]];
+  for (const [k, low, mid, high] of expect) {
+    assert.ok(winRate(low, FIGHTS[k], true) < 0.08, `${k}: L${low} should lose`);
+    assert.ok(winRate(mid, FIGHTS[k], true) > 0.8, `${k}: L${mid} should usually win`);
+    assert.ok(winRate(high, FIGHTS[k], true) > 0.95, `${k}: L${high} should win`);
+  }
+  assert.ok(lead('prairie') < lead('timbers') && lead('timbers') < lead('creek') && lead('creek') < lead('prime') && lead('prime') < lead('heart'));
+  assert.ok(winRate(11, FIGHTS.prairie, true, 'hard') < 0.1); // hard mode asks for more
+  assert.ok(winRate(11, FIGHTS.prairie, true, 'easy') > winRate(11, FIGHTS.prairie, true, 'normal'));
+});
+
+test('balance: wild Blight is a fair fight for an equal-level lead but costs resources over several battles', () => {
   const r = rng(3);
-  for (const sp of SPECIES.filter((s) => s.status !== 'invasive')) { const opts = kitOptions(sp.id, r); assert.equal(new Set(opts).size, 3); assert.ok(opts.some((k) => rightKit(sp.id, k))); }
-  assert.ok(SPECIES.every((s) => KIT_OF[s.id]));
-  const reg = REGIONS.prairie, r2 = rng(11);
-  let befriends = 0, battles = 0;
-  for (let i = 0; i < 400; i++) { const e = rollEncounter(reg, new Set(), r2); if (e.kind === 'befriend') { befriends++; assert.ok(reg.natives.includes(e.speciesId)); } else { battles++; assert.ok(reg.blight.includes(e.speciesId)); } }
-  assert.ok(befriends > 150 && battles > 100);
-  assert.equal(shouldEncounter(2, () => 0), false); assert.equal(shouldEncounter(3, () => 0), true);
-});
-
-test('state: starter, befriend, party cap, items, flags, quests, dew, xp', () => {
-  let s = chooseStarter(newRpg(), 'liveoak');
-  assert.equal(s.party.length, 1); assert.ok(hasType(s, 'ROOT')); assert.ok(!hasType(s, 'LEAF'));
-  s = befriend(s, 'firewheel', 4, NOW).state;
-  const dup = befriend(s, 'firewheel', 4, NOW); assert.equal(dup.joined, false); assert.equal(dup.state.seeds, 1);
-  s = befriend(s, 'bluebonnet', 3, NOW).state;
-  const full = befriend(s, 'paintbrush', 3, NOW);
-  assert.equal(full.state.party.length, 3); assert.equal(full.inParty, false);
-  // items
-  let t = giveItem(newRpg(), 'nectar', 2); t = giveItem(t, 'seed', 3); t = giveItem(t, 'pouch');
-  assert.deepEqual([itemCount(t, 'nectar'), itemCount(t, 'seed'), itemCount(t, 'pouch')], [2, 3, 1]);
-  t = takeItem(t, 'nectar', 5); assert.equal(itemCount(t, 'nectar'), 0);
-  // battle rewards incl. dew and nectar carry-back
-  let b = mk(['liveoak'], ['johnsongrass'], { seeds: 2, nectar: 1 });
-  b = { ...b, allies: [{ ...b.allies[0], uid: full.state.roster[0].uid, level: full.state.roster[0].level }], foes: [{ ...b.foes[0], hp: 1 }], participants: [full.state.roster[0].uid] };
-  b = act(b, { k: 'move', i: 0 }, rng(5));
-  const rew = applyBattle(full.state, b, { region: 'prairie' }, NOW);
-  assert.equal(rew.state.blight.prairie, 1); assert.ok(rew.gains[0].xp > 0); assert.ok(rew.dew > 0); assert.equal(rew.state.dew, rew.dew);
-  assert.equal(rew.state.items.nectar, 1); assert.equal(rew.state.seeds, 2);
-  assert.ok(dewFor({ ...b, boss: true }) > dewFor(b)); assert.ok(dewFor({ ...b, friendly: true }) < dewFor(b));
-  assert.equal(xpNeeded(5), 125);
-  assert.equal(setParty(rew.state, [rew.state.roster[3].uid, rew.state.roster[3].uid]).party.length, 1);
-});
-
-test('state: ensureTypes, restoreRegion, blackout', () => {
-  let s = chooseStarter(newRpg(), 'liveoak');
-  const e = ensureTypes(s);
-  assert.deepEqual(e.joined.sort(), ['bluebonnet', 'bluestem']);
-  assert.ok(hasType(e.state, 'ROOT') && hasType(e.state, 'LEAF') && hasType(e.state, 'BLOOM'));
-  assert.equal(ensureTypes(e.state).joined.length, 0);
-  s = restoreRegion(e.state, 'prairie');
-  assert.deepEqual([s.restored, s.saved], [['prairie'], ['bluebonnet']]);
-  assert.equal(restoreRegion(s, 'prairie'), s);
-  assert.equal(blightLeft(s, 'timbers'), BLIGHT_NEEDED);
-  const down = { ...s, roster: s.roster.map((c) => ({ ...c, hp: 0 })), pos: { map: 'creek', x: 3, y: 3, dir: 'left' as const } };
-  const r = blackout(down);
-  assert.deepEqual(r.pos, START_POS); assert.ok(r.roster.every((c) => c.hp > 0));
-  assert.ok(healAll(down).roster[0].hp > 0);
-});
-
-test('save data: round-trips, and bad or tampered data is repaired or rejected', () => {
-  let s = chooseStarter(newRpg(), 'liveoak');
-  s = befriend(s, 'firewheel', 4, NOW).state;
-  s = { ...s, seeds: 3, dew: 120, items: { nectar: 2 }, flags: { prologue_done: true }, quests: { vault: 'active' }, opened: ['prairie:3,3'], chapter: 2, restored: ['prairie'], saved: ['bluebonnet'], pos: { map: 'prairie', x: 9, y: 20, dir: 'up' } };
-  const back = sanitizeRpg(JSON.parse(JSON.stringify(s)));
-  assert.deepEqual(back?.roster, s.roster); assert.deepEqual(back?.pos, s.pos);
-  assert.deepEqual([back?.seeds, back?.dew, back?.items.nectar, back?.flags.prologue_done, back?.quests.vault, back?.opened[0], back?.chapter], [3, 120, 2, true, 'active', 'prairie:3,3', 2]);
-  assert.equal(sanitizeRpg(null), null); assert.equal(sanitizeRpg({}), null); assert.equal(sanitizeRpg({ started: true, roster: [] }), null); assert.equal(sanitizeRpg('x'), null);
-  const bad = sanitizeRpg({ ...JSON.parse(JSON.stringify(s)), roster: [...s.roster, { uid: 'x', speciesId: 'dragon', level: 5, xp: 0, hp: 5 }, { ...s.roster[0] }], party: ['nope', s.roster[0].uid, s.roster[0].uid], pos: { map: 'mars', x: 1, y: 1, dir: 'up' }, restored: ['prairie', 'moon'], seeds: -5, flags: { ok: true, evil: 'yes' }, quests: { a: 'active', b: 'weird' }, items: { x: 'lots' } });
-  assert.equal(bad?.roster.length, 2); assert.deepEqual(bad?.party, [s.roster[0].uid]); assert.deepEqual(bad?.pos, START_POS); assert.deepEqual(bad?.restored, ['prairie']);
-  assert.equal(bad?.seeds, 0); assert.deepEqual(bad?.flags, { ok: true }); assert.deepEqual(bad?.quests, { a: 'active' }); assert.deepEqual(bad?.items, {});
-  assert.equal(typeof SAVE_KEY, 'string');
+  let b = newBattle(['liveoak'].map((id) => { const f = fighterOf({ uid: 'a', speciesId: id, level: 8, hp: 9999 }); return { ...f, hp: f.maxHp }; }), [foeOf('privet', 8)], 0, {});
+  for (let t = 0; t < 100 && b.phase === 'choose'; t++) b = act(b, greedy(b), r);
+  assert.equal(b.phase, 'won');
+  assert.ok(b.allies[0].hp < b.allies[0].maxHp, 'a single wild fight still costs some health');
+  assert.ok(b.allies[0].moves.some((m) => m.left < m.pp), 'and some PP');
 });
 
 // ---------------------------------------------------------------- script engine

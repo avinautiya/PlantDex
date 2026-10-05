@@ -33,6 +33,7 @@ export type RpgState = {
   /** Opened chests, cleared obstacles: "map:x,y". */
   opened: string[];
   chapter: number;
+  difficulty: Difficulty;
   /** One entry per battle won or plant befriended (used by quests). */
   wins: { at: number }[];
   steps: number;
@@ -41,8 +42,21 @@ export type RpgState = {
   uidSeq: number;
 };
 
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+export type MoveKind = 'damage' | 'drain' | 'heal' | 'weaken' | 'fortify' | 'entangle' | 'wilt';
+export type MoveDef = { id: string; name: string; type: Type; kind: MoveKind; power: number; pp: number; unlock: number; note: string };
+export type MoveState = MoveDef & { left: number };
+/** wilt: loses health each turn. tangle: may lose its turn. */
+export type Status = { kind: 'wilt' | 'tangle'; turns: number };
+
 export type Fighter = {
   uid: string; speciesId: string; name: string; level: number;
   hp: number; maxHp: number; atk: number; type: Type;
   mends: number; guard: boolean;
+  moves: MoveState[];
+  /** -2..+2 stages that scale attack and defence. */
+  atkStage: number; defStage: number;
+  status: Status | null;
+  bloomed: boolean;
 };

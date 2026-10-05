@@ -76,9 +76,9 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const r = sref.current;
     const allies = r.party.map((u) => r.roster.find((c) => c.uid === u)!).filter(Boolean).map((c) => fighterOf(c));
     if (!allies.some((a) => a.hp > 0)) { runRef.current = null; setUi({ k: 'say', who: '', text: 'Your plants are too tired. Rest at the greenhouse.' }); return; }
-    const foes = cmd.foes.map((f, i) => foeOf(f.speciesId, f.level, !!cmd.boss, `foe${i}`));
+    const foes = cmd.foes.map((f, i) => foeOf(f.speciesId, f.level, cmd.boss ? (i === 0 ? 'boss' : 'elite') : 'normal', `foe${i}`, r.difficulty));
     const b = newBattle(allies, foes, r.seeds, { boss: cmd.boss, friendly: cmd.friendly, nectar: r.items.nectar ?? 0 });
-    setUi({ k: 'battle', cmd, ctx: { region: cmd.region ?? null, trainerId: cmd.trainerId }, ui: { b, switching: false, region: cmd.name, canRun: false } });
+    setUi({ k: 'battle', cmd, ctx: { region: cmd.region ?? null, trainerId: cmd.trainerId }, ui: { b, switching: false, region: cmd.name, canRun: false, recommended: cmd.boss ? Math.max(...cmd.foes.map((f) => f.level)) : undefined } });
   };
   /** Runs the current script until the player has to see or decide something. */
   function pump() {
@@ -256,7 +256,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
       {ui.k === 'choice' && <View style={styles.dialogue}><ChoiceBox who={ui.who} prompt={ui.prompt} options={ui.options} accent={accent} onPick={(i) => { if (runRef.current) runRef.current = choose(runRef.current, i); pump(); }} /></View>}
       {ui.k === 'title' && <TitleCard text={ui.text} sub={ui.sub} onDone={pump} />}
       {ui.k === 'shop' && <ShopView stock={ui.stock} dew={rpg.dew} accent={accent} onBuy={(item, price) => { const paid = spendDew(sref.current, price); if (paid) commit(() => giveItem(paid, item)); }} onClose={pump} />}
-      {ui.k === 'starter' && <StarterView accent={accent} onPick={(id) => { commit((s) => chooseStarter(s, id)); synced.current = true; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); startScript(PROLOGUE); }} />}
+      {ui.k === 'starter' && <StarterView accent={accent} onPick={(id, d) => { commit((s) => chooseStarter(s, id, d)); synced.current = true; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); startScript(PROLOGUE); }} />}
       {ui.k === 'befriend' && <BefriendView st={ui.st} accent={accent} onChoose={onKit} onClose={() => setUi({ k: 'explore' })} />}
       {ui.k === 'battle' && <BattleView ui={ui.ui} accent={accent} onAct={onBattleAct} onSwitchOpen={(o) => setUi({ k: 'battle', ctx: ui.ctx, cmd: ui.cmd, ui: { ...ui.ui, switching: o } })} onRun={() => endBattle(true)} onEnd={() => endBattle(false)} />}
       {ui.k === 'menu' && <MenuView rpg={rpg} accent={accent} tab={ui.tab} onTab={(tab) => setUi({ k: 'menu', tab })} onToggle={(uid) => commit((s) => setParty(s, s.party.includes(uid) ? s.party.filter((x) => x !== uid) : [...s.party, uid]))} onClose={() => setUi({ k: 'explore' })} />}

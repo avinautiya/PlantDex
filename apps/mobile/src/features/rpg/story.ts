@@ -42,7 +42,7 @@ export const PROLOGUE: Cmd[] = [
 const juniperSpar1: Cmd[] = [
   { c: 'heal' },
   ...talk(JUN, 'Not bad, apprentice. I am Juniper. I came for the same seed.', 'Let me heal you. Then show me what you can do!'),
-  { c: 'battle', name: 'Juniper', friendly: true, foes: [{ speciesId: 'firewheel', level: 8 }, { speciesId: 'postoak', level: 8 }], win: [], lose: [] },
+  { c: 'battle', name: 'Juniper', friendly: true, foes: [{ speciesId: 'firewheel', level: 10 }, { speciesId: 'postoak', level: 10 }, { speciesId: 'bluesage', level: 9 }], win: [], lose: [] },
   ...talk(JUN, 'Okay. You are good.', 'Listen. The Blight did not start here.', 'I found crates in the grass. They read "Everbloom".'),
   { c: 'ensureTypes' },
   ...talk(JUN, 'Take the seed home. I will scout ahead.'),
@@ -51,7 +51,7 @@ const juniperSpar1: Cmd[] = [
 
 const PRIME_FIGHT: Cmd[] = [
   ...talk('Mayor Bright', 'Wait. The greenhouse is shaking!'),
-  { c: 'battle', name: 'Everbloom Prime', boss: true, region: 'town', foes: [{ speciesId: 'tallow', level: 18 }, { speciesId: 'privet', level: 16 }],
+  { c: 'battle', name: 'Everbloom Prime', boss: true, region: 'town', foes: [{ speciesId: 'tallow', level: 23 }, { speciesId: 'privet', level: 21 }, { speciesId: 'bradford', level: 19 }],
     win: [
       { c: 'restore', region: 'town' },
       ...talk('Mayor Bright', 'It is quiet. Is it over?', 'I only wanted a tidy town. Plants that never die.', 'I never asked what they did to the land.'),
@@ -150,7 +150,7 @@ export const SCENES: Record<string, Scene[]> = {
     { when: f('ch1_boss'), run: talk('Bluebonnet', 'Thank you, ranger!') },
     { when: { blight: 'prairie', min: 4 }, run: [
       ...talk('Johnsongrass King', 'This ground is mine.'),
-      { c: 'battle', name: 'Johnsongrass King', boss: true, region: 'prairie', foes: [{ speciesId: 'johnsongrass', level: 9 }],
+      { c: 'battle', name: 'Johnsongrass King', boss: true, region: 'prairie', foes: [{ speciesId: 'johnsongrass', level: 11 }, { speciesId: 'honeysuckle', level: 9 }],
         win: [{ c: 'restore', region: 'prairie' }, { c: 'give', item: 'seed_bluebonnet' }, { c: 'set', flag: 'seed1' }, { c: 'set', flag: 'ch1_boss' }, ...juniperSpar1] },
     ] },
     { run: talk('Johnsongrass King', 'Too strong yet.', 'Clear 4 Blight in the tall grass first.') },
@@ -171,7 +171,7 @@ export const SCENES: Record<string, Scene[]> = {
     { when: f('ch2_boss'), run: talk('Redbud', 'The grove breathes again.') },
     { when: { blight: 'timbers', min: 4 }, run: [
       ...talk('Privet Thicket', 'You cannot cut me out.'),
-      { c: 'battle', name: 'Privet Thicket', boss: true, region: 'timbers', foes: [{ speciesId: 'privet', level: 12 }],
+      { c: 'battle', name: 'Privet Thicket', boss: true, region: 'timbers', foes: [{ speciesId: 'privet', level: 15 }, { speciesId: 'chinaberry', level: 12 }],
         win: [
           { c: 'restore', region: 'timbers' }, { c: 'give', item: 'seed_redbud' }, { c: 'set', flag: 'seed2' }, { c: 'set', flag: 'ch2_boss' },
           ...talk(JUN, 'Privet. Sold in neat little pots.', 'The tag says Everbloom again.', 'Creek Bottom next. The Blight flows downstream.'),
@@ -197,7 +197,7 @@ export const SCENES: Record<string, Scene[]> = {
     { when: f('jun_creek'), run: talk(JUN, 'Go on. I will be right behind you.') },
     { run: [
       ...talk(JUN, 'You made it. Ready for a real match?'),
-      { c: 'battle', name: 'Juniper', friendly: true, foes: [{ speciesId: 'bluestem', level: 11 }, { speciesId: 'pecan', level: 11 }, { speciesId: 'redbud', level: 11 }], win: [], lose: [] },
+      { c: 'battle', name: 'Juniper', friendly: true, foes: [{ speciesId: 'bluestem', level: 15 }, { speciesId: 'pecan', level: 15 }, { speciesId: 'redbud', level: 15 }], win: [], lose: [] },
       ...talk(JUN, 'Heh. You are catching up.', 'Every crate I find says Everbloom.', 'Brickfield is next. Beat the Tyrant first.'),
       { c: 'set', flag: 'jun_creek' },
     ] },
@@ -206,7 +206,7 @@ export const SCENES: Record<string, Scene[]> = {
     { when: f('ch3_boss'), run: talk('Bur Oak', 'Roots deep again.') },
     { when: { blight: 'creek', min: 4 }, run: [
       ...talk('Tallow Tyrant', 'Fast. Shady. Unstoppable.'),
-      { c: 'battle', name: 'Tallow Tyrant', boss: true, region: 'creek', foes: [{ speciesId: 'tallow', level: 15 }],
+      { c: 'battle', name: 'Tallow Tyrant', boss: true, region: 'creek', foes: [{ speciesId: 'tallow', level: 19 }, { speciesId: 'arundo', level: 16 }],
         win: [
           { c: 'restore', region: 'creek' }, { c: 'give', item: 'seed_buroak' }, { c: 'set', flag: 'seed3' }, { c: 'set', flag: 'ch3_boss' },
           ...talk(JUN, 'Three seeds.', 'Brickfield. The Everbloom Nursery. Let us find out why.'),
@@ -264,7 +264,7 @@ export const SCENES: Record<string, Scene[]> = {
     { run: [
       ...talk('The Blight Heart', 'Everbloom. Evergreen. Forever.'),
       ...talk(JUN, 'Together, Rowan!'),
-      { c: 'battle', name: 'The Blight Heart', boss: true, region: 'town', foes: [{ speciesId: 'tallow', level: 24 }, { speciesId: 'privet', level: 22 }, { speciesId: 'johnsongrass', level: 22 }],
+      { c: 'battle', name: 'The Blight Heart', boss: true, region: 'town', foes: [{ speciesId: 'tallow', level: 28 }, { speciesId: 'privet', level: 26 }, { speciesId: 'johnsongrass', level: 26 }],
         win: [{ c: 'set', flag: 'heart_down' }, ...talk(JUN, 'It is... fading.'), ...EPILOGUE], lose: [] },
     ] },
   ],

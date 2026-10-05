@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
@@ -10,8 +11,8 @@ import { ITEMS, itemName } from './items';
 import { QUESTS } from './quests';
 import { evalCond } from './script';
 import { PARTY_MAX, STARTERS, itemCount, type Reward } from './state';
-import { maxHpOf, movesOf, speciesOf, typeOf } from './stats';
-import type { Companion, RpgState, Type } from './types';
+import { DIFFICULTY, bloomLevel, isBloomed, learnsetOf, maxHpOf, speciesOf, typeOf } from './stats';
+import type { Companion, Difficulty, Fighter, RpgState, Type } from './types';
 
 export const TYPE_COLOR: Record<Type, string> = { ROOT: '#8C6A3F', LEAF: '#4FA85A', BLOOM: '#D9709A' };
 const hpColor = (r: number) => (r > 0.5 ? '#6BC46A' : r > 0.25 ? '#EBB838' : '#E8684A');
@@ -37,7 +38,8 @@ export function DialogueBox({ name, line, onNext, last }: { name: string; line: 
   );
 }
 
-export function StarterView({ accent, onPick }: { accent: string; onPick: (id: string) => void }) {
+export function StarterView({ accent, onPick }: { accent: string; onPick: (id: string, d: Difficulty) => void }) {
+  const [diff, setDiff] = useState<Difficulty>('normal');
   return (
     <View style={s.scrim}>
       <PixelBox padding={8}>
@@ -45,7 +47,7 @@ export function StarterView({ accent, onPick }: { accent: string; onPick: (id: s
         <View style={s.row}>{STARTERS.map((id) => {
           const sp = speciesOf(id);
           return (
-            <Pressable key={id} accessibilityRole="button" accessibilityLabel={`Choose ${sp.common}`} onPress={() => onPick(id)} style={{ flex: 1 }}>
+            <Pressable key={id} accessibilityRole="button" accessibilityLabel={`Choose ${sp.common}`} onPress={() => onPick(id, diff)} style={{ flex: 1 }}>
               <PixelBox t={2} depth={1} padding={4} fill={px.creamDeep}>
                 <View style={{ alignItems: 'center' }}><PlantSprite species={sp} size={64} /><Text style={s.name}>{sp.common}</Text><TypeChip t={typeOf(id)} /></View>
               </PixelBox>
@@ -53,6 +55,9 @@ export function StarterView({ accent, onPick }: { accent: string; onPick: (id: s
           );
         })}</View>
         <Text style={[s.small, { color: accent }]}>ROOT beats LEAF. LEAF beats BLOOM. BLOOM beats ROOT.</Text>
+        <Text style={[s.eyebrow, { marginTop: 8 }]}>DIFFICULTY</Text>
+        <View style={s.row}>{(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => <Btn key={d} flex label={DIFFICULTY[d].label} onPress={() => setDiff(d)} fill={d === diff ? accent : px.creamDeep} color={d === diff ? '#FFFFFF' : px.ink} />)}</View>
+        <Text style={s.small}>{diff === 'easy' ? 'Foes are a level weaker and softer.' : diff === 'hard' ? 'Foes are 3 levels stronger and tougher. Plan your team.' : 'Foes match the story. Bring a balanced team.'}</Text>
       </PixelBox>
     </View>
   );
@@ -113,23 +118,28 @@ export function BefriendView({ st, accent, onChoose, onClose }: { st: BefriendSt
   );
 }
 
-function FighterCard({ name, level, hp, max, type, sprite, tag, small }: { name: string; level: number; hp: number; max: number; type: Type; sprite: string; tag?: string; small?: boolean }) {
+function FighterCard({ f, tag, small }: { f: Fighter; tag?: string; small?: boolean }) {
+  const chips: { text: string; color: string }[] = [];
+  if (f.bloomed) chips.push({ text: '★ BLOOM', color: '#C99421' });
+  if (f.status) chips.push({ text: f.status.kind === 'wilt' ? `WILT ${f.status.turns}` : 'TANGLED', color: f.status.kind === 'wilt' ? '#8A5A33' : '#6A6F8C' });
+  if (f.atkStage) chips.push({ text: `ATK ${f.atkStage > 0 ? '+' : ''}${f.atkStage}`, color: f.atkStage > 0 ? '#3F9A5A' : '#B0392A' });
+  if (f.defStage) chips.push({ text: `DEF ${f.defStage > 0 ? '+' : ''}${f.defStage}`, color: f.defStage > 0 ? '#3F9A5A' : '#B0392A' });
   return (
     <PixelBox t={2} depth={1} padding={5} fill={px.cream}>
       <View style={s.rowC}>
-        <PixelBox t={2} depth={0} padding={2} fill="#E8F0C8"><PlantSprite species={speciesOf(sprite)} size={small ? 44 : 60} /></PixelBox>
+        <PixelBox t={2} depth={0} padding={2} fill="#E8F0C8"><PlantSprite species={speciesOf(f.speciesId)} size={small ? 44 : 60} /></PixelBox>
         <View style={{ flex: 1 }}>
-          <View style={s.rowBetween}><Text style={s.name}>{name}</Text><Text style={s.small}>LV {level}</Text></View>
-          <View style={s.rowC}><TypeChip t={type} />{tag ? <View style={[s.chip, { backgroundColor: px.coral }]}><Text style={s.chipText}>{tag}</Text></View> : null}</View>
-          <View style={{ marginTop: 3 }}><PixelBar value={hp / max} color={hpColor(hp / max)} segments={12} /></View>
-          <Text style={s.small}>{hp}/{max}</Text>
+          <View style={s.rowBetween}><Text style={s.name}>{f.name}</Text><Text style={s.small}>LV {f.level}</Text></View>
+          <View style={s.chipRow}><TypeChip t={f.type} />{tag ? <View style={[s.chip, { backgroundColor: px.coral }]}><Text style={s.chipText}>{tag}</Text></View> : null}{chips.map((c) => <View key={c.text} style={[s.chip, { backgroundColor: c.color }]}><Text style={s.chipText}>{c.text}</Text></View>)}</View>
+          <View style={{ marginTop: 3 }}><PixelBar value={f.hp / f.maxHp} color={hpColor(f.hp / f.maxHp)} segments={12} /></View>
+          <Text style={s.small}>{f.hp}/{f.maxHp}</Text>
         </View>
       </View>
     </PixelBox>
   );
 }
 
-export type BattleUi = { b: Battle; switching: boolean; reward?: Reward; region: string; canRun: boolean };
+export type BattleUi = { b: Battle; switching: boolean; reward?: Reward; region: string; canRun: boolean; recommended?: number };
 
 /** Sprites facing off on a pixel meadow. */
 function Stage({ foeSprite, allySprite, boss }: { foeSprite: string; allySprite: string; boss: boolean }) {
@@ -146,21 +156,22 @@ function Stage({ foeSprite, allySprite, boss }: { foeSprite: string; allySprite:
 export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { ui: BattleUi; accent: string; onAct: (a: Act) => void; onSwitchOpen: (open: boolean) => void; onRun: () => void; onEnd: () => void }) {
   const { b } = ui;
   const me = b.allies[b.active], foe = b.foes[b.foe];
-  const [m1, m2] = movesOf(me.speciesId);
   const over = b.phase !== 'choose';
+  const full = me.hp >= me.maxHp;
   return (
     <View style={s.battle}>
-      <Text style={s.eyebrowL}>{ui.region.toUpperCase()}{b.friendly ? ' · FRIENDLY SPAR' : b.boss ? ' · BLIGHT LORD' : ' · BLIGHT'}</Text>
-      <FighterCard name={foe.name} level={foe.level} hp={foe.hp} max={foe.maxHp} type={foe.type} sprite={foe.speciesId} tag={b.boss ? 'BOSS' : b.friendly ? undefined : 'BLIGHT'} small />
+      <Text style={s.eyebrowL}>{ui.region.toUpperCase()}{b.friendly ? ' · FRIENDLY SPAR' : b.boss ? ' · BLIGHT LORD' : ' · BLIGHT'}{ui.recommended ? ` · RECOMMENDED LV ${ui.recommended}` : ''}{b.foes.length > 1 ? ` · FOE ${b.foe + 1}/${b.foes.length}` : ''}</Text>
+      <FighterCard f={foe} tag={b.boss ? 'BOSS' : b.friendly ? undefined : 'BLIGHT'} small />
       <Stage foeSprite={foe.speciesId} allySprite={me.speciesId} boss={b.boss} />
-      <View style={s.log}>{b.log.slice(-2).map((l, i) => <Text key={i} style={s.logLine}>{l}</Text>)}</View>
-      <FighterCard name={me.name} level={me.level} hp={me.hp} max={me.maxHp} type={me.type} sprite={me.speciesId} small />
+      <View style={s.log}>{b.log.slice(-3).map((l, i) => <Text key={i} style={s.logLine}>{l}</Text>)}</View>
+      <FighterCard f={me} small />
       <View style={{ flex: 1 }} />
       {over ? (
         <PixelBox padding={8} fill={px.cream}>
           <Text style={s.title}>{b.phase === 'won' ? (b.friendly ? 'Good spar!' : 'Cleared!') : b.friendly ? 'Close match!' : 'You blacked out...'}</Text>
           {b.phase === 'won' && ui.reward && <>
             <Text style={s.line}>+{ui.reward.xp} XP shared · +{ui.reward.dew} dew{ui.reward.gains.some((g) => g.levels) ? ' · LEVEL UP!' : ''}</Text>
+            {ui.reward.gains.filter((g) => g.bloomed).map((g) => <Text key={g.uid} style={[s.line, { color: '#8A5A12' }]}>★ A plant on your team has bloomed!</Text>)}
           </>}
           {b.phase === 'lost' && <Text style={s.line}>{b.friendly ? 'Good effort. Your team is tired.' : 'The greenhouse heals your team.'}</Text>}
           <View style={{ marginTop: 6 }}><Btn label="CONTINUE" onPress={onEnd} fill={accent} /></View>
@@ -173,9 +184,13 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
         </PixelBox>
       ) : (
         <View style={s.menu}>
-          <View style={s.row}><Btn flex label={m1.name.toUpperCase()} onPress={() => onAct({ k: 'move', i: 0 })} fill={TYPE_COLOR[m1.type]} /><Btn flex label={m2.name.toUpperCase()} onPress={() => onAct({ k: 'move', i: 1 })} fill={TYPE_COLOR[m2.type]} /></View>
-          <View style={s.row}><Btn flex label={`MEND ${me.mends}`} onPress={() => onAct({ k: 'mend' })} fill={accent} disabled={me.mends <= 0} /><Btn flex label="GUARD" onPress={() => onAct({ k: 'guard' })} fill={accent} /></View>
- <View style={s.row}><Btn flex label={`SEED ${b.seeds}`} onPress={() => onAct({ k: 'seed' })} fill={px.creamDeep} color={px.ink} disabled={b.seeds <= 0 || me.hp >= me.maxHp} /><Btn flex label={`NECTAR ${b.nectar}`} onPress={() => onAct({ k: 'nectar' })} fill={px.creamDeep} color={px.ink} disabled={b.nectar <= 0 || me.hp >= me.maxHp} /></View>
+          <View style={s.moveGrid}>{[0, 1, 2, 3].map((i) => {
+            const m = me.moves[i];
+            if (!m) return <View key={i} style={[s.moveCell, { opacity: 0.35 }]}><PixelBox t={2} depth={0} padding={6} fill="#2C4A39"><Text style={[s.btn, { color: '#7FA08A' }]}>{i === 1 ? 'LV 4' : i === 2 ? 'LV 8' : 'LV 14'}</Text></PixelBox></View>;
+            return <View key={i} style={s.moveCell}><Btn label={`${m.name.toUpperCase()} ${m.left}/${m.pp}`} onPress={() => onAct({ k: 'move', i })} fill={TYPE_COLOR[m.type]} disabled={m.left <= 0} /></View>;
+          })}</View>
+          <View style={s.row}><Btn flex label="GUARD" onPress={() => onAct({ k: 'guard' })} fill={accent} /><Btn flex label={`MEND ${me.mends}`} onPress={() => onAct({ k: 'mend' })} fill={accent} disabled={me.mends <= 0 || full} /></View>
+          <View style={s.row}><Btn flex label={`SEED ${b.seeds}`} onPress={() => onAct({ k: 'seed' })} fill={px.creamDeep} color={px.ink} disabled={b.seeds <= 0 || full} /><Btn flex label={`NECTAR ${b.nectar}`} onPress={() => onAct({ k: 'nectar' })} fill={px.creamDeep} color={px.ink} disabled={b.nectar <= 0 || full} /></View>
           <View style={s.row}><Btn flex label="SWITCH" onPress={() => onSwitchOpen(true)} fill={px.creamDeep} color={px.ink} disabled={b.allies.filter((a) => a.hp > 0).length < 2} />{ui.canRun && <Btn flex label="RUN" onPress={onRun} fill={px.creamDeep} color={px.ink} />}</View>
         </View>
       )}
@@ -198,7 +213,7 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose }: { rpg: 
             return (
               <View key={c.uid} style={s.memberRow}>
                 <PlantSprite species={speciesOf(c.speciesId)} size={40} />
-                <View style={{ flex: 1 }}><Text style={s.name}>{speciesOf(c.speciesId).common}</Text><Text style={s.small}>LV {c.level} · {typeOf(c.speciesId)} · {c.hp}/{max}</Text></View>
+                <View style={{ flex: 1 }}><Text style={s.name}>{isBloomed(c.speciesId, c.level) ? '★ ' : ''}{speciesOf(c.speciesId).common}</Text><Text style={s.small}>LV {c.level} · {typeOf(c.speciesId)} · {c.hp}/{max}{isBloomed(c.speciesId, c.level) ? '' : ` · blooms at LV ${bloomLevel(c.speciesId)}`}</Text><Text style={s.small}>{learnsetOf(c.speciesId).map((m) => (m.unlock <= c.level ? m.name : `${m.name} (LV ${m.unlock})`)).join(' · ')}</Text></View>
                 <Btn label={inParty ? 'IN TEAM' : 'ADD'} onPress={() => onToggle(c.uid)} fill={inParty ? accent : px.creamDeep} color={inParty ? '#FFFFFF' : px.ink} disabled={!inParty && rpg.party.length >= PARTY_MAX} />
               </View>
             );
@@ -234,7 +249,7 @@ const s = StyleSheet.create({
   eyebrowL: { fontFamily: pixelFontRegular, fontSize: 10, letterSpacing: 1, color: '#9DB8A5' },
   stage: { height: 190, backgroundColor: '#BFE6A0', overflow: 'hidden', borderWidth: 3, borderColor: px.ink }, sky: { position: 'absolute', left: 0, right: 0, top: 0, height: 70, backgroundColor: '#CDEBF2' },
   ground: { position: 'absolute', height: 14, backgroundColor: '#8FCB62' }, abs: { position: 'absolute' },
-  log: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }, logLine: { fontFamily: pixelFontRegular, fontSize: 13, color: '#E8F3EA', lineHeight: 17 }, menu: { gap: 0 },
+  log: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }, logLine: { fontFamily: pixelFontRegular, fontSize: 13, color: '#E8F3EA', lineHeight: 17 }, menu: { gap: 0 }, moveGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, moveCell: { width: '48.5%' }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 1 },
   quest: { marginBottom: 8 }, title2: { ...StyleSheet.absoluteFill, backgroundColor: '#0E1B13', alignItems: 'center', justifyContent: 'center', zIndex: 20, padding: 16 },
   cardTitle: { fontFamily: pixelFont, fontSize: 30, color: '#F5D58A', textAlign: 'center', letterSpacing: 2 }, cardSub: { fontFamily: pixelFontRegular, fontSize: 12, color: '#9DB8A5', letterSpacing: 2, marginBottom: 10 },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },

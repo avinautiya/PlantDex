@@ -2,8 +2,8 @@ import type { Battle } from './battle';
 import { xpFor } from './battle';
 import { BLIGHT_NEEDED, REGIONS, REGION_ORDER } from './encounter';
 import { MAPS } from './maps';
-import { maxHpOf, speciesOf, typeOf, xpNeeded } from './stats';
-import type { Companion, Dir, QuestState, RegionId, RpgState, Type } from './types';
+import { isBloomed, maxHpOf, speciesOf, typeOf, xpNeeded } from './stats';
+import type { Companion, Difficulty, Dir, QuestState, RegionId, RpgState, Type } from './types';
 
 export const START_POS = { map: 'seedhaven', x: 12, y: 12, dir: 'down' as Dir };
 export const PARTY_MAX = 3;
@@ -12,7 +12,7 @@ const TYPE_DEFAULT: Record<Type, string> = { ROOT: 'liveoak', BLOOM: 'bluebonnet
 
 export const newRpg = (): RpgState => ({
   started: false, party: [], roster: [], pos: { ...START_POS }, blight: {}, restored: [], saved: [], trainers: [], seen: [], seeds: 0, dew: 0,
-  items: {}, flags: {}, quests: {}, opened: [], chapter: 0, wins: [], steps: 0, finished: false, uidSeq: 1,
+  items: {}, flags: {}, quests: {}, opened: [], chapter: 0, difficulty: 'normal', wins: [], steps: 0, finished: false, uidSeq: 1,
 });
 
 const uniq = (list: string[], add: string[]) => [...list, ...add.filter((x) => !list.includes(x))];
@@ -26,9 +26,9 @@ export const owns = (s: RpgState, speciesId: string) => s.roster.some((c) => c.s
 export const ownedSet = (s: RpgState) => new Set(s.roster.map((c) => c.speciesId));
 export const hasType = (s: RpgState, t: Type) => s.roster.some((c) => typeOf(c.speciesId) === t);
 
-export function chooseStarter(s: RpgState, speciesId: string): RpgState {
+export function chooseStarter(s: RpgState, speciesId: string, difficulty: Difficulty = 'normal'): RpgState {
   const m = mint(s, speciesId, 5);
-  return { ...m.s, started: true, roster: [m.c], party: [m.c.uid], seen: uniq(m.s.seen, [speciesId]) };
+  return { ...m.s, difficulty, started: true, roster: [m.c], party: [m.c.uid], seen: uniq(m.s.seen, [speciesId]) };
 }
 
 /** Adds a befriended plant. A second copy of a species becomes a seed pack instead. */
@@ -77,12 +77,12 @@ export function setParty(s: RpgState, uids: string[]): RpgState {
   return valid.length > 0 ? { ...s, party: valid } : s;
 }
 
-export type Gain = { uid: string; xp: number; levels: number };
-function grow(c: Companion, xp: number): { c: Companion; levels: number } {
+export type Gain = { uid: string; xp: number; levels: number; bloomed: boolean };
+function grow(c: Companion, xp: number): { c: Companion; levels: number; bloomed: boolean } {
   let level = c.level, total = c.xp + xp, levels = 0;
   while (total >= xpNeeded(level)) { total -= xpNeeded(level); level++; levels++; }
   const maxHp = maxHpOf(c.speciesId, level);
-  return { c: { ...c, level, xp: total, hp: Math.min(maxHp, c.hp + levels * 5) }, levels };
+  return { c: { ...c, level, xp: total, hp: Math.min(maxHp, c.hp + levels * 5) }, levels, bloomed: !isBloomed(c.speciesId, c.level) && isBloomed(c.speciesId, level) };
 }
 
 export type Reward = { state: RpgState; gains: Gain[]; xp: number; dew: number };
@@ -99,7 +99,7 @@ export function applyBattle(s: RpgState, b: Battle, ctx: { region: RegionId | nu
   const xp = xpFor(b), dew = dewFor(b);
   const share = Math.max(1, Math.round(xp / Math.max(1, b.participants.length)));
   const gains: Gain[] = [];
-  state = { ...state, dew: state.dew + dew, roster: state.roster.map((c) => { if (!b.participants.includes(c.uid)) return c; const g = grow(c, share); gains.push({ uid: c.uid, xp: share, levels: g.levels }); return g.c; }) };
+  state = { ...state, dew: state.dew + dew, roster: state.roster.map((c) => { if (!b.participants.includes(c.uid)) return c; const g = grow(c, share); gains.push({ uid: c.uid, xp: share, levels: g.levels, bloomed: g.bloomed }); return g.c; }) };
   state = { ...state, wins: [...state.wins, { at: now }], seen: uniq(state.seen, b.foes.map((f) => f.speciesId)) };
   if (ctx.trainerId && !state.trainers.includes(ctx.trainerId)) state = { ...state, trainers: [...state.trainers, ctx.trainerId] };
   if (!b.friendly && !b.boss && ctx.region) state = { ...state, blight: { ...state.blight, [ctx.region]: (state.blight[ctx.region] ?? 0) + 1 } };
@@ -153,7 +153,7 @@ export function sanitizeRpg(raw: unknown): RpgState | null {
     return {
       ...base, started: true, roster, party: party.length ? party : [roster[0].uid], pos, blight, restored: regions,
       saved: strs(o.saved, (x) => !!speciesOf(x)), trainers: strs(o.trainers, () => true).slice(0, 80), seen: strs(o.seen, (x) => !!speciesOf(x)),
-      seeds: num(o.seeds, 0, 0, 999), dew: num(o.dew, 0, 0, 99999), items, flags, quests, opened: strs(o.opened, () => true).slice(0, 400), chapter: num(o.chapter, 0, 0, 20),
+      seeds: num(o.seeds, 0, 0, 999), dew: num(o.dew, 0, 0, 99999), items, flags, quests, opened: strs(o.opened, () => true).slice(0, 400), chapter: num(o.chapter, 0, 0, 20), difficulty: o.difficulty === 'easy' || o.difficulty === 'hard' ? o.difficulty : 'normal',
       steps: num(o.steps, 0), finished: o.finished === true, uidSeq: num(o.uidSeq, roster.length + 1, 1),
       wins: (Array.isArray(o.wins) ? o.wins : []).filter((w) => w && typeof w.at === 'number').slice(-500).map((w) => ({ at: w.at })),
     };

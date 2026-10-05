@@ -247,7 +247,7 @@ function region(reg: Region): Built {
   place({ id: `${reg.id}-guide`, kind: 'npc', name: reg.id === 'prairie' ? 'Ranger Sol' : reg.id === 'timbers' ? 'Ranger Lark' : reg.id === 'creek' ? 'Reed' : 'Clerk Dot', avatar: pick(r, AVATARS), scenes: scenes(`${reg.id}-guide`).length ? scenes(`${reg.id}-guide`) : [{ run: [{ c: 'say', who: 'Ranger Lark', text: tipLine(reg, r) }] }], region: reg.id }, h - 6, -1);
   const names = TRAINER_NAMES[reg.id];
   [Math.round(h * 0.62), Math.round(h * 0.38)].forEach((yy, i) => {
-    const party = [0, 1].map(() => ({ speciesId: pick(r, reg.natives), level: between(r, reg.levels[0], reg.levels[1]) }));
+    const party = [0, 1, 2].map(() => ({ speciesId: pick(r, reg.natives), level: between(r, reg.levels[0] + 1, reg.levels[1] + 1) }));
     const id = `${reg.id}-trainer-${i}`;
     place({ id, kind: 'trainer', name: names[i], avatar: pick(r, AVATARS), region: reg.id, scenes: [
       { when: { flag: `tr:${id}` }, run: [{ c: 'say', who: names[i], text: 'Good match!' }] },

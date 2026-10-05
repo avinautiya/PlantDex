@@ -14,6 +14,9 @@ export const KIT_OF: Record<string, Kit> = {
   blackeyed: 'sunny_moist', sunflower: 'sunny_moist', crapemyrtle: 'sunny_moist', cedarelm: 'sunny_moist', dandelion: 'sunny_moist', johnsongrass: 'sunny_moist',
   turkscap: 'shady_moist', beautyberry: 'shady_moist', poisonivy: 'shady_moist', redbud: 'shady_moist', privet: 'shady_moist',
   pecan: 'wet_bank', buroak: 'wet_bank', tallow: 'wet_bank',
+  bluesage: 'sunny_dry', verbena: 'sunny_dry', winecup: 'sunny_dry', beebalm: 'sunny_dry', milkweed: 'sunny_dry', switchgrass: 'sunny_moist', indiangrass: 'sunny_dry',
+  sycamore: 'wet_bank', cottonwood: 'wet_bank', mexplum: 'sunny_moist', possumhaw: 'shady_moist', frostweed: 'shady_moist', starhibiscus: 'wet_bank',
+  bradford: 'sunny_moist', chinaberry: 'sunny_moist', honeysuckle: 'shady_moist', arundo: 'wet_bank',
 };
 
 const KITS = Object.keys(KIT_LABEL) as Kit[];

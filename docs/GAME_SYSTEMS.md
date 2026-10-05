@@ -80,14 +80,27 @@ Set `EXPO_PUBLIC_QUESTS_URL` to any static HTTPS URL (GitHub Pages, Cloudflare P
 5. Moderation and minor-safety review (reports, blocking, no free-form chat to start).
 6. Photo capture on native: add `expo-image-picker` in the next dev-client build (`features/scan/photo.ts` is the swap point).
 
-## Adventure mode (play without going outside)
+## Adventure mode (offline RPG)
 
-Toggle FIELD / ADVENTURE on the Map tab. Four virtual expeditions through real North Texas habitats (Blackland Prairie, Cross Timbers, Creek Bottom, Town and Garden), five stops each: two finds, a survey, a trap (spot the wrong ID) and a boss. All 24 plants appear. Code: `features/adventure/`.
+Toggle FIELD / ADVENTURE on the Map tab. A top-down adventure in **Greenwood**: walk with the D-pad (or arrow keys / WASD on web), talk with A (or Enter). Fully offline and saved on the device. Code: `features/rpg/`.
 
-- Puzzles use the field-guide data: name the plant from notes, or say whether a logged ID fits its notes. Mistakes cost lens pips; 0 / 1 / 2 mistakes = 3 / 2 / 1 stars.
-- Each attempt costs 1 energy (5 max, +1 per 10 min). Logging a real plant outdoors gives +3, so going outside always pays.
-- Learned plants show as **SKETCH** in the dex until logged outdoors. Adventure never counts as real data, territory, or leaderboard score. It has its own points.
-- Daily quest "Indoor explorer" and a weekly one use the new `adventure_nodes` rule.
+**Story and goal.** Invasive "Blight" plants are choking Greenwood. Restore four habitats (Blackland Prairie, Cross Timbers, Creek Bottom, Town and Garden). Each has a Blight Lord; beating it restores the habitat and **saves its guardian species** (fiction, not conservation claims). Save all four to finish. Habitats unlock in order.
+
+**Loop**
+- Wander tall grass for wild encounters. **Natives are befriended, never fought**: pick the right habitat (sunny/dry, sunny/moist, shady/moist, wet bank) using its field-guide clue. A wrong guess and it wilts away. Right, and it joins your team.
+- **Invasive species are the enemy** ("Blight"). Clear 4 in a region to challenge its Blight Lord.
+- Friendly spars with ranger NPCs give XP.
+- Battles are turn-based: types ROOT beats LEAF beats BLOOM beats ROOT (from plant form), a strong move and a coverage move, Mend (3), Guard, Seed packs, Switch, Run (wild only). Plants level up. Fainting never loses anything: you wake at the greenhouse.
+- Real tie-in: logging a plant outdoors gives a **seed pack** (heals 50% in battle). Plants you meet appear as **SKETCH** in the dex until logged outdoors. Win/befriend counts feed the "Indoor explorer" quests.
+
+**Design rules**
+- Adventure never counts as real data, territory, or leaderboard score.
+- Only invasive species are enemies, so the game never teaches players to harm natives.
+- Habitat "kits" and typings are game simplifications of the field-guide data; verify before publishing.
+
+**Save.** `plantdex.rpg.v1` via `lib/storage.ts` (localStorage on web, AsyncStorage on native). AsyncStorage is a native module: until the dev client is rebuilt, native falls back to memory. Loaded data is sanitised (`sanitizeRpg`).
+
+**Not yet built:** sound, animated NPCs, more habitats and species, battle animations, a story intro cutscene, a second save slot, original NPC art (NPCs reuse the six avatar sheets).
 
 ## Anti-cheat (client side)
 

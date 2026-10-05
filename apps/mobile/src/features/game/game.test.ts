@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { SPECIES } from '../dex/species';
 import { RIVALS, seedTerritory } from './rivals';
 import { sightingPoints } from './scoring';
+import { HOURLY_CAP, MIN_GAP_MS, checkLog, valueFactor } from './antiCheat';
 import { computeBadges, streakDays } from './badges';
 import { CSV_HEADER, toCsv } from './export';
 import { CLAIM, ME, addInfluence, buildLeaderboard, cellView, holdings, outcomeOf } from './territory';
@@ -121,4 +122,20 @@ test('community review: confirms most, disputes with a same-form look-alike, uns
   assert.equal(communityReview('liveoak', 'unsure', SPECIES, 0.6, 0).kind, 'disputed');
   assert.equal(communityReview('liveoak', 'likely', SPECIES, 0.6, 0).kind, 'confirmed');
   for (let i = 0; i < 20; i++) { const r = communityReview('bluebonnet', 'sure', SPECIES, 0.99, i / 20); assert.ok(r.kind === 'disputed' && sp(r.suggestedId).form === 'wildflower' && r.suggestedId !== 'bluebonnet'); }
+});
+
+test('anti-cheat: speed, hourly cap, duplicates, provisional value', () => {
+  const T = 1_000_000_000;
+  const s = (speciesId: string, at: number, cellId = 'c1') => ({ speciesId, cellId, at });
+  assert.deepEqual(checkLog([], 'liveoak', 'c1', T), { allowed: true, duplicate: false });
+  const fast = checkLog([s('liveoak', T - 5000)], 'pecan', 'c1', T);
+  assert.equal(fast.allowed, false);
+  if (!fast.allowed) { assert.equal(fast.reason, 'too_fast'); assert.equal(fast.waitMs, MIN_GAP_MS - 5000); }
+  const many = Array.from({ length: HOURLY_CAP }, (_, i) => s(`x${i}`, T - 60_000 - i * 60_000));
+  const capped = checkLog(many, 'pecan', 'c1', T);
+  assert.ok(!capped.allowed && capped.reason === 'hourly_cap');
+  assert.deepEqual(checkLog([s('liveoak', T - 3_600_000)], 'liveoak', 'c1', T), { allowed: true, duplicate: true });
+  assert.deepEqual(checkLog([s('liveoak', T - 3_600_000)], 'liveoak', 'c2', T), { allowed: true, duplicate: false });
+  assert.deepEqual(checkLog([s('liveoak', T - 7 * 3_600_000)], 'liveoak', 'c1', T), { allowed: true, duplicate: false });
+  assert.deepEqual([valueFactor('confirmed'), valueFactor(undefined), valueFactor('pending'), valueFactor('disputed')], [1, 1, 0.5, 0.5]);
 });

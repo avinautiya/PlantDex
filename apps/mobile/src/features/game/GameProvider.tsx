@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SPECIES, type Species } from '../dex/species';
-import { NODE_BY_ID } from '../adventure/data';
-import { finishNode, grantEnergy, newAdventure, regen, spendEnergy, ENERGY_PER_REAL_LOG, type Finish } from '../adventure/engine';
-import type { AdvState } from '../adventure/types';
+import { loadText, saveText } from '../../lib/storage';
+import { SAVE_KEY, grantSeed, newRpg, sanitizeRpg } from '../rpg/state';
+import type { RpgState } from '../rpg/types';
 import { ringCells, gridCells } from '../map/hexGrid';
 import { evaluate, parseFeed } from '../quests/engine';
 import { dayKey, generateAll } from '../quests/generate';
@@ -40,7 +40,6 @@ type State = {
   votes: Record<string, { vote: Vote; correct: boolean | null }>;
   privacy: boolean;
   rivalLogs: number;
-  adv: AdvState;
 };
 
 type Game = {
@@ -55,10 +54,10 @@ type Game = {
   simulateScan: () => LogOutcome;
   /** True when logging is locked to the player's real GPS cell. */
   liveLocation: boolean;
-  adv: AdvState;
+  /** Adventure (offline RPG) state. */
+  rpg: RpgState;
+  setRpg: (update: (s: RpgState) => RpgState) => void;
   sketched: ReadonlySet<string>;
-  advStart: (nodeId: string) => boolean;
-  advFinish: (nodeId: string, mistakes: number) => Finish;
   journal: Sighting[];
   resolveDispute: (id: string, accept: boolean) => void;
   verifyItems: VerifyView[];
@@ -97,7 +96,7 @@ const Ctx = createContext<Game | null>(null);
 function initial(originId: string): State {
   const t0 = Date.now();
   const sightings: Sighting[] = SEED_LOG.map(([id, hoursAgo], i) => ({ id: `seed-${i}`, status: 'confirmed' as const, speciesId: id, cellId: originId, at: t0 - hoursAgo * HOUR, points: sightingPoints(BY_ID[id], true), first: true, newCell: false }));
-  return { sightings, bonuses: [], claimed: [], territory: seedTerritory(gridCells(originId)), rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0, adv: newAdventure(t0) };
+  return { sightings, bonuses: [], claimed: [], territory: seedTerritory(gridCells(originId)), rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0 };
 }
 
 export function GameProvider({ originId, liveLocation, children }: { originId: string; liveLocation: boolean; children: ReactNode }) {
@@ -108,6 +107,29 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
   const cellsRef = useRef({ originId, cells });
   const [now, setNow] = useState(() => Date.now());
   const feedState = useQuestFeed();
+  const [rpg, setRpgRaw] = useState<RpgState>(() => newRpg());
+  const rpgRef = useRef(rpg);
+  const [rpgReady, setRpgReady] = useState(false);
+  const setRpgState = useCallback((update: (s: RpgState) => RpgState) => { rpgRef.current = update(rpgRef.current); setRpgRaw(rpgRef.current); }, []);
+
+  const sketched = useMemo<ReadonlySet<string>>(() => new Set(rpg.seen), [rpg.seen]);
+  const adventureLog = useMemo(() => rpg.wins.map((w) => ({ at: w.at, stars: 1 })), [rpg.wins]);
+
+  // Offline save: load once, then save (debounced) whenever the adventure changes.
+  useEffect(() => {
+    let alive = true;
+    void loadText(SAVE_KEY).then((txt) => {
+      if (!alive) return;
+      if (txt) { try { const saved = sanitizeRpg(JSON.parse(txt)); if (saved) setRpgState(() => saved); } catch { /* ignore bad save */ } }
+      setRpgReady(true);
+    });
+    return () => { alive = false; };
+  }, [setRpgState]);
+  useEffect(() => {
+    if (!rpgReady || !rpg.started) return;
+    const t = setTimeout(() => { void saveText(SAVE_KEY, JSON.stringify(rpg)); }, 500);
+    return () => clearTimeout(t);
+  }, [rpg, rpgReady]);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
 
@@ -167,11 +189,11 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
       confidence, stage: input.stage ?? null, cultivated: !!input.cultivated, abundance: input.abundance ?? 'one', note: input.note?.trim() || undefined, photoUri: input.photoUri ?? null,
       status: confidence === 'unsure' ? 'needs_id' : 'pending',
     };
-    const adv = check.duplicate ? s.adv : grantEnergy(regen(s.adv, t), ENERGY_PER_REAL_LOG);
-    commit(push({ ...s, adv, sightings: [...s.sightings, sighting], territory }, `${species.common}: ${text}${check.duplicate ? '' : ` +${ENERGY_PER_REAL_LOG} energy`}`, false, check.duplicate ? 'info' : described.tone));
+    if (!check.duplicate) setRpgState((r) => (r.started ? grantSeed(r) : r));
+    commit(push({ ...s, sightings: [...s.sightings, sighting], territory }, `${species.common}: ${text}${check.duplicate ? '' : ' +1 seed pack'}`, false, check.duplicate ? 'info' : described.tone));
     reviewLater(sighting.id);
     return { ok: true, species, points, isNew: sighting.first, cellId, outcome, text, sighting, duplicate: check.duplicate };
-  }, [commit, reviewLater, liveLocation]);
+  }, [commit, reviewLater, liveLocation, setRpgState]);
 
   /** Quick log used by the dex demo buttons. */
   const logSighting = useCallback((speciesId: string, cellId?: string) => submitObservation({ speciesId, cellId }), [submitObservation]);
@@ -225,11 +247,11 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
   const resolveCell = useCallback((t: Target) => { const ids = ringCells(cells, t.ring); return ids.length ? ids[t.slot % ids.length] : null; }, [cells]);
   const parsed = useMemo(() => parseFeed(feedState.json, KNOWN, now), [feedState.json, now]);
   const quests = useMemo<QuestView[]>(() => {
-    const ctx = { sightings: state.sightings, species: (id: string) => BY_ID[id], month: new Date(now).getMonth() + 1, resolveCell, cellsHeld: held[ME] ?? 0, adventureLog: state.adv.log };
+    const ctx = { sightings: state.sightings, species: (id: string) => BY_ID[id], month: new Date(now).getMonth() + 1, resolveCell, cellsHeld: held[ME] ?? 0, adventureLog };
     return [...generateAll(new Date(now), SPECIES), ...parsed.events].map((q) => ({
       ...q, ...evaluate(q, ctx), claimed: state.claimed.includes(q.id), targetCell: q.rule.type === 'log_in_target' ? resolveCell(q.rule.target) : null,
     }));
-  }, [state.sightings, state.claimed, state.adv.log, now, resolveCell, held, parsed.events]);
+  }, [state.sightings, state.claimed, adventureLog, now, resolveCell, held, parsed.events]);
   const questCells = useMemo(() => new Set(quests.filter((q) => q.targetCell && !q.done).map((q) => q.targetCell as string)), [quests]);
 
   const journal = useMemo(() => [...state.sightings].sort((a, b) => b.at - a.at), [state.sightings]);
@@ -250,22 +272,6 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
   const badges = useMemo(() => computeBadges(state.sightings, (id) => BY_ID[id], { verified: voteList.length, streak, held: held[ME] ?? 0 }), [state.sightings, voteList.length, streak, held]);
   const exportCsv = useCallback(() => toCsv([...ref.current.sightings].sort((a, b) => a.at - b.at), (id) => BY_ID[id], ref.current.privacy), []);
 
-  const adv = useMemo(() => regen(state.adv, now), [state.adv, now]);
-  const sketched = useMemo<ReadonlySet<string>>(() => new Set(state.adv.sketched), [state.adv.sketched]);
-  const advStart = useCallback((nodeId: string) => {
-    if (!NODE_BY_ID[nodeId]) return false;
-    const next = spendEnergy(ref.current.adv, Date.now());
-    if (!next) return false;
-    commit({ ...ref.current, adv: next });
-    return true;
-  }, [commit]);
-  const advFinish = useCallback((nodeId: string, mistakes: number): Finish => {
-    const s = ref.current;
-    const f = finishNode(s.adv, NODE_BY_ID[nodeId], mistakes, Date.now());
-    commit({ ...s, adv: f.state });
-    return f;
-  }, [commit]);
-
   const claimQuest = useCallback((id: string) => {
     const s = ref.current;
     const q = quests.find((x) => x.id === id);
@@ -277,7 +283,7 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
   const selectedCellId = state.selectedId && cells.some((c) => c.id === state.selectedId) ? state.selectedId : originId;
   const value: Game = {
     originId, selectedCellId, selectCell: (id) => commit({ ...ref.current, selectedId: id }),
-    entries, loggedCount: Object.keys(entries).length, total: SPECIES.length, logSighting, submitObservation, simulateScan, liveLocation, adv, sketched, advStart, advFinish, journal, resolveDispute,
+    entries, loggedCount: Object.keys(entries).length, total: SPECIES.length, logSighting, submitObservation, simulateScan, liveLocation, rpg, setRpg: setRpgState, sketched, journal, resolveDispute,
     verifyItems, castVote, verifiedCount: voteList.length, accuracy, streak, badges, privacy: state.privacy, setPrivacy: (on) => commit({ ...ref.current, privacy: on }), exportCsv,
     community: { total: 612 + state.rivalLogs + state.sightings.length, goal: 1000 },
     territory: state.territory, held, myScore, leaderboard, quests, questCells, claimQuest,

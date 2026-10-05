@@ -5,7 +5,7 @@ import { PixelBox } from '../../components/PixelBox';
 import { PixelIcon, type IconName } from '../../components/PixelIcon';
 import { crispImage, pixelFont, pixelFontRegular, px } from '../../design/pixel';
 import { latLngToCell } from 'h3-js';
-import { AdventureScreen } from '../adventure/AdventureScreen';
+import { AdventureScreen } from '../rpg/AdventureScreen';
 import { DexScreen } from '../dex/DexScreen';
 import { PixelChip } from '../../components/PixelChip';
 import { GameProvider, useGame } from '../game/GameProvider';
@@ -72,7 +72,7 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
       <View style={styles.toastSlot} pointerEvents="box-none"><Toast /></View>
       <View style={styles.middle} pointerEvents="box-none">
         {activeNav === 'MAP' && <View style={styles.modeRow} pointerEvents="box-none"><PixelChip small accent={selected.accent} label="FIELD" on={mode === 'field'} onPress={() => setMode('field')} /><PixelChip small accent={selected.accent} label="ADVENTURE" on={mode === 'adventure'} onPress={() => setMode('adventure')} /></View>}
-        {activeNav === 'MAP' && mode === 'adventure' && <AdventureScreen accent={selected.accent} />}
+        {activeNav === 'MAP' && mode === 'adventure' && <AdventureScreen accent={selected.accent} avatarId={avatarId} />}
         {activeNav === 'DEX' && <DexScreen accent={selected.accent} />}
         {activeNav === 'SCAN' && <ScanScreen accent={selected.accent} />}
         {activeNav === 'QUESTS' && <QuestsScreen accent={selected.accent} onShowMap={() => setActiveNav('MAP')} />}

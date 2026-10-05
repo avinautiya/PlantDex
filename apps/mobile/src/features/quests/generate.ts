@@ -35,7 +35,7 @@ export function generateDaily(now: Date, species: Species[]): QuestDef[] {
       ? { ...base, id: `d-${key}-2`, title: 'Report an invader', desc: 'Log one invasive plant. Documenting them helps land managers.', reward: 45, rule: { type: 'log_status', status: 'invasive', count: 1 } }
       : { ...base, id: `d-${key}-2`, title: 'Know your natives', desc: 'Log two native plants.', reward: 40, rule: { type: 'log_status', status: 'native', count: 2 } },
     { ...base, id: `d-${key}-3`, title: 'Reach the marker', desc: 'Log a plant in the marked cell.', reward: 60, rule: { type: 'log_in_target', target: { ring, slot }, count: 1 } },
-    { ...base, id: `d-${key}-4`, title: 'Indoor explorer', desc: 'Clear 2 adventure stops.', reward: 30, rule: { type: 'adventure_nodes', count: 2 } },
+    { ...base, id: `d-${key}-4`, title: 'Indoor explorer', desc: 'Win or befriend 2 in Adventure.', reward: 30, rule: { type: 'adventure_nodes', count: 2 } },
   ];
 }
 
@@ -50,7 +50,7 @@ export function generateWeekly(now: Date): QuestDef[] {
     { title: 'Rare find', desc: 'Log a rare plant.', reward: 120, rule: { type: 'log_rarity', min: 3, count: 1 } },
     { title: 'Fresh ground', desc: 'Log a plant in 3 cells you have not explored.', reward: 130, rule: { type: 'log_new_cells', count: 3 } },
     { title: 'New to you', desc: 'Add 3 new species to your dex.', reward: 140, rule: { type: 'log_new_species', count: 3 } },
-    { title: 'Trailblazer', desc: 'Clear 8 adventure stops.', reward: 120, rule: { type: 'adventure_nodes', count: 8 } },
+    { title: 'Trailblazer', desc: 'Win or befriend 8 in Adventure.', reward: 120, rule: { type: 'adventure_nodes', count: 8 } },
   ];
   const order = pool.map((p, i) => ({ p, k: r(), i })).sort((a, b) => a.k - b.k).slice(0, 3);
   return order.map(({ p }, i) => ({ ...base, ...p, id: `w-${key}-${i}` }));

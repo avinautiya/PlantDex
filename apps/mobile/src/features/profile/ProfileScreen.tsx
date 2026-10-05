@@ -15,7 +15,7 @@ function Btn({ label, onPress, fill, color = '#FFFFFF' }: { label: string; onPre
 }
 
 export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: string; avatarId: AvatarId; onPickAvatar: (id: AvatarId) => void }) {
-  const { loggedCount, total, journal, accuracy, verifiedCount, streak, badges, held, privacy, setPrivacy, exportCsv, adv } = useGame();
+  const { loggedCount, total, journal, accuracy, verifiedCount, streak, badges, held, privacy, setPrivacy, exportCsv, rpg } = useGame();
   const [msg, setMsg] = useState('');
   const earned = badges.filter((b) => b.earned).length;
   const doExport = async () => { try { await saveText('plantdex-observations.csv', exportCsv()); setMsg(`Exported ${journal.length} observations.`); } catch { setMsg('Export was cancelled.'); } };
@@ -29,7 +29,7 @@ export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: stri
           <Stat n={String(journal.length)} l="OBSERVATIONS" /><Stat n={`${loggedCount}/${total}`} l="SPECIES" /><Stat n={String(streak)} l="DAY STREAK" />
         </View>
         <View style={styles.stats}>
-          <Stat n={accuracy === null ? '--' : `${accuracy}%`} l="ACCURACY" /><Stat n={String(verifiedCount)} l="REVIEWED" /><Stat n={String(adv.points)} l="ADVENTURE PTS" /><Stat n={`${held[ME] ?? 0}`} l="CELLS" />
+          <Stat n={accuracy === null ? '--' : `${accuracy}%`} l="ACCURACY" /><Stat n={String(verifiedCount)} l="REVIEWED" /><Stat n={`${rpg.saved.length}/4`} l="SPECIES SAVED" /><Stat n={`${held[ME] ?? 0}`} l="CELLS" />
         </View>
       </PixelBox>
 

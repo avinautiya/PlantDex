@@ -5,7 +5,7 @@ import type { PlayerMotion } from './usePlayerMotion.native';
 function startCoordinate(): [number, number] {
   const q = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
   const lat = parseFloat(q.get('lat') ?? ''), lng = parseFloat(q.get('lng') ?? '');
-  return Number.isFinite(lat) && Number.isFinite(lng) ? [lng, lat] : [-96.8236, 33.1507];
+  return Number.isFinite(lat) && Number.isFinite(lng) ? [lng, lat] : [-96.7736532, 33.1029959];
 }
 const start = startCoordinate();
 const demo: PlayerMotion = { coordinate: start, heading: 18, speed: 0.55, isLive: false };

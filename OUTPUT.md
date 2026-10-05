@@ -88,6 +88,10 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
 - **Random events** (`runEvent`, every 40 to 80s outdoors): dew shower (temporary `bonus` pickups, not saved), Blight surge (3 extra Blight), rare visitor (gold ring, `Spawn.rare`, level +3, prefers unowned natives).
 - **Ambient critters** (`Critter` in `WorldView.tsx`): 9 butterflies per outdoor map, visual only.
 - **Rival Bram Gale** (Mayor Bright's nephew): three duels (prairie L8, timbers L13, creek L17) via scenes `rival_prairie|timbers|creek` in `story.ts`, placed by `rival()` in `maps.ts` `decorate()`. Flags `rival1..3`, `rival_turned` (he turns on Everbloom after the creek). Not yet used afterwards: next, have Bram appear in town/nursery and help in the finale when `rival_turned`.
+- **Field tweaks**: field avatar shrunk 72px to 54px (`PlayerAvatar.tsx`); default location (web `?lat&lng` fallback and native fallback) is now 4108 Hearthlight Court, Plano TX = lng -96.7736532, lat 33.1029959.
+- **Dex PHOTOS** now opens iNaturalist in an in-app browser via `expo-web-browser` (native in-app sheet; on web a popup). New **SUBMIT** button opens the iNaturalist new-observation form (citizen-science hand-off). `expo-web-browser` is a new dep + app.json plugin: native needs a dev-client rebuild.
+- **Friend duels** (`rpg/duel.ts`, menu tab DUEL): serverless. Team encoded as `PD1.species:level,...`; a friend pastes it and fights a copy (friendly battle, rewards once per code via `trainerId duel:<code>`). True "meet nearby and duel" like Pokemon Go needs a backend (e.g. Supabase realtime presence by H3 cell) and is NOT built.
+- **Citizen science already in**: SCAN logging, Journal, community Verify, anti-cheat, privacy export, Field Code (`features/scan`, `features/game`). Possible next: export observations as iNaturalist-compatible CSV, ask for GPS accuracy/obscured location, "needs ID" queue.
 - Still stationary: town NPCs, trainers, bosses. Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
 
 ## Status and honest limits

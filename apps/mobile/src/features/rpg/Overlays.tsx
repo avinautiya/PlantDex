@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { decodeDuel, encodeDuel } from './duel';
 import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
 import { pixelFont, pixelFontRegular, px } from '../../design/pixel';
@@ -199,8 +200,10 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
   );
 }
 
-type MenuTab = 'TEAM' | 'HERBARIUM' | 'QUESTS' | 'BAG';
-export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose }: { rpg: RpgState; accent: string; tab: MenuTab; onTab: (t: MenuTab) => void; onToggle: (uid: string) => void; onClose: () => void }) {
+type MenuTab = 'TEAM' | 'HERBARIUM' | 'QUESTS' | 'BAG' | 'DUEL';
+export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose, onDuel }: { rpg: RpgState; accent: string; tab: MenuTab; onTab: (t: MenuTab) => void; onToggle: (uid: string) => void; onClose: () => void; onDuel: (code: string) => void }) {
+  const [code, setCode] = useState('');
+  const bad = code.trim().length > 0 && !decodeDuel(code);
   const active = Object.keys(QUESTS).filter((id) => rpg.quests[id] === 'active');
   const done = Object.keys(QUESTS).filter((id) => rpg.quests[id] === 'done');
   const ownedIds = new Set(rpg.roster.map((c) => c.speciesId));
@@ -209,7 +212,7 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose }: { rpg: 
   return (
     <View style={s.scrim}>
       <PixelBox padding={8}>
-        <View style={s.row}>{(['TEAM', 'HERBARIUM', 'QUESTS', 'BAG'] as MenuTab[]).map((t) => <Btn key={t} flex label={t === 'HERBARIUM' ? 'PLANTS' : t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} />)}</View>
+        <View style={s.row}>{(['TEAM', 'HERBARIUM', 'QUESTS', 'BAG', 'DUEL'] as MenuTab[]).map((t) => <Btn key={t} flex label={t === 'HERBARIUM' ? 'PLANTS' : t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} />)}</View>
         <ScrollView style={{ maxHeight: 360, marginTop: 6 }} showsVerticalScrollIndicator={false}>
           {tab === 'TEAM' && rpg.roster.map((c: Companion) => {
             const inParty = rpg.party.includes(c.uid), max = maxHpOf(c.speciesId, c.level);
@@ -247,6 +250,15 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose }: { rpg: 
             })}
             {wildflowerQuest && <Text style={s.small}>★ counts toward Wildflower count.</Text>}
           </>}
+          {tab === 'DUEL' && <>
+            <Text style={s.small}>Battle a friend team. Share your code, paste theirs. Once per code for rewards.</Text>
+            <Text style={[s.eyebrow, { marginTop: 8 }]}>YOUR CODE</Text>
+            <Text selectable style={s.code}>{encodeDuel(rpg)}</Text>
+            <Text style={[s.eyebrow, { marginTop: 8 }]}>FRIEND CODE</Text>
+            <TextInput value={code} onChangeText={setCode} placeholder="PD1.bluebonnet:12,..." placeholderTextColor="#9A8F78" autoCapitalize="none" autoCorrect={false} style={s.input} />
+            {bad && <Text style={[s.small, { color: '#C0392B' }]}>Invalid code.</Text>}
+            <View style={{ marginTop: 6 }}><Btn label="DUEL" onPress={() => onDuel(code.trim())} fill={accent} disabled={!code.trim() || bad} /></View>
+          </>}
           {tab === 'QUESTS' && <>
             {active.length === 0 && <Text style={s.line}>No active quests.</Text>}
             {active.map((id) => { const q = QUESTS[id]; const obj = q.objectives.find((o) => evalCond(o.when, rpg)); return <View key={id} style={s.quest}><Text style={s.name}>{q.main ? '★ ' : ''}{q.title}</Text><Text style={s.line}>{obj?.text}</Text>{q.progress && <Text style={s.small}>{q.progress(rpg)}</Text>}</View>; })}
@@ -280,6 +292,7 @@ const s = StyleSheet.create({
   ground: { position: 'absolute', height: 14, backgroundColor: '#8FCB62' }, abs: { position: 'absolute' },
   log: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }, logLine: { fontFamily: pixelFontRegular, fontSize: 13, color: '#E8F3EA', lineHeight: 17 }, menu: { gap: 0 }, moveGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, moveCell: { width: '48.5%' }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 1 },
   herb: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginVertical: 3 }, herbCell: { width: 64, alignItems: 'center', borderWidth: 2, paddingVertical: 2, backgroundColor: '#FFF8E6' }, herbName: { fontFamily: pixelFont, fontSize: 8, color: px.ink, marginTop: 1 }, herbForm: { fontFamily: pixelFontRegular, fontSize: 8, color: px.inkSoft },
+  code: { fontFamily: pixelFontRegular, fontSize: 12, color: px.ink, backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 }, input: { fontFamily: pixelFontRegular, fontSize: 13, color: px.ink, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: px.ink, padding: 4, marginTop: 2 },
   quest: { marginBottom: 8 }, title2: { ...StyleSheet.absoluteFill, backgroundColor: '#0E1B13', alignItems: 'center', justifyContent: 'center', zIndex: 20, padding: 16 },
   cardTitle: { fontFamily: pixelFont, fontSize: 30, color: '#F5D58A', textAlign: 'center', letterSpacing: 2 }, cardSub: { fontFamily: pixelFontRegular, fontSize: 12, color: '#9DB8A5', letterSpacing: 2, marginBottom: 10 },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },

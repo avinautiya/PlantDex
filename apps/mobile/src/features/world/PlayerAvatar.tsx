@@ -50,8 +50,8 @@ export function PlayerAvatar({ motion, avatarId }: { motion: PlayerMotion; avata
   const animated = useAnimatedStyle(() => ({ transform: [{ translateY: motion.speed > 0.4 ? -1 - bob.value * 2 : 0 }] }));
   const heading = useAnimatedStyle(() => ({ transform: [{ rotate: `${motion.heading}deg` }] }));
   const visibleFrame = motion.speed <= 0.08 ? 0 : walkFrames[phase];
-  const frameX = -(visibleFrame % 4) * 72;
-  const frameY = -Math.floor(visibleFrame / 4) * 72;
+  const frameX = -(visibleFrame % 4) * 54;
+  const frameY = -Math.floor(visibleFrame / 4) * 54;
   const avatar = AVATARS.find((candidate) => candidate.id === avatarId) ?? AVATARS[0];
   return <View pointerEvents="none" style={styles.wrap}>
     <PixelRing live={motion.isLive} color={motion.isLive ? px.sky : avatar.accent} />
@@ -67,8 +67,8 @@ const styles = StyleSheet.create({
   range: { position: 'absolute' },
   heading: { position: 'absolute', top: 0, width: RING_SIZE, height: RING_SIZE, alignItems: 'center' },
   arrow: { width: 10, height: 10, marginTop: -4, alignItems: 'center', justifyContent: 'center' }, arrowTip: { width: 4, height: 4 },
-  footShadow: { position: 'absolute', bottom: RING_SIZE / 2 - 34, width: 36, height: 8, backgroundColor: 'rgba(40,60,40,0.3)' },
-  avatar: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' }, frame: { width: 72, height: 72, overflow: 'hidden' }, sheet: { position: 'absolute', width: 288, height: 144 },
+  footShadow: { position: 'absolute', bottom: RING_SIZE / 2 - 26, width: 28, height: 6, backgroundColor: 'rgba(40,60,40,0.3)' },
+  avatar: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center' }, frame: { width: 54, height: 54, overflow: 'hidden' }, sheet: { position: 'absolute', width: 216, height: 108 },
   tag: { position: 'absolute', bottom: -14 }, tagRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, dot: { width: 6, height: 6 },
   tagText: { fontFamily: pixelFont, fontSize: 10, letterSpacing: 0.5, color: px.ink },
 });

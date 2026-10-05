@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
 import { pixelFont, pixelFontRegular, px } from '../../design/pixel';
@@ -44,7 +45,8 @@ function Card({ species, logged, sketch, onPress, isNew, now }: { species: Speci
 function Detail({ species, entry, sketch, accent, isNew, result, month, cellLabel, demo, onClose, onLog }: { species: Species; entry?: { count: number; firstAt: string }; sketch: boolean; accent: string; isNew: boolean; result?: LogResult; month: number; cellLabel: string; demo: boolean; onClose: () => void; onLog: () => void }) {
   const logged = !!entry;
   const known = logged || sketch;
-  const photos = () => { void Linking.openURL(`https://www.inaturalist.org/taxa/search?q=${encodeURIComponent(species.sci)}`); };
+  const photos = () => { void WebBrowser.openBrowserAsync(`https://www.inaturalist.org/taxa/search?q=${encodeURIComponent(species.sci)}`); };
+  const submit = () => { void WebBrowser.openBrowserAsync('https://www.inaturalist.org/observations/new'); };
   return <View style={styles.scrim}>
     <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close entry" />
     <PixelBox padding={10}>
@@ -94,6 +96,7 @@ function Detail({ species, entry, sketch, accent, isNew, result, month, cellLabe
       <View style={styles.btnRow}>
         {demo && <Button flex label={logged ? 'LOG SIGHTING' : 'LOG IT'} onPress={onLog} fill={accent} />}
         <Button label="PHOTOS" onPress={photos} fill={px.creamDeep} color={px.ink} />
+        <Button label="SUBMIT" onPress={submit} fill={px.creamDeep} color={px.ink} />
         <Button label="CLOSE" onPress={onClose} fill={px.creamDeep} color={px.ink} />
       </View>
     </PixelBox>

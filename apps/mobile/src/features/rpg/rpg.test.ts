@@ -6,6 +6,7 @@ import { act, foeChoice, newBattle, xpFor, type Act, type Battle } from './battl
 import { REGIONS, REGION_ORDER } from './encounter';
 import { ITEMS } from './items';
 import { bearing, guide, mainTarget, nextHop } from './objective';
+import { decodeDuel, encodeDuel } from './duel';
 import { makeSpawns, stepSpawns, type Spawn } from './spawns';
 import { ENTRY_X, REGION_H, DELTA, MAPS, WALKABLE, OBSTACLE, tileKey, tileAt, walkable, type GameMap } from './maps';
 import { QUESTS } from './quests';
@@ -528,4 +529,15 @@ test('living world: Blight hunts and ambushes, natives shy away, nothing leaves 
   assert.ok(Math.abs(far.x - 13) + Math.abs(far.y - 20) >= 2, 'native flees');
   const rr = rng(7); let w: Spawn[] = [native];
   for (let i = 0; i < 200; i++) { w = stepSpawns(w, { ...base, player: { x: 1, y: 38 }, r: rr }, walkable).list; assert.ok(WALKABLE.has(m.tiles[w[0].y][w[0].x])); assert.ok(Math.abs(w[0].x - 14) + Math.abs(w[0].y - 20) <= 4); }
+});
+
+test('duel codes: round-trip, reject junk, clamp levels', () => {
+  const s = chooseStarter(newRpg(), 'bluebonnet', 'normal');
+  const code = encodeDuel(s);
+  assert.match(code, /^PD1\.bluebonnet:\d+$/);
+  assert.deepEqual(decodeDuel(code)?.map((f) => f.speciesId), ['bluebonnet']);
+  assert.equal(decodeDuel('hello'), null);
+  assert.equal(decodeDuel('PD1.notaplant:5'), null);
+  assert.equal(decodeDuel('PD1.bluebonnet:5,redbud:5,pecan:5,liveoak:5'), null);
+  assert.equal(decodeDuel('PD1.bluebonnet:99')?.[0].level, 40);
 });

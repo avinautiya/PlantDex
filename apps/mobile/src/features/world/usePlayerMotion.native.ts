@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import * as Location from 'expo-location';
 
 export type PlayerMotion = { coordinate: [number, number]; heading: number; speed: number; isLive: boolean };
-const fallback: PlayerMotion = { coordinate: [-96.8236, 33.1507], heading: 18, speed: 0, isLive: false };
+const fallback: PlayerMotion = { coordinate: [-96.7736532, 33.1029959], heading: 18, speed: 0, isLive: false };
 
 /** Foreground-only: no background tracking and no stored location history. */
 export function usePlayerMotion() {

@@ -29,10 +29,11 @@
           "locationWhenInUsePermission": "PlantDex uses your location while you explore nearby ecological territory."
         }
       ],
-      "@rnmapbox/maps"
+      "@rnmapbox/maps",
+      "expo-web-browser"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
-    },
+    }
   }
 }

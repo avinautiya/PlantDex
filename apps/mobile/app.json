@@ -40,7 +40,14 @@
       ]
     ],
     "web": {
-      "favicon": "./assets/favicon.png"
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "PlantDex",
+      "shortName": "PlantDex",
+      "description": "A pixel-art nature game. Explore your real neighbourhood, find real plants, and save the species of Greenwood.",
+      "themeColor": "#1F3A2B",
+      "backgroundColor": "#1F3A2B"
     }
   }
 }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LIMITS, spend } from './apiBudget';
+import { analyticsOn, validCode } from '../../lib/analytics';
+import { MAX_BACKUP_BYTES, makeBackup, parseBackup } from '../../lib/backup';
 import { areaOf, buildHotspots, fmtDistance, parseSpeciesCounts, speciesCountsUrl, matchSpecies, nearbyUrl, parseObservations, roundCoord, towards } from './nearby';
 import { compass, isWindy, parseWind, windStrength, windUrl } from './wind';
 import { nicheLabel, nichePoints, parseTaxa, taxaUrl } from './taxa';
@@ -108,4 +110,21 @@ test('nearby: species list for evidence', () => {
   assert.deepEqual(parseSpeciesCounts({ results: [{ taxon: { name: 'Taraxacum officinale' } }, {}, { taxon: { name: 7 } }] }), ['taraxacum officinale']);
   assert.deepEqual(parseSpeciesCounts(null), []);
   assert.ok(speciesCountsUrl(40.7813, -73.974).includes('lat=40.78') && speciesCountsUrl(40.7813, -73.974).includes('per_page=500'));
+});
+
+test('analytics: only valid site codes, and counting is off by default', () => {
+  assert.ok(validCode('plantdex-research')); assert.ok(validCode('abc'));
+  assert.ok(!validCode('')); assert.ok(!validCode('a'));
+  assert.ok(!validCode('x.evil.com/')); assert.ok(!validCode('A B')); assert.ok(!validCode('a'.repeat(40)));
+  assert.equal(analyticsOn(), false); // no window and no code in tests
+});
+
+test('backup: round trip, junk and oversize are refused', () => {
+  const text = makeBackup({ v: 1, sightings: [] }, { started: true }, 123);
+  const r = parseBackup(text);
+  assert.ok(r.ok && r.backup.at === 123 && (r.backup.rpg as { started: boolean }).started);
+  assert.equal(parseBackup('hello').ok, false);
+  assert.equal(parseBackup(JSON.stringify({ app: 'other', v: 1, at: 1, field: {} })).ok, false);
+  assert.equal(parseBackup(JSON.stringify({ app: 'plantdex', v: 1, at: 1 })).ok, false);
+  assert.equal(parseBackup('x'.repeat(MAX_BACKUP_BYTES + 1)).ok, false);
 });

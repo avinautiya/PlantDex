@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadText, saveText } from '../../lib/storage';
 import { useGame } from '../game/GameProvider';
+import { trackEvent } from '../../lib/analytics';
 import { ARRIVE_M, areaOf, buildHotspots, nearbyUrl, parseObservations, parseSpeciesCounts, speciesCountsUrl, towards, type Hotspot, type Obs } from './nearby';
 import { budgetedJson } from './apiBudget';
 import { CALM, parseWind, windUrl, type Wind } from './wind';
@@ -90,7 +91,7 @@ export function NearbyProvider({ coordinate, live, children }: { coordinate: [nu
     status, spots, wind, nearbySci,
     selected: spots.find((s) => s.id === selectedId) ?? null, guided,
     select: setSelectedId,
-    guide: (id) => { arrived.current = null; setGuideId(id); },
+    guide: (id) => { arrived.current = null; setGuideId(id); if (id) trackEvent('hotspot-guide'); },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

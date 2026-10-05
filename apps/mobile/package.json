@@ -45,7 +45,9 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test": "node --import ./scripts/register-ts.mjs --test \"src/**/*.test.ts\""
+    "test": "node --import ./scripts/register-ts.mjs --test \"src/**/*.test.ts\"",
+    "build:web": "expo export --platform web && node scripts/postbuild-web.mjs",
+    "serve:web": "npx serve dist -s -l 4173"
   },
   "private": true
 }

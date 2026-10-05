@@ -13,6 +13,7 @@ import { REGIONS, REGION_ORDER, blightNeeded, rollEncounter, shouldEncounter } f
 import { itemName } from './items';
 import { WALKABLE, DELTA, MAPS, type GameMap, type Pickup, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, spotter, tileAt, visibleEntities, tileKey, walkable, type Scene } from './maps';
 import { decodeDuel } from './duel';
+import { trackEvent } from '../../lib/analytics';
 import { rng, seedOf } from './rng';
 import { checklist, guide } from './objective';
 import { DOT, MiniMap, type Dot } from './MiniMap';
@@ -505,7 +506,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
       {ui.k === 'choice' && <View style={styles.dialogue}><ChoiceBox who={ui.who} prompt={ui.prompt} options={ui.options} accent={accent} onPick={(i) => { if (runRef.current) runRef.current = choose(runRef.current, i); pump(); }} /></View>}
       {ui.k === 'title' && <TitleCard text={ui.text} sub={ui.sub} onDone={pump} />}
       {ui.k === 'shop' && <ShopView stock={ui.stock} dew={rpg.dew} accent={accent} onBuy={(item, price) => { const paid = spendDew(sref.current, price); if (paid) commit(() => giveItem(paid, item)); }} onClose={pump} />}
-      {ui.k === 'starter' && <StarterView accent={accent} onPick={(id, d) => { commit((s) => chooseStarter(s, id, d)); synced.current = true; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); startScript(PROLOGUE); }} />}
+      {ui.k === 'starter' && <StarterView accent={accent} onPick={(id, d) => { trackEvent('adventure-start'); commit((s) => chooseStarter(s, id, d)); synced.current = true; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); startScript(PROLOGUE); }} />}
       {ui.k === 'befriend' && <BefriendView st={ui.st} accent={accent} onChoose={onKit} onClose={() => { pendingSpawn.current = null; setUi({ k: 'explore' }); }} />}
       {ui.k === 'battle' && <BattleView ui={ui.ui} accent={accent} onAct={onBattleAct} onSwitchOpen={(o) => setUi({ k: 'battle', ctx: ui.ctx, cmd: ui.cmd, ui: { ...ui.ui, switching: o } })} onRun={() => endBattle(true)} onEnd={() => endBattle(false)} />}
       {ui.k === 'menu' && <MenuView rpg={rpg} accent={accent} tab={ui.tab} onTab={(tab) => setUi({ k: 'menu', tab })} onToggle={(uid) => commit((s) => setParty(s, s.party.includes(uid) ? s.party.filter((x) => x !== uid) : [...s.party, uid]))} onClose={() => setUi({ k: 'explore' })} onDuel={(code) => { const foes = decodeDuel(code); if (!foes) return; setUi({ k: 'explore' }); beginBattle({ c: 'battle', name: 'Friend duel', foes, friendly: true, trainerId: `duel:${code}` }); }} />}

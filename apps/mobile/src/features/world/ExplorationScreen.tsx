@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
 import { PixelIcon, type IconName } from '../../components/PixelIcon';
@@ -136,6 +136,20 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
   const { leaderboard, lifetimeXp, addWalk } = useGame();
   const { wind, selected: spot, select: selectSpot } = useNearby();
   const lv = fieldLevel(lifetimeXp);
+  // desktop shortcuts: 1-5 switch tabs, T switches mode (Adventure keeps arrows/WASD, Enter/E and M/Esc for itself)
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const tabs = ['MAP', 'DEX', 'SCAN', 'QUESTS', 'PROFILE'];
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return;
+      if (e.key >= '1' && e.key <= '5') { setActiveNav(tabs[Number(e.key) - 1]); }
+      else if (e.key === 't' || e.key === 'T') { setActiveNav('MAP'); setMode((m) => (m === 'field' ? 'adventure' : 'field')); }
+      else if (e.key === 'Escape') setActiveNav((n) => (n === 'MAP' ? n : 'MAP'));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   // count real walking: speed-filtered steps, flushed every ~25 m so the store is not hammered every frame
   const walkRef = useRef<{ at: [number, number]; t: number; pending: number } | null>(null);
   useEffect(() => {

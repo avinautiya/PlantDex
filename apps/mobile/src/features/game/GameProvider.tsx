@@ -16,6 +16,8 @@ import { RIVALS, rivalMove, rivalName, seedTerritory } from './rivals';
 import { sightingPoints } from './scoring';
 import { WALK_REWARD, WALK_REWARD_EVERY, fieldLevel } from './progress';
 import { FIELD_SAVE_KEY, sanitizeField, type FieldSave, type NicheLog } from './fieldSave';
+import { makeBackup, parseBackup } from '../../lib/backup';
+import { trackEvent } from '../../lib/analytics';
 import { chestState, levelLoot, type ChestSave, type Loot } from './rewards';
 import { confirmChance, evidencePoints, type Evidence } from './evidence';
 import { nichePoints, type Taxon } from '../field/taxa';
@@ -114,6 +116,9 @@ type Game = {
   /** Rewards for every field level reached, claimed or not. */
   levelRewards: { level: number; loot: Loot; claimed: boolean }[];
   claimLevel: (level: number) => Loot | null;
+  /** Progress transfer without an account: one text file with both saves. */
+  exportBackup: () => string;
+  importBackup: (text: string) => { ok: boolean; message: string };
 };
 
 const WEEK = 7 * 86_400_000;
@@ -251,7 +256,7 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
       confidence, stage: input.stage ?? null, cultivated: !!input.cultivated, abundance: input.abundance ?? 'one', note: input.note?.trim() || undefined, photoUri: input.photoUri ?? null,
       status: strong ? 'confirmed' : confidence === 'unsure' || ev?.tier === 'weak' ? 'needs_id' : 'pending', evidence: ev?.score,
     };
-    if (!check.duplicate) setRpgState((r) => (r.started ? grantSeed(r) : r));
+    if (!check.duplicate) { setRpgState((r) => (r.started ? grantSeed(r) : r)); trackEvent('first-log'); }
     commit(push({ ...s, sightings: [...s.sightings, sighting], territory }, `${species.common}: ${strong ? 'strong evidence, confirmed! ' : ''}${text}${check.duplicate ? '' : ' +1 seed pack'}`, false, check.duplicate ? 'info' : described.tone));
     if (!strong) reviewLater(sighting.id);
     return { ok: true, species, points, isNew: sighting.first, cellId, outcome, text, sighting, duplicate: check.duplicate };
@@ -374,6 +379,7 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
       id: `n${now}`, taxonId: input.taxon?.id ?? null, name: input.taxon?.common ?? 'Mystery plant', sci: input.taxon?.sci ?? '', rank: input.taxon?.rank ?? 'unknown',
       at: now, cellId, note: desc.slice(0, 280), photoUri: input.photoUri, refPhoto: input.taxon?.photo ?? null, points, status: input.taxon ? 'pending' : 'needs_id',
     };
+    trackEvent('notebook-log');
     commit(push({ ...s, notebook: [entry, ...s.notebook], bonuses: [...s.bonuses, { at: now, points, label: `Notebook: ${entry.name}` }], territory: addInfluence(s.territory, cellId, ME, points) },
       repeat ? `${entry.name} again (+${points})` : `Notebook: ${entry.name} (+${points})`, false, 'good'));
     return { ok: true, entry, repeat };
@@ -405,6 +411,25 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     return loot;
   }, [commit, level, grantLoot]);
 
+  const exportBackup = useCallback((): string => {
+    const s = ref.current;
+    const field: FieldSave = { v: 1, sightings: s.sightings, bonuses: s.bonuses, claimed: s.claimed, territory: s.territory, rivalScores: s.rivalScores, votes: s.votes, privacy: s.privacy, rivalLogs: s.rivalLogs, walk: s.walk, notebook: s.notebook, chest: s.chest, levelClaims: s.levelClaims };
+    trackEvent('backup-download');
+    return makeBackup(field, rpgRef.current);
+  }, []);
+  const importBackup = useCallback((text: string) => {
+    const parsed = parseBackup(text);
+    if (!parsed.ok) return { ok: false, message: parsed.message };
+    const field = sanitizeField(parsed.backup.field, KNOWN);
+    if (!field) return { ok: false, message: 'The backup is from an unsupported version.' };
+    const adventure = parsed.backup.rpg ? sanitizeRpg(parsed.backup.rpg) : null;
+    const s = ref.current;
+    commit(push({ ...s, ...field, selectedId: null, territory: { ...s.territory, ...field.territory }, rivalScores: { ...s.rivalScores, ...field.rivalScores } }, 'Progress restored', false, 'good'));
+    if (adventure) setRpgState(() => adventure);
+    trackEvent('backup-restore');
+    return { ok: true, message: `Restored ${field.sightings.length} sightings${adventure ? ' and your Adventure' : ''}.` };
+  }, [commit, setRpgState]);
+
   const walkedToday = state.walk.day === dayKey(new Date(now)) ? state.walk.meters : 0;
 
   const selectedCellId = state.selectedId && cells.some((c) => c.id === state.selectedId) ? state.selectedId : originId;
@@ -416,7 +441,7 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     territory: state.territory, held, myScore, leaderboard, quests, questCells, claimQuest,
     feed: state.feed, toast: state.toast, dismissToast: () => commit({ ...ref.current, toast: null }),
     feedStatus: feedState.status, eventCount: parsed.events.length, now, lifetimeXp, walkedToday, addWalk, rewardOnce, notify,
-    notebook: state.notebook, logNiche, chest, openChest, levelRewards, claimLevel,
+    notebook: state.notebook, logNiche, chest, openChest, levelRewards, claimLevel, exportBackup, importBackup,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

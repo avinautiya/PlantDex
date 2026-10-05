@@ -7,6 +7,7 @@ import { useGame } from '../game/GameProvider';
 import { ME } from '../game/territory';
 import { FieldCode } from '../scan/FieldCode';
 import { saveText } from '../scan/saveFile';
+import { pickTextFile } from '../scan/openFile';
 import type { AvatarId } from '../world/PlayerAvatar';
 import { AvatarPicker } from './AvatarPicker';
 import { RewardsCard } from './Rewards';
@@ -16,9 +17,11 @@ function Btn({ label, onPress, fill, color = '#FFFFFF' }: { label: string; onPre
 }
 
 export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: string; avatarId: AvatarId; onPickAvatar: (id: AvatarId) => void }) {
-  const { loggedCount, total, journal, accuracy, verifiedCount, streak, badges, held, privacy, setPrivacy, exportCsv, rpg } = useGame();
+  const { loggedCount, total, journal, accuracy, verifiedCount, streak, badges, held, privacy, setPrivacy, exportCsv, rpg, exportBackup, importBackup } = useGame();
   const [msg, setMsg] = useState('');
   const earned = badges.filter((b) => b.earned).length;
+  const doBackup = async () => { try { await saveText('plantdex-progress.json', exportBackup(), 'application/json'); setMsg('Backup saved. Keep the file safe.'); } catch { setMsg('Backup was cancelled.'); } };
+  const doRestore = async () => { const t = await pickTextFile(); if (!t) { setMsg('No file chosen.'); return; } setMsg(importBackup(t).message); };
   const doExport = async () => { try { await saveText('plantdex-observations.csv', exportCsv()); setMsg(`Exported ${journal.length} observations.`); } catch { setMsg('Export was cancelled.'); } };
   return <View style={styles.root}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
@@ -55,6 +58,15 @@ export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: stri
           <Btn label="EXPORT CSV" onPress={doExport} fill={accent} />
         </View>
         {msg ? <Text style={styles.small}>{msg}</Text> : null}
+      </PixelBox>
+
+      <PixelBox padding={7} style={styles.gap}>
+        <Text style={styles.eyebrow}>NO ACCOUNT NEEDED</Text>
+        <Text style={styles.body}>Your progress lives on this device. To move to another device or browser, save a backup file and restore it there.</Text>
+        <View style={styles.rowBtns}>
+          <Btn label="SAVE BACKUP" onPress={doBackup} fill={accent} />
+          <Btn label="RESTORE" onPress={doRestore} fill={px.creamDeep} color={px.ink} />
+        </View>
       </PixelBox>
 
       <PixelBox padding={7}><Text style={styles.eyebrow}>FIELD CODE</Text><FieldCode /></PixelBox>

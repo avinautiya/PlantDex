@@ -12,11 +12,11 @@ export type HotspotSpecies = { sci: string; common: string; n: number; dexId: st
 export type Hotspot = { id: string; lat: number; lng: number; count: number; species: HotspotSpecies[]; latest: string };
 
 export const HOTSPOT_RES = 9; // ~0.1 km² cells: a park corner, a creek bend, a block of yards
-export const SEARCH_KM = 3;
+export const SEARCH_KM = 6; // doubled so orbs reach twice as far (was 3)
 /** Two decimals of a degree is roughly 1.1 km: enough to find a neighbourhood, not a house. */
 export const roundCoord = (v: number) => Math.round(v * 100) / 100;
-/** Data is fetched per ~2 km tile (0.02 degrees), centred on the tile, so moving around a neighbourhood never triggers a refetch. */
-export const AREA_DEG = 0.02;
+/** Data is fetched per ~4 km tile (0.04 degrees), centred on the tile, so moving around a neighbourhood never triggers a refetch. */
+export const AREA_DEG = 0.04;
 export function areaOf(lat: number, lng: number): { key: string; lat: number; lng: number } {
   const i = Math.floor(lat / AREA_DEG), j = Math.floor(lng / AREA_DEG);
   return { key: `${i}:${j}`, lat: roundCoord((i + 0.5) * AREA_DEG), lng: roundCoord((j + 0.5) * AREA_DEG) };

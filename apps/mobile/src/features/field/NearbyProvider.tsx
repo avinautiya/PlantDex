@@ -21,11 +21,11 @@ type Nearby = {
   viewAt: (lat: number, lng: number) => void;
 };
 const Ctx = createContext<Nearby | null>(null);
-const CACHE_MS = 24 * 3_600_000, WIND_MS = 30 * 60_000, MAX_VIEW_TILES = 24;
+const CACHE_MS = 24 * 3_600_000, WIND_MS = 30 * 60_000, MAX_VIEW_TILES = 48;
 type TileData = { at: number; obs: Obs[]; names: string[] };
 const sinceTwoYears = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 2); return d.toISOString().slice(0, 10); };
 
-/** Plant hotspots and wind around the player. Fetches once per ~1 km area and caches for 12 hours. */
+/** Plant hotspots and wind around the player. Fetches once per ~4 km tile and caches for 24 hours. */
 export function NearbyProvider({ coordinate, live, children }: { coordinate: [number, number]; live: boolean; children: ReactNode }) {
   const { rewardOnce, notify } = useGame();
   const [tiles, setTiles] = useState<Record<string, TileData>>({});
@@ -38,9 +38,9 @@ export function NearbyProvider({ coordinate, live, children }: { coordinate: [nu
   // one fetch per ~2 km tile; walking around inside it never refetches
   const area = areaOf(coordinate[1], coordinate[0]).key;
 
-  /** One 2 km tile of sightings. The player's own tile also gets the species list used as scan evidence. */
+  /** One 4 km tile of sightings. The player's own tile also gets the species list used as scan evidence. */
   const loadTile = useCallback(async (lat: number, lng: number, withNames: boolean): Promise<void> => {
-    const a = areaOf(lat, lng), key = `plantdex.nearby3.${a.key}`;
+    const a = areaOf(lat, lng), key = `plantdex.nearby4.${a.key}`;
     if (inFlight.current.has(`${a.key}:${withNames}`)) return;
     inFlight.current.add(`${a.key}:${withNames}`);
     try {
@@ -90,11 +90,11 @@ export function NearbyProvider({ coordinate, live, children }: { coordinate: [nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area]);
 
-  // hotspots are picked per 2 km tile (the busiest 12 of each), so every area the map has looked at keeps its own;
+  // hotspots are picked per 4 km tile (the busiest 24 of each), so every area the map has looked at keeps its own;
   // a spot on a tile border can appear in two tiles, so keep the better-supported copy
   const hotspots = useMemo(() => {
     const byId = new Map<string, Hotspot>();
-    for (const t of Object.values(tiles)) for (const h of buildHotspots(t.obs, 12)) { const cur = byId.get(h.id); if (!cur || cur.count < h.count) byId.set(h.id, h); }
+    for (const t of Object.values(tiles)) for (const h of buildHotspots(t.obs, 24)) { const cur = byId.get(h.id); if (!cur || cur.count < h.count) byId.set(h.id, h); }
     return [...byId.values()];
   }, [tiles]);
   const nearbySci = useMemo(() => (status === 'ok' && here ? new Set([...here.names, ...here.obs.map((o) => o.sci.toLowerCase())]) : null), [here, status]);

@@ -186,7 +186,7 @@ export function LandingScreen() {
 
       <View style={[s.footer, { width: w }]}>
         <Text style={s.fp}>Your progress saves in your browser. To move it to another device, save a backup file from the Profile tab.</Text>
-        <Text style={s.fp}>We count visits anonymously, with no personal data and no tracking across sites, to study how people use the game. If your browser sends Do Not Track, we do not count you. Your location is rounded to about 1 km before it is used for plant data.</Text>
+        <Text style={s.fp}>We count visits anonymously, with no personal data and no tracking across sites, to study how people use the game. If your browser sends Do Not Track, we do not count you. Your location is rounded to a few kilometres before it is used for plant data.</Text>
         <Text style={s.fp}>Plant sightings and photos: iNaturalist community (research-grade observations). Wind: Open-Meteo. Map: OpenFreeMap and OpenStreetMap contributors. Story and characters are fiction; plant facts are for learning, never eat a wild plant.</Text>
         <Link href="/play" style={{ textDecorationLine: 'none' as const }}><Text style={s.footLink}>PLAY NOW</Text></Link>
       </View>

@@ -8,6 +8,8 @@ import { latLngToCell } from 'h3-js';
 import { AdventureScreen } from '../rpg/AdventureScreen';
 import { DexScreen } from '../dex/DexScreen';
 import { PlantSprite } from '../dex/PlantSprite';
+import { HelpButton, HelpMap, type Destination } from '../help/HelpMap';
+import { loadText, saveText } from '../../lib/storage';
 import { checklist } from '../rpg/objective';
 import { speciesOf } from '../rpg/stats';
 import { fieldLevel, lookForNow, walkStep } from '../game/progress';
@@ -83,7 +85,7 @@ function HotspotPanel({ spot, accent, onClose }: { spot: Spot; accent: string; o
         <PixelBox t={2} depth={1} padding={9} fill={px.creamDeep}><Text style={[styles.btnText, { color: px.ink }]}>CLOSE</Text></PixelBox>
       </Pressable>
     </View>
-    <Text style={styles.credit}>Verified sightings from the iNaturalist community. Your location is rounded to about 1 km.</Text>
+    <Text style={styles.credit}>Verified sightings from the iNaturalist community. Your location is rounded to a few kilometres.</Text>
   </PixelBox>;
 }
 
@@ -137,6 +139,11 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
   const [mode, setMode] = useState<'field' | 'adventure'>('field');
   const { leaderboard, lifetimeXp, addWalk } = useGame();
   const { wind, selected: spot, select: selectSpot } = useNearby();
+  // the guide: opens by itself on a first visit, and any time from the ? button
+  const [help, setHelp] = useState<null | 'first' | 'open'>(null);
+  useEffect(() => { void loadText('plantdex.help.v1').then((t) => { if (!t) setHelp('first'); }); }, []);
+  const closeHelp = () => { setHelp(null); void saveText('plantdex.help.v1', '1'); };
+  const goHelp = (d: Destination) => { setActiveNav(d.nav); if (d.mode) setMode(d.mode); closeHelp(); };
   const lv = fieldLevel(lifetimeXp);
   // desktop shortcuts: 1-5 switch tabs, T switches mode (Adventure keeps arrows/WASD, Enter/E and M/Esc for itself)
   useEffect(() => {
@@ -189,7 +196,9 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
         <View style={styles.trophy}><PixelIcon name="trophy" size={24} color={activeNav === 'RANKS' ? '#FFFFFF' : px.ink} /><Text style={[styles.trophyText, activeNav === 'RANKS' && { color: '#FFFFFF' }]}>#{rank}</Text></View>
       </PixelBox>
     </Pressable>
+    <HelpButton onPress={() => setHelp('open')} />
   </View>;
+  const helpOverlay = help ? <HelpMap first={help === 'first'} accent={accent} onGo={goHelp} onClose={closeHelp} /> : null;
   const modeRow = <View style={styles.modeRow} pointerEvents="box-none">
     {([['field', 'REAL WORLD', 'map'], ['adventure', 'ADVENTURE', 'quests']] as const).map(([m, label, icon]) => {
       const on = mode === m;
@@ -241,6 +250,7 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
             <PlayerAvatar motion={motion} avatarId={avatarId} />
           </>}
       </View>
+      {helpOverlay}
     </View>;
   }
 
@@ -265,6 +275,7 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
       </View>
     </View>
     </SafeAreaView>
+    {helpOverlay}
   </View>;
 }
 

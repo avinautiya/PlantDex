@@ -33,7 +33,7 @@ function AnimatedHexLayers() {
 }
 
 export function MapWorld({ motion, pad = MAP_PAD, compact = false }: { motion: PlayerMotion; pad?: { top: number; bottom: number }; compact?: boolean }) {
-  const { grid, selectedId, selected, select, selectHotspot } = useMapScene();
+  const { grid, selectedId, selected, select, selectHotspot, viewAt } = useMapScene();
   const spots = useMemo(() => hotspotLayers(), []);
   useEffect(() => { if (mapboxToken) Mapbox.setAccessToken(mapboxToken); }, []);
   const lower = useMemo(() => lowerHexLayers(), []);
@@ -44,7 +44,7 @@ export function MapWorld({ motion, pad = MAP_PAD, compact = false }: { motion: P
 
   if (!mapboxToken || !/^pk\.[\w-]{30,}/.test(mapboxToken)) return <View style={styles.missing}><Text style={styles.missingTitle}>Map connection needed</Text><Text style={styles.missingText}>Add your public Mapbox token to show live terrain.</Text></View>;
   return <View style={StyleSheet.absoluteFill}>
-    <MapView style={StyleSheet.absoluteFill} styleJSON={baseStyleJSON} logoEnabled={false} compassEnabled={false} scaleBarEnabled={false} rotateEnabled={false} pitchEnabled={false}>
+    <MapView style={StyleSheet.absoluteFill} styleJSON={baseStyleJSON} onMapIdle={(e: { properties: { center: number[]; zoom: number } }) => { const [lng, lat] = e.properties.center; if (e.properties.zoom >= 13) viewAt(lat, lng); }} logoEnabled={false} compassEnabled={false} scaleBarEnabled={false} rotateEnabled={false} pitchEnabled={false}>
       <Images images={patternImages as any} />
       <Camera centerCoordinate={camera} padding={{ paddingTop: pad.top, paddingBottom: pad.bottom, paddingLeft: 0, paddingRight: 0 }} zoomLevel={16.1} minZoomLevel={14} maxZoomLevel={18.5} animationMode="flyTo" animationDuration={900} />
       <ShapeSource id={HEX_SOURCE} shape={grid.cells} onPress={pick}>

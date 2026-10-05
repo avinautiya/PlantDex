@@ -61,7 +61,7 @@ export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: stri
       </PixelBox>
 
       <PixelBox padding={7} style={styles.gap}>
-        <Text style={styles.eyebrow}>NO ACCOUNT NEEDED</Text>
+        <Text style={styles.eyebrow}>BACK UP YOUR PROGRESS</Text>
         <Text style={styles.body}>Your progress lives on this device. To move to another device or browser, save a backup file and restore it there.</Text>
         <View style={styles.rowBtns}>
           <Btn label="SAVE BACKUP" onPress={doBackup} fill={accent} />

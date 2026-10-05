@@ -55,10 +55,10 @@ function loadImageData(uri: string): Promise<ImageData> {
 export function MapWorld({ motion, pad = MAP_PAD, compact = false }: { motion: PlayerMotion; pad?: { top: number; bottom: number }; compact?: boolean }) {
   const host = useRef<View>(null);
   const mapRef = useRef<MapLibre.Map | null>(null);
-  const { grid, selectedId, selected, select, selectHotspot } = useMapScene();
+  const { grid, selectedId, selected, select, selectHotspot, viewAt } = useMapScene();
   const padRef = useRef(pad);
-  const live = useRef({ grid, selectedId, select, selectHotspot });
-  useEffect(() => { live.current = { grid, selectedId, select, selectHotspot }; });
+  const live = useRef({ grid, selectedId, select, selectHotspot, viewAt });
+  useEffect(() => { live.current = { grid, selectedId, select, selectHotspot, viewAt }; });
 
   useEffect(() => {
     let disposed = false;
@@ -96,6 +96,9 @@ export function MapWorld({ motion, pad = MAP_PAD, compact = false }: { motion: P
           const id = hit?.properties?.id as string | undefined;
           if (id) live.current.select(id);
         });
+        // wherever the map is looking, make sure plant hotspots are loaded there (debounced, cached, API-capped)
+        let panTimer: ReturnType<typeof setTimeout> | undefined;
+        map.on('moveend', () => { clearTimeout(panTimer); panTimer = setTimeout(() => { const c = map.getCenter(); if (map.getZoom() >= 13) live.current.viewAt(c.lat, c.lng); }, 700); });
         let tick = 0;
         timer = setInterval(() => {
           tick += 1;
@@ -109,7 +112,8 @@ export function MapWorld({ motion, pad = MAP_PAD, compact = false }: { motion: P
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    // gate on the source existing, not on isStyleLoaded(): that is false whenever any tile is loading, i.e. right after every pan
+    if (!map || !map.getSource(HEX_SOURCE)) return;
     (map.getSource(HEX_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.cells as any);
     (map.getSource(QUEST_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.quests as any);
     (map.getSource(DISCOVERY_SOURCE) as MapLibre.GeoJSONSource | undefined)?.setData(grid.discoveries as any);
@@ -118,7 +122,7 @@ export function MapWorld({ motion, pad = MAP_PAD, compact = false }: { motion: P
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !map.getLayer('hex-hit')) return;
     selectionLayers(selectedId).forEach((l) => { if (l.filter) map.setFilter(l.id, l.filter); });
   }, [selectedId]);
 

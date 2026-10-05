@@ -133,7 +133,7 @@ export function LandingScreen() {
         <View style={[s.nav, { width: Math.min(w - 24, 1100) }]}>
           <Text style={s.navLogo}>PLANTDEX</Text>
           <View style={s.navRight}>
-            {wide && <Text style={s.navLink} onPress={() => { /* scroll target below */ }}>FREE · NO ACCOUNT</Text>}
+            {wide && <Text style={s.navLink}>FREE TO PLAY</Text>}
             <Pressable accessibilityRole="button" accessibilityLabel="Play" onPress={play}><PixelBox t={2} depth={1} padding={7} fill={px.cream}><Text style={s.navBtn}>PLAY</Text></PixelBox></Pressable>
           </View>
         </View>
@@ -177,7 +177,7 @@ export function LandingScreen() {
         <PixelBox padding={14}>
           <Text style={s.p}>Every plant you record helps map where species grow. PlantDex shows you real, community-verified sightings from iNaturalist, so players are guided toward places with living vegetation, and your own logs are weighed by evidence, not just clicks.</Text>
           <View style={s.facts}>
-            {[[`${SPECIES.length}`, 'plants to find'], ['4', 'habitats to restore'], ['0', 'accounts needed']].map(([n, l]) => <View key={l} style={s.fact}><Text style={s.factN}>{n}</Text><Text style={s.factL}>{l}</Text></View>)}
+            {[[`${SPECIES.length}`, 'plants to find'], ['4', 'habitats to restore'], ['3', 'ways to play']].map(([n, l]) => <View key={l} style={s.fact}><Text style={s.factN}>{n}</Text><Text style={s.factL}>{l}</Text></View>)}
           </View>
         </PixelBox>
         <View style={{ alignItems: 'center', marginTop: 26 }}><PlayButton big={wide} onPress={play} /></View>
@@ -185,7 +185,7 @@ export function LandingScreen() {
       </View>
 
       <View style={[s.footer, { width: w }]}>
-        <Text style={s.fp}>No account. No cookies. Your progress stays in your browser, and you can save a backup file from the Profile tab to move it to another device.</Text>
+        <Text style={s.fp}>Your progress saves in your browser. To move it to another device, save a backup file from the Profile tab.</Text>
         <Text style={s.fp}>We count visits anonymously, with no personal data and no tracking across sites, to study how people use the game. If your browser sends Do Not Track, we do not count you. Your location is rounded to about 1 km before it is used for plant data.</Text>
         <Text style={s.fp}>Plant sightings and photos: iNaturalist community (research-grade observations). Wind: Open-Meteo. Map: OpenFreeMap and OpenStreetMap contributors. Story and characters are fiction; plant facts are for learning, never eat a wild plant.</Text>
         <Link href="/play" style={{ textDecorationLine: 'none' as const }}><Text style={s.footLink}>PLAY NOW</Text></Link>

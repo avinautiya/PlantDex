@@ -128,3 +128,13 @@ test('backup: round trip, junk and oversize are refused', () => {
   assert.equal(parseBackup(JSON.stringify({ app: 'plantdex', v: 1, at: 1 })).ok, false);
   assert.equal(parseBackup('x'.repeat(MAX_BACKUP_BYTES + 1)).ok, false);
 });
+
+test('nearby: hotspot cap is per area, so a new area is never crowded out by the first', () => {
+  const rec = (id: number, lat: number, lng: number, sci: string) => ({ id, lat, lng, sci, common: sci, date: '', photo: null });
+  // area A: three rich clusters; area B: one modest cluster far away
+  const a = [...Array(6)].map((_, i) => rec(i, 33.10 + (i % 2) * 0.00001, -96.77, `sp${i}`)).concat([...Array(6)].map((_, i) => rec(20 + i, 33.11 + (i % 2) * 0.00001, -96.77, `sq${i}`)));
+  const b = [rec(100, 33.19, -96.68, 'x'), rec(101, 33.19001, -96.68001, 'y')];
+  const perArea = [...buildHotspots(a, 1), ...buildHotspots(b, 1)];
+  assert.equal(perArea.length, 2); // each area keeps its best
+  assert.equal(buildHotspots([...a, ...b], 1).length, 1); // the old combined cap would have dropped area B
+});

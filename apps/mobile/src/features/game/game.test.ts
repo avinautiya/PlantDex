@@ -191,3 +191,15 @@ test('field save: keeps good records, drops junk and unknown species', () => {
   assert.equal(s.walk.meters, 820);
   assert.equal(s.privacy, false);
 });
+
+test('field save: notebook, chest and level claims are validated', () => {
+  const s = sanitizeField({
+    v: 1,
+    notebook: [{ id: 'n1', name: 'purple passionflower', at: 1, points: 15, cellId: 'c', taxonId: 51453, refPhoto: 'https://x/y.jpg', status: 'pending' }, { id: 'n2', name: 'x'.repeat(200), at: 1, points: 5, cellId: 'c' }, { id: 'n3', name: 'cheat', at: 1, points: 9999, cellId: 'c' }],
+    chest: { last: '2026-10-04', day: 9 }, levelClaims: [2, 3, 1, 'x', 500],
+  }, new Set())!;
+  assert.deepEqual(s.notebook.map((n) => n.id), ['n1']);
+  assert.equal(s.notebook[0].status, 'pending');
+  assert.deepEqual(s.chest, { last: '2026-10-04', day: 1 });
+  assert.deepEqual(s.levelClaims, [2, 3]);
+});

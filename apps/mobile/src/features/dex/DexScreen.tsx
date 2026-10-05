@@ -100,7 +100,7 @@ function Detail({ species, entry, sketch, accent, isNew, result, month, cellLabe
 }
 
 export function DexScreen({ accent }: { accent: string }) {
-  const { entries, loggedCount, total, logSighting, simulateScan, selectedCellId, now, liveLocation, sketched } = useGame();
+  const { entries, loggedCount, total, logSighting, simulateScan, selectedCellId, now, liveLocation, sketched, notebook } = useGame();
   const month = new Date(now).getMonth() + 1;
   const [filter, setFilter] = useState<Filter>('ALL');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -130,6 +130,7 @@ export function DexScreen({ accent }: { accent: string }) {
         {!liveLocation && <Button label="TRY A SCAN" onPress={scan} fill={accent} />}
       </View>
       <View style={{ marginTop: 8 }}><PixelBar value={loggedCount / total} color={accent} segments={20} /></View>
+      {notebook.length > 0 && <Text style={styles.eyebrow}>+ {new Set(notebook.map((n) => n.taxonId ?? n.id)).size} MORE IN YOUR FIELD NOTEBOOK (SCAN · MY LOGS)</Text>}
     </PixelBox>
 
     <View style={styles.filters}>

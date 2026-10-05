@@ -143,6 +143,12 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
   - Map camera padding (`MAP_PAD` in hexGrid.ts, native Camera padding + MapLibre setPadding) and `AVATAR_SHIFT` keep the player centred in the visible gap above the Field Card.
   - `components/WindLayer.tsx`: streaks + leaves blowing along the wind; real wind in field mode, per-region wind in Adventure (prairie breezy, timbers sheltered, none indoors, calmer when restored).
   - Tests: `features/field/field.test.ts` (privacy rounding, parsing, hotspot grouping/matching, bearings, wind). 54 tests.
+- **Niche plants + rewards** (owner: "species too niche for the dex", "reward system to keep users motivated"):
+  - **Field Notebook**: SCAN > "NOT IN THE LIST?" > SEARCH ALL PLANTS (iNaturalist `/v1/taxa/autocomplete?taxon_id=47126`, plants only; `field/taxa.ts`) or I DON'T KNOW IT (mystery plant: description >= 8 chars + optional photo, status NEEDS ID). Points by worldwide rarity (`nichePoints`: <1k records 20, <10k 15, else 10; genus -3; photo +5; mystery 6; same plant same cell same day 2). Anti-spam: 12/day, 15 s gap. Stored in `FieldSave.notebook` (`NicheLog`), counts toward XP, weekly score and territory. Shown in MY LOGS ("FIELD NOTEBOOK") and DEX header count. UI: `scan/NicheForm.tsx`.
+  - **Daily chest** (`game/rewards.ts` `CHEST_TRACK`, `chestState`): unlocks once the player did something real today (log, notebook, walk bonus, quest, review); 7-day escalating track, resets after a missed day; loot = XP + Adventure dew/seeds/nectar (granted via `setRpg`).
+  - **Level rewards** (`levelLoot`): every field level from 2 pays dew/seeds (nectar every 3rd, double every 5th); claim in Profile.
+  - UI: `profile/Rewards.tsx` (top of PROFILE); Field Card shows a gold "DAY n CHEST READY / LEVEL REWARD WAITING" bar that jumps to Profile.
+  - Tests: taxa parsing/points, chest track, level loot, save validation. 57 tests.
 - Still stationary: trainers and bosses (by design, so sight lines stay fair). Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
 
 ## Status and honest limits

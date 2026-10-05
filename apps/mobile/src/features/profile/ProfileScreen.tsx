@@ -9,6 +9,7 @@ import { FieldCode } from '../scan/FieldCode';
 import { saveText } from '../scan/saveFile';
 import type { AvatarId } from '../world/PlayerAvatar';
 import { AvatarPicker } from './AvatarPicker';
+import { RewardsCard } from './Rewards';
 
 function Btn({ label, onPress, fill, color = '#FFFFFF' }: { label: string; onPress: () => void; fill: string; color?: string }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}><PixelBox t={2} depth={1} padding={5} fill={fill}><Text style={[styles.btn, { color }]}>{label}</Text></PixelBox></Pressable>;
@@ -21,6 +22,7 @@ export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: stri
   const doExport = async () => { try { await saveText('plantdex-observations.csv', exportCsv()); setMsg(`Exported ${journal.length} observations.`); } catch { setMsg('Export was cancelled.'); } };
   return <View style={styles.root}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
+      <RewardsCard accent={accent} />
       <PixelBox padding={7} style={styles.gap}><AvatarPicker avatarId={avatarId} onPick={onPickAvatar} /></PixelBox>
 
       <PixelBox padding={7} style={styles.gap}>

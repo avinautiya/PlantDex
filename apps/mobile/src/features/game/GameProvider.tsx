@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SPECIES, type Species } from '../dex/species';
 import { loadText, saveText } from '../../lib/storage';
-import { SAVE_KEY, grantSeed, newRpg, sanitizeRpg } from '../rpg/state';
+import { SAVE_KEY, giveItem, grantSeed, newRpg, sanitizeRpg } from '../rpg/state';
 import type { RpgState } from '../rpg/types';
 import { ringCells, gridCells } from '../map/hexGrid';
 import { evaluate, parseFeed } from '../quests/engine';
@@ -14,8 +14,10 @@ import { toCsv } from './export';
 import { cellTag, describeOutcome } from './messages';
 import { RIVALS, rivalMove, rivalName, seedTerritory } from './rivals';
 import { sightingPoints } from './scoring';
-import { WALK_REWARD, WALK_REWARD_EVERY } from './progress';
-import { FIELD_SAVE_KEY, sanitizeField, type FieldSave } from './fieldSave';
+import { WALK_REWARD, WALK_REWARD_EVERY, fieldLevel } from './progress';
+import { FIELD_SAVE_KEY, sanitizeField, type FieldSave, type NicheLog } from './fieldSave';
+import { chestState, levelLoot, type ChestSave, type Loot } from './rewards';
+import { nichePoints, type Taxon } from '../field/taxa';
 import { ME, addInfluence, buildLeaderboard, cellView, holdings, outcomeOf, type Outcome, type Row, type Territory } from './territory';
 import type { Abundance, Bonus, Confidence, Sighting, Stage } from './types';
 import { communityReview, judge, verifyQueue, type Judgement, type VerifyItem, type Vote } from './verify';
@@ -44,7 +46,13 @@ type State = {
   rivalLogs: number;
   /** Metres walked today (local day) and how many walk rewards were paid. */
   walk: { day: string; meters: number; paid: number };
+  notebook: NicheLog[];
+  chest: ChestSave;
+  levelClaims: number[];
 };
+
+export type NicheInput = { taxon: Taxon | null; description: string; photoUri: string | null };
+export type NicheOutcome = { ok: true; entry: NicheLog; repeat: boolean } | { ok: false; message: string };
 
 type Game = {
   originId: string;
@@ -96,6 +104,15 @@ type Game = {
   rewardOnce: (key: string, points: number, label: string) => boolean;
   /** Shows a toast without points. */
   notify: (text: string, tone?: Toast['tone']) => void;
+  /** Plants outside the catalogue (Field Notebook). */
+  notebook: NicheLog[];
+  logNiche: (input: NicheInput) => NicheOutcome;
+  /** Today's chest on the 7-day track. */
+  chest: { claimed: boolean; ready: boolean; day: number; loot: Loot };
+  openChest: () => Loot | null;
+  /** Rewards for every field level reached, claimed or not. */
+  levelRewards: { level: number; loot: Loot; claimed: boolean }[];
+  claimLevel: (level: number) => Loot | null;
 };
 
 const WEEK = 7 * 86_400_000;
@@ -109,7 +126,7 @@ const Ctx = createContext<Game | null>(null);
 function initial(originId: string): State {
   const t0 = Date.now();
   const sightings: Sighting[] = SEED_LOG.map(([id, hoursAgo], i) => ({ id: `seed-${i}`, status: 'confirmed' as const, speciesId: id, cellId: originId, at: t0 - hoursAgo * HOUR, points: sightingPoints(BY_ID[id], true), first: true, newCell: false }));
-  return { sightings, bonuses: [], claimed: [], territory: seedTerritory(gridCells(originId)), rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0, walk: { day: '', meters: 0, paid: 0 } };
+  return { sightings, bonuses: [], claimed: [], territory: seedTerritory(gridCells(originId)), rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0, walk: { day: '', meters: 0, paid: 0 }, notebook: [], chest: { last: null, day: 1 }, levelClaims: [] };
 }
 
 export function GameProvider({ originId, liveLocation, children }: { originId: string; liveLocation: boolean; children: ReactNode }) {
@@ -164,11 +181,11 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     if (!fieldReady) return;
     const t = setTimeout(() => {
       const s = ref.current;
-      const save: FieldSave = { v: 1, sightings: s.sightings, bonuses: s.bonuses, claimed: s.claimed, territory: s.territory, rivalScores: s.rivalScores, votes: s.votes, privacy: s.privacy, rivalLogs: s.rivalLogs, walk: s.walk };
+      const save: FieldSave = { v: 1, sightings: s.sightings, bonuses: s.bonuses, claimed: s.claimed, territory: s.territory, rivalScores: s.rivalScores, votes: s.votes, privacy: s.privacy, rivalLogs: s.rivalLogs, walk: s.walk, notebook: s.notebook, chest: s.chest, levelClaims: s.levelClaims };
       void saveText(FIELD_SAVE_KEY, JSON.stringify(save));
     }, 800);
     return () => clearTimeout(t);
-  }, [state.sightings, state.bonuses, state.claimed, state.territory, state.rivalScores, state.votes, state.privacy, state.walk, fieldReady]);
+  }, [state.sightings, state.bonuses, state.claimed, state.territory, state.rivalScores, state.votes, state.privacy, state.walk, state.notebook, state.chest, state.levelClaims, fieldReady]);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
 
@@ -336,6 +353,52 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     return true;
   }, [commit]);
   const notify = useCallback((text: string, tone: Toast['tone'] = 'info') => { commit(push(ref.current, text, false, tone)); }, [commit]);
+  // ---------------------------------------------------------------- Field Notebook (plants outside the catalogue)
+  const logNiche = useCallback((input: NicheInput): NicheOutcome => {
+    const s = ref.current, now = Date.now(), today = dayKey(new Date(now));
+    const desc = input.description.trim();
+    if (!input.taxon && desc.length < 8) return { ok: false, message: 'Describe it in a few words so others can help.' };
+    const todays = s.notebook.filter((n) => dayKey(new Date(n.at)) === today);
+    if (todays.length >= 12) return { ok: false, message: 'Notebook is full for today. Come back tomorrow.' };
+    if (s.notebook[0] && now - s.notebook[0].at < 15_000) return { ok: false, message: 'Slow down: one plant at a time.' };
+    const cellId = liveLocation ? originId : (s.selectedId ?? originId);
+    const repeat = !!input.taxon && todays.some((n) => n.taxonId === input.taxon?.id && n.cellId === cellId);
+    const points = repeat ? 2 : nichePoints(input.taxon, !!input.photoUri);
+    const entry: NicheLog = {
+      id: `n${now}`, taxonId: input.taxon?.id ?? null, name: input.taxon?.common ?? 'Mystery plant', sci: input.taxon?.sci ?? '', rank: input.taxon?.rank ?? 'unknown',
+      at: now, cellId, note: desc.slice(0, 280), photoUri: input.photoUri, refPhoto: input.taxon?.photo ?? null, points, status: input.taxon ? 'pending' : 'needs_id',
+    };
+    commit(push({ ...s, notebook: [entry, ...s.notebook], bonuses: [...s.bonuses, { at: now, points, label: `Notebook: ${entry.name}` }], territory: addInfluence(s.territory, cellId, ME, points) },
+      repeat ? `${entry.name} again (+${points})` : `Notebook: ${entry.name} (+${points})`, false, 'good'));
+    return { ok: true, entry, repeat };
+  }, [commit, liveLocation, originId]);
+
+  // ---------------------------------------------------------------- rewards
+  const today = dayKey(new Date(now));
+  const activeToday = state.sightings.some((x) => dayKey(new Date(x.at)) === today && !x.id.startsWith('seed-')) || state.notebook.some((n) => dayKey(new Date(n.at)) === today)
+    || state.bonuses.some((b) => dayKey(new Date(b.at)) === today && b.label !== 'Daily chest' && !b.label.startsWith('Level '));
+  const chest = chestState(today, state.chest, activeToday);
+  const grantLoot = useCallback((loot: Loot, label: string) => {
+    if (loot.dew || loot.seeds || loot.nectar) setRpgState((r) => { let n = { ...r, dew: r.dew + loot.dew }; if (loot.seeds) n = giveItem(n, 'seed', loot.seeds); if (loot.nectar) n = giveItem(n, 'nectar', loot.nectar); return n; });
+    return loot.xp ? [{ at: Date.now(), points: loot.xp, label }] : [];
+  }, [setRpgState]);
+  const openChest = useCallback(() => {
+    const s = ref.current, t = dayKey(new Date());
+    const st = chestState(t, s.chest, activeToday);
+    if (!st.ready) return null;
+    commit(push({ ...s, chest: { last: t, day: st.day }, bonuses: [...s.bonuses, ...grantLoot(st.loot, 'Daily chest')] }, `Day ${st.day} chest opened!`, false, 'good'));
+    return st.loot;
+  }, [commit, activeToday, grantLoot]);
+  const level = fieldLevel(Math.round(state.sightings.reduce((a, x) => a + x.points * valueFactor(x.status), 0) + state.bonuses.reduce((a, b) => a + b.points, 0))).level;
+  const levelRewards = Array.from({ length: Math.max(0, level - 1) }, (_, i) => i + 2).map((n) => ({ level: n, loot: levelLoot(n), claimed: state.levelClaims.includes(n) }));
+  const claimLevel = useCallback((n: number) => {
+    const s = ref.current;
+    if (n > level || n < 2 || s.levelClaims.includes(n)) return null;
+    const loot = levelLoot(n);
+    commit(push({ ...s, levelClaims: [...s.levelClaims, n], bonuses: [...s.bonuses, ...grantLoot(loot, `Level ${n} reward`)] }, `Level ${n} reward claimed`, false, 'good'));
+    return loot;
+  }, [commit, level, grantLoot]);
+
   const walkedToday = state.walk.day === dayKey(new Date(now)) ? state.walk.meters : 0;
 
   const selectedCellId = state.selectedId && cells.some((c) => c.id === state.selectedId) ? state.selectedId : originId;
@@ -347,6 +410,7 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
     territory: state.territory, held, myScore, leaderboard, quests, questCells, claimQuest,
     feed: state.feed, toast: state.toast, dismissToast: () => commit({ ...ref.current, toast: null }),
     feedStatus: feedState.status, eventCount: parsed.events.length, now, lifetimeXp, walkedToday, addWalk, rewardOnce, notify,
+    notebook: state.notebook, logNiche, chest, openChest, levelRewards, claimLevel,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

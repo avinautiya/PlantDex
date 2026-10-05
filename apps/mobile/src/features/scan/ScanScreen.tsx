@@ -11,6 +11,8 @@ import { sightingPoints } from '../game/scoring';
 import { ABUNDANCE_LABEL, CONF_LABEL, STAGE_LABEL, type Abundance, type Confidence, type Sighting, type Stage, type Verification } from '../game/types';
 import { judge } from '../game/verify';
 import { FieldCode } from './FieldCode';
+import { NicheForm } from './NicheForm';
+import type { NicheLog } from '../game/fieldSave';
 import { canPickPhoto, pickPhoto } from './photo';
 import { saveText } from './saveFile';
 
@@ -47,12 +49,29 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [result, setResult] = useState<LogResult | null>(null);
+  const [niche, setNiche] = useState<null | 'search' | 'mystery'>(null);
+  const [nicheDone, setNicheDone] = useState<NicheLog | null>(null);
 
   const q = query.trim().toLowerCase();
   // searching always looks at every plant; otherwise start with what is actually out right now
   const list = useMemo(() => SPECIES.filter((s) => (q ? true : !seasonOnly || s.season.includes(month)) && (!q || s.common.toLowerCase().includes(q) || s.sci.toLowerCase().includes(q))), [seasonOnly, q, month]);
   const sp: Species | undefined = picked ? bySp(picked) : undefined;
-  const reset = () => { setMore(false); setMarks(false); setPicked(null); setConfidence('sure'); setCultivated(false); setStage(null); setAbundance('one'); setNote(''); setPhoto(null); setResult(null); setQuery(''); };
+  const reset = () => { setNiche(null); setNicheDone(null); setMore(false); setMarks(false); setPicked(null); setConfidence('sure'); setCultivated(false); setStage(null); setAbundance('one'); setNote(''); setPhoto(null); setResult(null); setQuery(''); };
+
+  if (nicheDone) {
+    return <View>
+      <PixelBox padding={8} style={styles.gap}>
+        <View style={styles.banner}><Text style={styles.bannerText}>SAVED TO FIELD NOTEBOOK</Text></View>
+        <View style={styles.rowC}>
+          {nicheDone.photoUri || nicheDone.refPhoto ? <Image source={{ uri: (nicheDone.photoUri ?? nicheDone.refPhoto) as string }} style={styles.thumbBig} /> : <View style={styles.thumbBig} />}
+          <View style={{ flex: 1 }}><Text style={styles.big}>{nicheDone.name.replace(/\b\w/g, (c) => c.toUpperCase())}</Text>{nicheDone.sci ? <Text style={styles.sci}>{nicheDone.sci}</Text> : null}<Text style={[styles.body, { color: '#2F8A4A' }]}>+{nicheDone.points} points</Text></View>
+        </View>
+        <Text style={styles.body}>{nicheDone.status === 'needs_id' ? 'Others can now help name it. Real data like this helps scientists map where plants grow.' : 'Logged outside the PlantDex list. Every record helps map where plants grow.'}</Text>
+      </PixelBox>
+      <View style={styles.btnRow}><Btn flex label="LOG ANOTHER" onPress={reset} fill={accent} /><Btn flex label="MY LOGS" onPress={onJournal} fill={px.creamDeep} color={px.ink} /></View>
+    </View>;
+  }
+  if (niche) return <NicheForm mode={niche} accent={accent} initialQuery={query} onBack={() => setNiche(null)} onDone={setNicheDone} />;
 
   if (result) {
     const st = STATUS_TEXT[result.sighting.status ?? 'pending'];
@@ -86,7 +105,14 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
         <View style={styles.grid}>{list.map((s) => <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Pick ${s.common}`} onPress={() => setPicked(s.id)} style={styles.cand}>
           <PixelBox t={2} depth={1} padding={2} fill={px.cream}><View style={{ alignItems: 'center' }}><PlantSprite species={s} size={44} /><Text numberOfLines={2} style={styles.candName}>{s.common}</Text></View></PixelBox>
         </Pressable>)}</View>
-        {list.length === 0 && <Text style={styles.small}>No match.</Text>}
+        {list.length === 0 && <Text style={styles.small}>No match in PlantDex.</Text>}
+        <PixelBox t={2} depth={0} padding={7} fill={list.length === 0 ? '#FFF1C9' : '#F6EED2'} style={{ marginTop: 10 }}>
+          <Text style={styles.label}>NOT IN THE LIST?</Text>
+          <View style={styles.btnRow}>
+            <Btn flex label="SEARCH ALL PLANTS" onPress={() => setNiche('search')} fill={accent} />
+            <Btn flex label="I DON'T KNOW IT" onPress={() => setNiche('mystery')} fill={px.creamDeep} color={px.ink} />
+          </View>
+        </PixelBox>
       </> : <>
         <View style={styles.rowC}>
           <PixelBox t={2} depth={0} padding={3} fill="#E8F0C8"><PlantSprite species={sp} size={52} /></PixelBox>
@@ -162,7 +188,7 @@ function ObsCard({ o, onResolve }: { o: Sighting; onResolve: (id: string, accept
 }
 
 function Journal({ accent }: { accent: string }) {
-  const { journal, resolveDispute, exportCsv, privacy } = useGame();
+  const { journal, resolveDispute, exportCsv, privacy, notebook } = useGame();
   const [msg, setMsg] = useState('');
   const confirmed = journal.filter((o) => (o.status ?? 'confirmed') === 'confirmed').length;
   const doExport = async () => { try { await saveText('plantdex-observations.csv', exportCsv()); setMsg(`Exported ${journal.length} observations.`); } catch { setMsg('Export was cancelled.'); } };
@@ -174,6 +200,18 @@ function Journal({ accent }: { accent: string }) {
       {msg ? <Text style={styles.small}>{msg}</Text> : null}
     </PixelBox>
     {journal.map((o) => <ObsCard key={o.id} o={o} onResolve={resolveDispute} />)}
+    {notebook.length > 0 && <Text style={[styles.label, { color: '#C9E3CF', marginTop: 12 }]}>FIELD NOTEBOOK · PLANTS OUTSIDE PLANTDEX · {notebook.length}</Text>}
+    {notebook.map((n) => <PixelBox key={n.id} t={2} depth={1} padding={6} style={styles.gap}>
+      <View style={styles.rowC}>
+        {n.photoUri || n.refPhoto ? <Image source={{ uri: (n.photoUri ?? n.refPhoto) as string }} style={styles.thumb} /> : <View style={styles.thumb} />}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.cardTitle}>{n.name.replace(/\b\w/g, (c) => c.toUpperCase())}</Text>
+          <Text style={styles.small}>{new Date(n.at).toLocaleDateString()} · +{n.points}{n.sci ? ` · ${n.sci}` : ''}</Text>
+          <View style={[styles.chip, { backgroundColor: n.status === 'needs_id' ? '#6A6F8C' : '#C99421', alignSelf: 'flex-start' }]}><Text style={styles.chipText}>{n.status === 'needs_id' ? 'NEEDS ID' : 'IN REVIEW'}</Text></View>
+        </View>
+      </View>
+      {n.note ? <Text style={styles.body}>{n.note}</Text> : null}
+    </PixelBox>)}
   </View>;
 }
 
@@ -251,6 +289,6 @@ const styles = StyleSheet.create({
   chipsRow: { gap: 4, marginTop: 6, paddingRight: 8 }, chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }, cand: { width: '31.5%' }, candName: { fontFamily: pixelFont, fontSize: 13, lineHeight: 16, color: px.ink, textAlign: 'center', minHeight: 30, marginTop: 2 },
   banner: { backgroundColor: px.gold, paddingVertical: 3, alignItems: 'center', marginBottom: 6 }, bannerText: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 1, color: px.ink },
-  chip: { paddingHorizontal: 6, paddingVertical: 2, marginTop: 4 }, chipText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.5, color: '#FFFFFF' }, thumb: { width: 46, height: 46, backgroundColor: '#DDD3B0' },
+  chip: { paddingHorizontal: 6, paddingVertical: 2, marginTop: 4 }, chipText: { fontFamily: pixelFont, fontSize: 12, letterSpacing: 0.5, color: '#FFFFFF' }, thumb: { width: 46, height: 46, backgroundColor: '#DDD3B0' }, thumbBig: { width: 64, height: 64, backgroundColor: '#DDD3B0', borderWidth: 2, borderColor: px.ink },
   result: { padding: 6, marginTop: 6 }, resultTitle: { fontFamily: pixelFont, fontSize: 13, color: px.ink },
 });

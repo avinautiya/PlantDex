@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildHotspots, fmtDistance, matchSpecies, nearbyUrl, parseObservations, roundCoord, towards } from './nearby';
 import { compass, isWindy, parseWind, windStrength, windUrl } from './wind';
+import { nicheLabel, nichePoints, parseTaxa, taxaUrl } from './taxa';
+import { CHEST_TRACK, chestState, levelLoot, lootText } from '../game/rewards';
 
 const o = (id: number, loc: string, name: string, extra: Record<string, unknown> = {}) => ({ id, location: loc, observed_on: '2026-09-27', taxon: { name, preferred_common_name: name, rank: 'species' }, photos: [{ url: 'https://static.inaturalist.org/photos/1/square.jpg' }], ...extra });
 
@@ -56,4 +58,31 @@ test('wind: parse, compass and strength', () => {
   assert.equal(parseWind({}), null);
   assert.equal(windStrength(0), 0.15); assert.equal(windStrength(100), 1);
   assert.ok(windUrl(33.1029959, -96.7736532).includes('latitude=33.1&'));
+});
+
+test('taxa: only plants at useful ranks, rarer finds pay more', () => {
+  const t = parseTaxa({ results: [
+    { id: 1, name: 'Passiflora incarnata', preferred_common_name: 'purple passionflower', rank: 'species', iconic_taxon_name: 'Plantae', observations_count: 41195, default_photo: { square_url: 'https://x/y.jpg' } },
+    { id: 2, name: 'Passifloraceae', rank: 'family', iconic_taxon_name: 'Plantae' },
+    { id: 3, name: 'Disonycha', rank: 'species', iconic_taxon_name: 'Insecta' },
+    { id: 4, name: 'Rara avis', rank: 'species', iconic_taxon_name: 'Plantae', observations_count: 40 },
+  ] });
+  assert.deepEqual(t.map((x) => x.id), [1, 4]);
+  assert.equal(nichePoints(t[0], false), 10);
+  assert.equal(nichePoints(t[1], true), 25);
+  assert.equal(nichePoints(null, false), 6);
+  assert.equal(nicheLabel(t[1]), 'RARE FIND');
+  assert.ok(taxaUrl('passion flower').includes('taxon_id=47126'));
+});
+
+test('rewards: daily chest track advances, resets after a missed day, needs real activity', () => {
+  assert.deepEqual(chestState('2026-10-05', { last: null, day: 0 }, false), { claimed: false, ready: false, day: 1, loot: CHEST_TRACK[0] });
+  assert.equal(chestState('2026-10-05', { last: null, day: 0 }, true).ready, true);
+  assert.equal(chestState('2026-10-05', { last: '2026-10-04', day: 3 }, true).day, 4);
+  assert.equal(chestState('2026-10-05', { last: '2026-10-04', day: 7 }, true).day, 1);
+  assert.equal(chestState('2026-10-05', { last: '2026-10-02', day: 5 }, true).day, 1);
+  assert.equal(chestState('2026-10-05', { last: '2026-10-05', day: 2 }, true).claimed, true);
+  assert.ok(CHEST_TRACK[6].xp > CHEST_TRACK[0].xp);
+  assert.ok(levelLoot(5).dew > levelLoot(4).dew * 1.5);
+  assert.equal(lootText({ xp: 10, dew: 30, seeds: 0, nectar: 0 }), '+10 XP · 30 DEW');
 });

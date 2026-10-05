@@ -86,8 +86,9 @@ function HotspotPanel({ spot, accent, onClose }: { spot: Spot; accent: string; o
 }
 
 /** The field's job in one card: today's goal, what to look for right now, and how far you walked. */
-function FieldCard({ accent, onQuests, onDex }: { accent: string; onQuests: () => void; onDex: () => void }) {
-  const { quests, entries, now, walkedToday, streak, liveLocation } = useGame();
+function FieldCard({ accent, onQuests, onDex, onRewards }: { accent: string; onQuests: () => void; onDex: () => void; onRewards: () => void }) {
+  const { quests, entries, now, walkedToday, streak, liveLocation, chest, levelRewards } = useGame();
+  const unclaimed = levelRewards.filter((r) => !r.claimed).length;
   const open = quests.filter((q) => !q.claimed);
   const q = open.find((x) => x.done) ?? open.find((x) => x.scope === 'daily') ?? open[0];
   const look = lookForNow(new Date(now).getMonth() + 1, new Set(Object.keys(entries)));
@@ -95,6 +96,10 @@ function FieldCard({ accent, onQuests, onDex }: { accent: string; onQuests: () =
   const target = guided ?? spots[0];
   const windy = isWindy(wind);
   return <PixelBox style={styles.gap} padding={7} t={2}>
+    {(chest.ready || unclaimed > 0) && <Pressable accessibilityRole="button" accessibilityLabel="Open rewards" onPress={onRewards} style={styles.chestBar}>
+      <Text style={styles.chestText}>{chest.ready ? `DAY ${chest.day} CHEST READY` : `${unclaimed} LEVEL REWARD${unclaimed > 1 ? 'S' : ''} WAITING`}</Text>
+      <Text style={styles.chestText}>OPEN</Text>
+    </Pressable>}
     {q && <Pressable accessibilityRole="button" accessibilityLabel={`Quest ${q.title}`} onPress={onQuests}>
       <View style={styles.cardRow}>
         <Text style={styles.eyebrow}>{q.done ? 'READY TO CLAIM' : q.scope === 'daily' ? 'TODAY' : q.scope === 'weekly' ? 'THIS WEEK' : 'EVENT'}</Text>
@@ -188,7 +193,7 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
         {activeNav === 'PROFILE' && <ProfileScreen accent={selected.accent} avatarId={avatarId} onPickAvatar={setAvatarId} />}
       </View>
       <View>
-        {activeNav === 'MAP' && mode === 'field' && (spot ? <HotspotPanel spot={spot} accent={selected.accent} onClose={() => selectSpot(null)} /> : <FieldCard accent={selected.accent} onQuests={() => setActiveNav('QUESTS')} onDex={() => setActiveNav('DEX')} />)}
+        {activeNav === 'MAP' && mode === 'field' && (spot ? <HotspotPanel spot={spot} accent={selected.accent} onClose={() => selectSpot(null)} /> : <FieldCard accent={selected.accent} onQuests={() => setActiveNav('QUESTS')} onDex={() => setActiveNav('DEX')} onRewards={() => setActiveNav('PROFILE')} />)}
         <PixelBox padding={4} style={styles.navBox} fill={px.cream}>
           <View style={styles.nav}>{navItems.map((item) => {
             const on = item.label === activeNav;
@@ -223,6 +228,7 @@ const styles = StyleSheet.create({
   spList: { marginTop: 6, gap: 4 }, spItem: { flexDirection: 'row', alignItems: 'center', gap: 8 }, thumb: { width: 30, height: 30, backgroundColor: '#DDD3B0', borderWidth: 2, borderColor: px.ink },
   spName: { fontFamily: pixelFont, fontSize: 14, color: px.ink }, spMeta: { fontFamily: pixelFontRegular, fontSize: 12, color: px.inkSoft },
   btnText: { fontFamily: pixelFont, fontSize: 15, color: '#FFFFFF', textAlign: 'center' }, credit: { fontFamily: pixelFontRegular, fontSize: 11, lineHeight: 14, color: px.inkSoft, marginTop: 6 },
+  chestBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: px.gold, borderWidth: 2, borderColor: px.ink, paddingHorizontal: 8, paddingVertical: 6, marginBottom: 8 }, chestText: { fontFamily: pixelFont, fontSize: 14, color: px.ink },
   stat: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: px.inkSoft },
   navBox: {}, nav: { flexDirection: 'row' }, navSlot: { flex: 1 }, navActive: { alignSelf: 'stretch' },
   navItem: { alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 2 }, navText: { fontFamily: pixelFont, fontSize: 13, letterSpacing: 0.4, color: px.inkSoft },

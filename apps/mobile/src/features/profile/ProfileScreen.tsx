@@ -15,10 +15,9 @@ function Btn({ label, onPress, fill, color = '#FFFFFF' }: { label: string; onPre
 }
 
 export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: string; avatarId: AvatarId; onPickAvatar: (id: AvatarId) => void }) {
-  const { loggedCount, total, journal, accuracy, verifiedCount, streak, badges, held, privacy, setPrivacy, exportCsv } = useGame();
+  const { loggedCount, total, journal, accuracy, verifiedCount, streak, badges, held, privacy, setPrivacy, exportCsv, adv } = useGame();
   const [msg, setMsg] = useState('');
   const earned = badges.filter((b) => b.earned).length;
-  const photos = journal.filter((o) => o.photoUri).length;
   const doExport = async () => { try { await saveText('plantdex-observations.csv', exportCsv()); setMsg(`Exported ${journal.length} observations.`); } catch { setMsg('Export was cancelled.'); } };
   return <View style={styles.root}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
@@ -30,9 +29,8 @@ export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: stri
           <Stat n={String(journal.length)} l="OBSERVATIONS" /><Stat n={`${loggedCount}/${total}`} l="SPECIES" /><Stat n={String(streak)} l="DAY STREAK" />
         </View>
         <View style={styles.stats}>
-          <Stat n={accuracy === null ? '--' : `${accuracy}%`} l="REVIEW ACCURACY" /><Stat n={String(verifiedCount)} l="REVIEWED" /><Stat n={`${held[ME] ?? 0}`} l="CELLS HELD" />
+          <Stat n={accuracy === null ? '--' : `${accuracy}%`} l="ACCURACY" /><Stat n={String(verifiedCount)} l="REVIEWED" /><Stat n={String(adv.points)} l="ADVENTURE PTS" /><Stat n={`${held[ME] ?? 0}`} l="CELLS" />
         </View>
-        <Text style={styles.small}>{photos} photo{photos === 1 ? '' : 's'} attached</Text>
       </PixelBox>
 
       <PixelBox padding={7} style={styles.gap}>
@@ -49,13 +47,12 @@ export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: stri
 
       <PixelBox padding={7} style={styles.gap}>
         <Text style={styles.eyebrow}>DATA AND PRIVACY</Text>
-        <Text style={styles.body}>PlantDex stores a map cell for each observation, never your exact GPS. Exports are blurred by default so no one can work out where you live or walk.</Text>
+        <Text style={styles.body}>Only a map cell is stored, never GPS. Exports are blurred.</Text>
         <View style={styles.rowBtns}>
           <Btn label={privacy ? 'BLUR LOCATIONS: ON' : 'BLUR LOCATIONS: OFF'} onPress={() => setPrivacy(!privacy)} fill={privacy ? '#3F9A5A' : px.creamDeep} color={privacy ? '#FFFFFF' : px.ink} />
           <Btn label="EXPORT CSV" onPress={doExport} fill={accent} />
         </View>
         {msg ? <Text style={styles.small}>{msg}</Text> : null}
-        <Text style={styles.small}>The CSV has species, date, life stage, wild/planted and a blurred location, ready for a spreadsheet or a biodiversity database.</Text>
       </PixelBox>
 
       <PixelBox padding={7}><Text style={styles.eyebrow}>FIELD CODE</Text><FieldCode /></PixelBox>

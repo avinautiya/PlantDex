@@ -2,12 +2,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { pixelFont, pixelFontRegular, px } from '../../design/pixel';
 
 export const FIELD_CODE: string[] = [
-  'Look, photograph, leave it. Never pick, dig up or trample plants.',
-  'Stay on public land and trails. Do not enter private property.',
-  'Never eat a wild plant because an app said so. Some look-alikes are poisonous.',
-  'Watch for hazards: poison ivy, spines, traffic, heat. Adults know where you are.',
-  'Your exact location is never stored. Observations use a map cell, and exports are blurred by default.',
-  'Be honest. Mark "not sure" when you are unsure. Good data beats a high score.',
+  'Look, photograph, leave it. Never pick.',
+  'Public land and trails only.',
+  'Never eat a wild plant.',
+  'Watch for poison ivy, spines, traffic.',
+  'Only a map cell is stored, never GPS.',
+  'Unsure? Say so. Honest beats high score.',
 ];
 
 export function FieldCode() {

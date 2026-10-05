@@ -18,13 +18,13 @@ function QuestCard({ q, accent, now, onClaim, onShow }: { q: QuestView; accent: 
       <Text style={[styles.reward, { color: accent }]}>+{q.reward}</Text>
     </View>
     <Text style={styles.desc}>{q.desc}</Text>
-    {q.hint && <Text style={styles.clue}>CLUE: {q.hint}</Text>}
+    {q.hint && <Text style={styles.clue}>{q.hint}</Text>}
     <View style={styles.barRow}>
       <View style={{ flex: 1 }}><PixelBar value={q.goal ? q.value / q.goal : 0} color={q.claimed ? '#7FA08A' : accent} segments={Math.min(Math.max(q.goal, 4), 12)} /></View>
       <Text style={styles.count}>{q.value}/{q.goal}</Text>
     </View>
     <View style={styles.foot}>
-      <Text style={styles.meta}>{status} · ENDS IN {left(q.endsAt - now)}</Text>
+      <Text style={styles.meta}>{status} · {left(q.endsAt - now)}</Text>
       <View style={styles.actions}>
         {q.targetCell && !q.done && <Pressable accessibilityRole="button" accessibilityLabel="Show on map" onPress={onShow}><PixelBox t={2} depth={1} padding={3} fill={px.creamDeep}><Text style={[styles.btn, { color: px.ink }]}>MAP {cellTag(q.targetCell)}</Text></PixelBox></Pressable>}
         {q.done && !q.claimed && <Pressable accessibilityRole="button" accessibilityLabel={`Claim ${q.title}`} onPress={onClaim}><PixelBox t={2} depth={1} padding={3} fill={accent}><Text style={styles.btn}>CLAIM</Text></PixelBox></Pressable>}
@@ -37,13 +37,11 @@ export function QuestsScreen({ accent, onShowMap }: { accent: string; onShowMap:
   const { quests, claimQuest, selectCell, feedStatus, eventCount, now } = useGame();
   const dailyEnd = generateDaily(new Date(now), SPECIES)[0].endsAt;
   const done = quests.filter((q) => q.claimed).length;
-  const feedLine = feedStatus === 'ok' ? `LIVE FEED OK · ${eventCount} EVENT${eventCount === 1 ? '' : 'S'} ACTIVE` : feedStatus === 'loading' ? 'CHECKING FEED...' : feedStatus === 'error' ? 'FEED OFFLINE · AUTO QUESTS ONLY' : 'NO FEED SET · AUTO QUESTS ONLY';
+  const feedLine = feedStatus === 'ok' ? `${eventCount} LIVE EVENT${eventCount === 1 ? '' : 'S'}` : feedStatus === 'loading' ? 'LOADING...' : feedStatus === 'error' ? 'OFFLINE' : 'AUTO QUESTS';
   return <View style={styles.root}>
     <PixelBox padding={6} style={styles.gap}>
-      <Text style={styles.eyebrow}>MISSIONS</Text>
       <Text style={styles.title}>{done}/{quests.length} claimed</Text>
-      <Text style={styles.eyebrow}>DAILY RESET IN {left(dailyEnd - now)}</Text>
-      <Text style={styles.eyebrow}>{feedLine}</Text>
+      <Text style={styles.eyebrow}>RESET {left(dailyEnd - now)} · {feedLine}</Text>
     </PixelBox>
     <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
       {(['event', 'daily', 'weekly'] as const).map((scope) => {

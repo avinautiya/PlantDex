@@ -5,7 +5,9 @@ import { PixelBox } from '../../components/PixelBox';
 import { PixelIcon, type IconName } from '../../components/PixelIcon';
 import { crispImage, pixelFont, pixelFontRegular, px } from '../../design/pixel';
 import { latLngToCell } from 'h3-js';
+import { AdventureScreen } from '../adventure/AdventureScreen';
 import { DexScreen } from '../dex/DexScreen';
+import { PixelChip } from '../../components/PixelChip';
 import { GameProvider, useGame } from '../game/GameProvider';
 import { H3_RES } from '../map/hexGrid';
 import { ProfileScreen } from '../profile/ProfileScreen';
@@ -35,19 +37,20 @@ function Toast() {
 export function ExplorationScreen() {
   const motion = usePlayerMotion();
   const originId = latLngToCell(motion.coordinate[1], motion.coordinate[0], H3_RES);
-  return <GameProvider originId={originId}><Screen motion={motion} /></GameProvider>;
+  return <GameProvider originId={originId} liveLocation={motion.isLive}><Screen motion={motion} /></GameProvider>;
 }
 
 function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
   const [avatarId, setAvatarId] = useState<AvatarId>('fox');
   const [activeNav, setActiveNav] = useState('MAP');
+  const [mode, setMode] = useState<'field' | 'adventure'>('field');
   const { leaderboard } = useGame();
   const rank = leaderboard.findIndex((r) => r.isMe) + 1;
   const selected = AVATARS.find((a) => a.id === avatarId) ?? AVATARS[0];
   return <View style={styles.screen}>
     <MapWorld motion={motion} />
     <PlayerAvatar motion={motion} avatarId={avatarId} />
-    {activeNav !== 'MAP' && <View style={styles.dexBackdrop} />}
+    {(activeNav !== 'MAP' || mode === 'adventure') && <View style={styles.dexBackdrop} />}
     <SafeAreaView pointerEvents="box-none" style={styles.safe}>
       <View style={styles.topBar}>
         <PixelBox padding={6} style={styles.profileBox}>
@@ -68,6 +71,8 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
       </View>
       <View style={styles.toastSlot} pointerEvents="box-none"><Toast /></View>
       <View style={styles.middle} pointerEvents="box-none">
+        {activeNav === 'MAP' && <View style={styles.modeRow} pointerEvents="box-none"><PixelChip small accent={selected.accent} label="FIELD" on={mode === 'field'} onPress={() => setMode('field')} /><PixelChip small accent={selected.accent} label="ADVENTURE" on={mode === 'adventure'} onPress={() => setMode('adventure')} /></View>}
+        {activeNav === 'MAP' && mode === 'adventure' && <AdventureScreen accent={selected.accent} />}
         {activeNav === 'DEX' && <DexScreen accent={selected.accent} />}
         {activeNav === 'SCAN' && <ScanScreen accent={selected.accent} />}
         {activeNav === 'QUESTS' && <QuestsScreen accent={selected.accent} onShowMap={() => setActiveNav('MAP')} />}
@@ -75,7 +80,7 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
         {activeNav === 'PROFILE' && <ProfileScreen accent={selected.accent} avatarId={avatarId} onPickAvatar={setAvatarId} />}
       </View>
       <View>
-        {activeNav === 'MAP' && <PixelBox style={styles.gap} padding={5} t={2}>
+        {activeNav === 'MAP' && mode === 'field' && <PixelBox style={styles.gap} padding={5} t={2}>
           <View style={styles.readout}>
             <Text numberOfLines={1} style={styles.eyebrow}>{selected.name.toUpperCase()}</Text>
             <View style={{ flex: 1 }}><PixelBar value={0.62} color={selected.accent} segments={14} /></View>
@@ -100,7 +105,7 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, width: '100%', maxWidth: 430, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#9ED66B' },
   safe: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 12 },
-  gap: { marginBottom: 6 }, toastSlot: { position: 'absolute', left: 14, right: 14, bottom: 96, zIndex: 5 }, toastWrap: {}, toastText: { fontFamily: pixelFont, fontSize: 11, letterSpacing: 0.3 }, middle: { flex: 1 }, dexBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B' },
+  gap: { marginBottom: 6 }, toastSlot: { position: 'absolute', left: 14, right: 14, bottom: 96, zIndex: 5 }, toastWrap: {}, toastText: { fontFamily: pixelFont, fontSize: 11, letterSpacing: 0.3 }, middle: { flex: 1 }, modeRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 4, paddingTop: 6 }, dexBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#1F3A2B' },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, paddingTop: 8 },
   profileBox: { flex: 1 }, profile: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   portrait: { width: 40, height: 40, overflow: 'hidden' }, portraitSheet: { position: 'absolute', width: 160, height: 80, left: 0, top: 0 },

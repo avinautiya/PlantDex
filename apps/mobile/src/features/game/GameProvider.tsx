@@ -1,10 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SPECIES, type Species } from '../dex/species';
+import { NODE_BY_ID } from '../adventure/data';
+import { finishNode, grantEnergy, newAdventure, regen, spendEnergy, ENERGY_PER_REAL_LOG, type Finish } from '../adventure/engine';
+import type { AdvState } from '../adventure/types';
 import { ringCells, gridCells } from '../map/hexGrid';
 import { evaluate, parseFeed } from '../quests/engine';
 import { dayKey, generateAll } from '../quests/generate';
 import { useQuestFeed, type FeedStatus } from '../quests/remote';
 import type { QuestDef, QuestProgress, Target } from '../quests/types';
+import { PROVISIONAL, checkLog, valueFactor } from './antiCheat';
 import { computeBadges, streakDays, type Badge } from './badges';
 import { toCsv } from './export';
 import { cellTag, describeOutcome } from './messages';
@@ -17,7 +21,8 @@ import { communityReview, judge, verifyQueue, type Judgement, type VerifyItem, t
 export type Toast = { id: number; text: string; tone: 'good' | 'warn' | 'info' };
 export type FeedItem = { id: number; at: number; text: string; simulated: boolean };
 export type QuestView = QuestDef & QuestProgress & { claimed: boolean; targetCell: string | null };
-export type LogResult = { species: Species; points: number; isNew: boolean; cellId: string; outcome: Outcome; text: string; sighting: Sighting };
+export type LogResult = { species: Species; points: number; isNew: boolean; cellId: string; outcome: Outcome; text: string; sighting: Sighting; duplicate: boolean };
+export type LogOutcome = ({ ok: true } & LogResult) | { ok: false; message: string };
 export type ObsInput = { speciesId: string; cellId?: string; confidence?: Confidence; stage?: Stage | null; cultivated?: boolean; abundance?: Abundance; note?: string; photoUri?: string | null };
 export type VerifyView = VerifyItem & { answer?: { vote: Vote; correct: boolean | null } };
 export type DexEntry = { count: number; firstAt: string };
@@ -35,6 +40,7 @@ type State = {
   votes: Record<string, { vote: Vote; correct: boolean | null }>;
   privacy: boolean;
   rivalLogs: number;
+  adv: AdvState;
 };
 
 type Game = {
@@ -44,9 +50,15 @@ type Game = {
   entries: Record<string, DexEntry>;
   loggedCount: number;
   total: number;
-  logSighting: (speciesId: string, cellId?: string) => LogResult;
-  submitObservation: (input: ObsInput) => LogResult;
-  simulateScan: () => LogResult;
+  logSighting: (speciesId: string, cellId?: string) => LogOutcome;
+  submitObservation: (input: ObsInput) => LogOutcome;
+  simulateScan: () => LogOutcome;
+  /** True when logging is locked to the player's real GPS cell. */
+  liveLocation: boolean;
+  adv: AdvState;
+  sketched: ReadonlySet<string>;
+  advStart: (nodeId: string) => boolean;
+  advFinish: (nodeId: string, mistakes: number) => Finish;
   journal: Sighting[];
   resolveDispute: (id: string, accept: boolean) => void;
   verifyItems: VerifyView[];
@@ -85,10 +97,10 @@ const Ctx = createContext<Game | null>(null);
 function initial(originId: string): State {
   const t0 = Date.now();
   const sightings: Sighting[] = SEED_LOG.map(([id, hoursAgo], i) => ({ id: `seed-${i}`, status: 'confirmed' as const, speciesId: id, cellId: originId, at: t0 - hoursAgo * HOUR, points: sightingPoints(BY_ID[id], true), first: true, newCell: false }));
-  return { sightings, bonuses: [], claimed: [], territory: seedTerritory(gridCells(originId)), rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0 };
+  return { sightings, bonuses: [], claimed: [], territory: seedTerritory(gridCells(originId)), rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0, adv: newAdventure(t0) };
 }
 
-export function GameProvider({ originId, children }: { originId: string; children: ReactNode }) {
+export function GameProvider({ originId, liveLocation, children }: { originId: string; liveLocation: boolean; children: ReactNode }) {
   const [state, setState] = useState<State>(() => initial(originId));
   const ref = useRef(state);
   const commit = useCallback((next: State) => { ref.current = next; setState(next); }, []);
@@ -120,7 +132,8 @@ export function GameProvider({ originId, children }: { originId: string; childre
       const review = communityReview(o.speciesId, o.confidence ?? 'sure', SPECIES, Math.random(), Math.random());
       if (review.kind === 'confirmed') {
         const bonus: Bonus = { at: Date.now(), points: 10, label: `Community confirmed ${sp.common}` };
-        commit(push({ ...s, sightings: s.sightings.map((x) => (x.id === id ? { ...x, status: 'confirmed' as const } : x)), bonuses: [...s.bonuses, bonus] }, `Community confirmed your ${sp.common} (+10)`, true, 'good'));
+        const rest = o.points - Math.round(o.points * PROVISIONAL);
+        commit(push({ ...s, territory: rest > 0 ? addInfluence(s.territory, o.cellId, ME, rest) : s.territory, sightings: s.sightings.map((x) => (x.id === id ? { ...x, status: 'confirmed' as const } : x)), bonuses: [...s.bonuses, bonus] }, `Community confirmed your ${sp.common} (+10)`, true, 'good'));
       } else {
         const pick = BY_ID[review.suggestedId];
         commit(push({ ...s, sightings: s.sightings.map((x) => (x.id === id ? { ...x, status: 'disputed' as const, suggestedId: pick.id } : x)) }, `Reviewers suggest ${pick.common} for your ${sp.common}`, true, 'warn'));
@@ -128,26 +141,37 @@ export function GameProvider({ originId, children }: { originId: string; childre
     }, 20_000 + Math.random() * 20_000);
   }, [commit]);
 
-  const submitObservation = useCallback((input: ObsInput): LogResult => {
+  const submitObservation = useCallback((input: ObsInput): LogOutcome => {
     const s = ref.current;
     const species = BY_ID[input.speciesId];
-    const cellId = input.cellId ?? effectiveSelected(s);
+    // With live GPS, logs only ever land in the player's real cell. Without it (web, permission denied) the demo may pick a cell.
+    const cellId = liveLocation ? cellsRef.current.originId : input.cellId ?? effectiveSelected(s);
+    const t = Date.now();
+    const check = checkLog(s.sightings, input.speciesId, cellId, t);
+    if (!check.allowed) {
+      const message = check.reason === 'too_fast' ? `Slow down. Wait ${Math.ceil(check.waitMs / 1000)}s.` : `Hourly limit reached. Try in ${Math.ceil(check.waitMs / 60_000)} min.`;
+      commit(push(s, message, false, 'warn'));
+      return { ok: false, message };
+    }
     const first = !s.sightings.some((x) => x.speciesId === input.speciesId);
-    const points = sightingPoints(species, first, { photo: !!input.photoUri, cultivated: input.cultivated });
+    const points = check.duplicate ? 0 : sightingPoints(species, first, { photo: !!input.photoUri, cultivated: input.cultivated });
+    const held = Math.round(points * PROVISIONAL); // the other half arrives when reviewers confirm
     const before = cellView(s.territory[cellId]);
-    const territory = addInfluence(s.territory, cellId, ME, points);
+    const territory = held > 0 ? addInfluence(s.territory, cellId, ME, held) : s.territory;
     const outcome = outcomeOf(before, cellView(territory[cellId]));
-    const { text, tone } = describeOutcome(outcome, cellId, points);
+    const described = describeOutcome(outcome, cellId, held);
+    const text = check.duplicate ? 'Already logged here today. No points.' : described.text;
     const confidence = input.confidence ?? 'sure';
     const sighting: Sighting = {
-      id: `o-${Date.now().toString(36)}-${s.seq}`, speciesId: input.speciesId, cellId, at: Date.now(), points, first, newCell: before.mine === 0,
+      id: `o-${t.toString(36)}-${s.seq}`, speciesId: input.speciesId, cellId, at: t, points, first: first && !check.duplicate, newCell: before.mine === 0 && !check.duplicate,
       confidence, stage: input.stage ?? null, cultivated: !!input.cultivated, abundance: input.abundance ?? 'one', note: input.note?.trim() || undefined, photoUri: input.photoUri ?? null,
       status: confidence === 'unsure' ? 'needs_id' : 'pending',
     };
-    commit(push({ ...s, sightings: [...s.sightings, sighting], territory }, `${species.common}: ${text}`, false, tone));
+    const adv = check.duplicate ? s.adv : grantEnergy(regen(s.adv, t), ENERGY_PER_REAL_LOG);
+    commit(push({ ...s, adv, sightings: [...s.sightings, sighting], territory }, `${species.common}: ${text}${check.duplicate ? '' : ` +${ENERGY_PER_REAL_LOG} energy`}`, false, check.duplicate ? 'info' : described.tone));
     reviewLater(sighting.id);
-    return { species, points, isNew: first, cellId, outcome, text, sighting };
-  }, [commit, reviewLater]);
+    return { ok: true, species, points, isNew: sighting.first, cellId, outcome, text, sighting, duplicate: check.duplicate };
+  }, [commit, reviewLater, liveLocation]);
 
   /** Quick log used by the dex demo buttons. */
   const logSighting = useCallback((speciesId: string, cellId?: string) => submitObservation({ speciesId, cellId }), [submitObservation]);
@@ -156,11 +180,12 @@ export function GameProvider({ originId, children }: { originId: string; childre
     const s = ref.current;
     const o = s.sightings.find((x) => x.id === id);
     if (!o || o.status !== 'disputed' || !o.suggestedId) return;
+    const rest = accept ? o.points - Math.round(o.points * PROVISIONAL) : 0;
     const next = s.sightings.map((x) => (x.id === id ? (accept ? { ...x, speciesId: o.suggestedId as string, status: 'confirmed' as const, suggestedId: undefined } : { ...x, status: 'needs_id' as const, suggestedId: undefined }) : x));
-    commit(push({ ...s, sightings: next }, accept ? `Updated to ${BY_ID[o.suggestedId].common}` : 'Kept your ID; flagged for an expert', false, 'info'));
+    commit(push({ ...s, territory: rest > 0 ? addInfluence(s.territory, o.cellId, ME, rest) : s.territory, sightings: next }, accept ? `Updated to ${BY_ID[o.suggestedId].common}` : 'Kept your ID; flagged for an expert', false, 'info'));
   }, [commit]);
 
-  const simulateScan = useCallback((): LogResult => {
+  const simulateScan = useCallback((): LogOutcome => {
     const unlogged = SPECIES.filter((sp) => !ref.current.sightings.some((x) => x.speciesId === sp.id));
     const pool = unlogged.length > 0 && Math.random() < 0.8 ? unlogged : SPECIES;
     return logSighting(pool[Math.floor(Math.random() * pool.length)].id);
@@ -194,17 +219,17 @@ export function GameProvider({ originId, children }: { originId: string; childre
   }, [state.sightings]);
 
   const held = useMemo(() => holdings(state.territory), [state.territory]);
-  const myScore = useMemo(() => state.sightings.filter((x) => x.at > now - WEEK).reduce((a, x) => a + x.points, 0) + state.bonuses.filter((b) => b.at > now - WEEK).reduce((a, b) => a + b.points, 0), [state.sightings, state.bonuses, now]);
+  const myScore = useMemo(() => Math.round(state.sightings.filter((x) => x.at > now - WEEK).reduce((a, x) => a + x.points * valueFactor(x.status), 0) + state.bonuses.filter((b) => b.at > now - WEEK).reduce((a, b) => a + b.points, 0)), [state.sightings, state.bonuses, now]);
   const leaderboard = useMemo(() => buildLeaderboard(myScore, RIVALS.map((r) => ({ id: r.id, name: r.name, score: state.rivalScores[r.id] ?? r.weekly })), held), [myScore, state.rivalScores, held]);
 
   const resolveCell = useCallback((t: Target) => { const ids = ringCells(cells, t.ring); return ids.length ? ids[t.slot % ids.length] : null; }, [cells]);
   const parsed = useMemo(() => parseFeed(feedState.json, KNOWN, now), [feedState.json, now]);
   const quests = useMemo<QuestView[]>(() => {
-    const ctx = { sightings: state.sightings, species: (id: string) => BY_ID[id], month: new Date(now).getMonth() + 1, resolveCell, cellsHeld: held[ME] ?? 0 };
+    const ctx = { sightings: state.sightings, species: (id: string) => BY_ID[id], month: new Date(now).getMonth() + 1, resolveCell, cellsHeld: held[ME] ?? 0, adventureLog: state.adv.log };
     return [...generateAll(new Date(now), SPECIES), ...parsed.events].map((q) => ({
       ...q, ...evaluate(q, ctx), claimed: state.claimed.includes(q.id), targetCell: q.rule.type === 'log_in_target' ? resolveCell(q.rule.target) : null,
     }));
-  }, [state.sightings, state.claimed, now, resolveCell, held, parsed.events]);
+  }, [state.sightings, state.claimed, state.adv.log, now, resolveCell, held, parsed.events]);
   const questCells = useMemo(() => new Set(quests.filter((q) => q.targetCell && !q.done).map((q) => q.targetCell as string)), [quests]);
 
   const journal = useMemo(() => [...state.sightings].sort((a, b) => b.at - a.at), [state.sightings]);
@@ -225,6 +250,22 @@ export function GameProvider({ originId, children }: { originId: string; childre
   const badges = useMemo(() => computeBadges(state.sightings, (id) => BY_ID[id], { verified: voteList.length, streak, held: held[ME] ?? 0 }), [state.sightings, voteList.length, streak, held]);
   const exportCsv = useCallback(() => toCsv([...ref.current.sightings].sort((a, b) => a.at - b.at), (id) => BY_ID[id], ref.current.privacy), []);
 
+  const adv = useMemo(() => regen(state.adv, now), [state.adv, now]);
+  const sketched = useMemo<ReadonlySet<string>>(() => new Set(state.adv.sketched), [state.adv.sketched]);
+  const advStart = useCallback((nodeId: string) => {
+    if (!NODE_BY_ID[nodeId]) return false;
+    const next = spendEnergy(ref.current.adv, Date.now());
+    if (!next) return false;
+    commit({ ...ref.current, adv: next });
+    return true;
+  }, [commit]);
+  const advFinish = useCallback((nodeId: string, mistakes: number): Finish => {
+    const s = ref.current;
+    const f = finishNode(s.adv, NODE_BY_ID[nodeId], mistakes, Date.now());
+    commit({ ...s, adv: f.state });
+    return f;
+  }, [commit]);
+
   const claimQuest = useCallback((id: string) => {
     const s = ref.current;
     const q = quests.find((x) => x.id === id);
@@ -236,7 +277,7 @@ export function GameProvider({ originId, children }: { originId: string; childre
   const selectedCellId = state.selectedId && cells.some((c) => c.id === state.selectedId) ? state.selectedId : originId;
   const value: Game = {
     originId, selectedCellId, selectCell: (id) => commit({ ...ref.current, selectedId: id }),
-    entries, loggedCount: Object.keys(entries).length, total: SPECIES.length, logSighting, submitObservation, simulateScan, journal, resolveDispute,
+    entries, loggedCount: Object.keys(entries).length, total: SPECIES.length, logSighting, submitObservation, simulateScan, liveLocation, adv, sketched, advStart, advFinish, journal, resolveDispute,
     verifyItems, castVote, verifiedCount: voteList.length, accuracy, streak, badges, privacy: state.privacy, setPrivacy: (on) => commit({ ...ref.current, privacy: on }), exportCsv,
     community: { total: 612 + state.rivalLogs + state.sightings.length, goal: 1000 },
     territory: state.territory, held, myScore, leaderboard, quests, questCells, claimQuest,

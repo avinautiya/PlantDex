@@ -38,10 +38,16 @@ test('generator: deterministic per date, rotates daily, uses in-season species',
   assert.deepEqual(a, b);
   const next = generateDaily(new Date(2026, 9, 6, 9), SPECIES);
   assert.notDeepEqual(a.map((x) => x.id), next.map((x) => x.id));
-  assert.equal(a.length, 4);
+  assert.equal(a.length, 5);
   const hunt = a[1].rule as Extract<Rule, { type: 'log_species' }>;
   assert.ok(SPECIES.find((x) => x.id === hunt.speciesIds[0])!.season.includes(10));
   assert.ok(a[1].hint && a[1].hint.length > 10);
+});
+
+test('adventure rule counts cleared stops in the window', () => {
+  const log = [{ at: NOW.getTime(), stars: 2 }, { at: NOW.getTime(), stars: 0 }, { at: NOW.getTime() - 3 * 86_400_000, stars: 3 }];
+  assert.deepEqual(evaluate(q({ type: 'adventure_nodes', count: 2 }), ctx([], { adventureLog: log })), { value: 1, goal: 2, done: false });
+  assert.equal(parseRule({ type: 'adventure_nodes', count: 3 }, known)?.type, 'adventure_nodes');
 });
 
 test('generator: windows are the local day and local week (Mon-Sun)', () => {

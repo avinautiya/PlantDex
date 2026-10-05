@@ -16,7 +16,8 @@ export type Rule =
   | { type: 'log_distinct_species'; count: number }
   | { type: 'log_distinct_families'; count: number }
   | { type: 'log_in_target'; target: Target; count: number }
-  | { type: 'claim_cells'; count: number };
+  | { type: 'claim_cells'; count: number }
+  | { type: 'adventure_nodes'; count: number };
 
 export type Scope = 'daily' | 'weekly' | 'event';
 export type QuestDef = {

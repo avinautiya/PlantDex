@@ -35,7 +35,7 @@ function Section({ n, title, children }: { n: string; title: string; children: R
 // ---------------------------------------------------------------- LOG
 
 function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void }) {
-  const { entries, submitObservation, selectedCellId, now, privacy } = useGame();
+  const { entries, submitObservation, selectedCellId, originId, liveLocation, now } = useGame();
   const month = new Date(now).getMonth() + 1;
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<'ANY' | Form>('ANY');
@@ -58,7 +58,7 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
     const st = STATUS_TEXT[result.sighting.status ?? 'pending'];
     return <View>
       <PixelBox padding={8} style={styles.gap}>
-        <View style={styles.banner}><Text style={styles.bannerText}>{result.isNew ? 'NEW SPECIES LOGGED' : 'OBSERVATION LOGGED'}</Text></View>
+        <View style={styles.banner}><Text style={styles.bannerText}>{result.isNew ? 'NEW SPECIES' : 'LOGGED'}</Text></View>
         <View style={styles.rowC}>
           <PixelBox t={2} depth={0} padding={4} fill="#E8F0C8"><PlantSprite species={result.species} size={64} /></PixelBox>
           <View style={{ flex: 1 }}>
@@ -68,9 +68,9 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
           </View>
         </View>
         <Text style={styles.body}>{result.text}</Text>
-        <Text style={styles.small}>{result.sighting.confidence === 'unsure' ? 'Marked NOT SURE: the community will help identify it.' : 'Sent for community review. Reviews usually come back within a minute in this demo (simulated).'}</Text>
+        <Text style={styles.small}>{result.duplicate ? 'Repeat sighting.' : 'Half now, half when confirmed.'}</Text>
       </PixelBox>
-      <View style={styles.btnRow}><Btn flex label="LOG ANOTHER" onPress={reset} fill={accent} /><Btn flex label="OPEN JOURNAL" onPress={onJournal} fill={px.creamDeep} color={px.ink} /></View>
+      <View style={styles.btnRow}><Btn flex label="LOG ANOTHER" onPress={reset} fill={accent} /><Btn flex label="JOURNAL" onPress={onJournal} fill={px.creamDeep} color={px.ink} /></View>
     </View>;
   }
 
@@ -86,50 +86,47 @@ function LogForm({ accent, onJournal }: { accent: string; onJournal: () => void 
         <View style={styles.grid}>{list.map((s) => <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Pick ${s.common}`} onPress={() => setPicked(s.id)} style={styles.cand}>
           <PixelBox t={2} depth={1} padding={2} fill={px.cream}><View style={{ alignItems: 'center' }}><PlantSprite species={s} size={40} /><Text numberOfLines={2} style={styles.candName}>{s.common}</Text></View></PixelBox>
         </Pressable>)}</View>
-        {list.length === 0 && <Text style={styles.small}>No match. Try ANY, or clear the search.</Text>}
-        <Text style={styles.small}>Not sure what it is? Filter by plant type, then compare the field marks below each pick.</Text>
+        {list.length === 0 && <Text style={styles.small}>No match.</Text>}
       </> : <>
         <View style={styles.rowC}>
           <PixelBox t={2} depth={0} padding={3} fill="#E8F0C8"><PlantSprite species={sp} size={52} /></PixelBox>
-          <View style={{ flex: 1 }}><Text style={styles.big}>{sp.common}</Text><Text style={styles.sci}>{entries[sp.id] ? 'Already in your dex' : 'New to your dex: +15 bonus'}</Text></View>
+          <View style={{ flex: 1 }}><Text style={styles.big}>{sp.common}</Text><Text style={styles.sci}>{entries[sp.id] ? 'In your dex' : 'New: +15'}</Text></View>
           <Btn label="CHANGE" onPress={() => setPicked(null)} fill={px.creamDeep} color={px.ink} />
         </View>
         <Text style={styles.eyebrow}>DOES IT MATCH?</Text>
         <Text style={styles.body}>{sp.look}</Text>
         {sp.marks.map((m, i) => <Text key={i} style={styles.bullet}>- {m}</Text>)}
         {sp.lookalike && <Text style={[styles.body, { color: px.inkSoft }]}>Look-alikes: {sp.lookalike}</Text>}
-        {sp.hazard && <Text style={[styles.body, { color: '#B0392A' }]}>Caution: {sp.hazard}</Text>}
+        {sp.hazard && <Text style={[styles.body, { color: '#B0392A' }]}>{sp.hazard}</Text>}
       </>}
     </Section>
 
     {sp && <>
-      <Section n="2" title="HOW SURE ARE YOU?">
+      <Section n="2" title="HOW SURE?">
         <View style={styles.chipsWrap}>{(['sure', 'likely', 'unsure'] as Confidence[]).map((c) => <PixelChip key={c} accent={accent} label={CONF_LABEL[c]} on={confidence === c} onPress={() => setConfidence(c)} />)}</View>
-        <Text style={styles.small}>Honest uncertainty is valuable: it sends your sighting to reviewers who can identify it.</Text>
       </Section>
 
-      <Section n="3" title="DETAILS FOR SCIENCE">
-        <Text style={styles.label}>WILD OR PLANTED?</Text>
+      <Section n="3" title="DETAILS">
+        <Text style={styles.label}>WILD OR PLANTED</Text>
         <View style={styles.chipsWrap}><PixelChip accent={accent} label="WILD" on={!cultivated} onPress={() => setCultivated(false)} /><PixelChip accent={accent} label="PLANTED / GARDEN" on={cultivated} onPress={() => setCultivated(true)} /></View>
-        <Text style={styles.label}>WHAT IS IT DOING? (SEASON DATA)</Text>
+        <Text style={styles.label}>STAGE</Text>
         <View style={styles.chipsWrap}>{(Object.keys(STAGE_LABEL) as Stage[]).map((s) => <PixelChip key={s} small accent={accent} label={STAGE_LABEL[s]} on={stage === s} onPress={() => setStage(stage === s ? null : s)} />)}</View>
-        <Text style={styles.label}>HOW MANY?</Text>
+        <Text style={styles.label}>HOW MANY</Text>
         <View style={styles.chipsWrap}>{(Object.keys(ABUNDANCE_LABEL) as Abundance[]).map((a) => <PixelChip key={a} accent={accent} label={ABUNDANCE_LABEL[a]} on={abundance === a} onPress={() => setAbundance(a)} />)}</View>
-        <Text style={styles.label}>NOTE (OPTIONAL)</Text>
-        <PixelBox t={2} depth={0} padding={2} fill="#FFFBEA"><TextInput value={note} onChangeText={setNote} placeholder="Where, what it was growing on, anything odd" placeholderTextColor="#9A9478" multiline style={[styles.input, { minHeight: 44 }]} accessibilityLabel="Note" /></PixelBox>
+        <Text style={styles.label}>NOTE</Text>
+        <PixelBox t={2} depth={0} padding={2} fill="#FFFBEA"><TextInput value={note} onChangeText={setNote} placeholder="Optional" placeholderTextColor="#9A9478" multiline style={[styles.input, { minHeight: 44 }]} accessibilityLabel="Note" /></PixelBox>
         <Text style={styles.label}>PHOTO (+5)</Text>
         <View style={styles.rowC}>
           {photo && <Image source={{ uri: photo }} style={styles.thumb} accessibilityLabel="Photo preview" />}
           <Btn label={photo ? 'RETAKE' : 'ADD PHOTO'} onPress={async () => { const u = await pickPhoto(); if (u) setPhoto(u); }} fill={px.creamDeep} color={px.ink} disabled={!canPickPhoto} />
           {photo && <Btn label="REMOVE" onPress={() => setPhoto(null)} fill={px.creamDeep} color={px.ink} />}
         </View>
-        {!canPickPhoto && <Text style={styles.small}>Photo capture arrives with the next native build.</Text>}
+        {!canPickPhoto && <Text style={styles.small}>Photos: next build.</Text>}
       </Section>
 
       <Section n="4" title="SUBMIT">
-        <Text style={styles.body}>Logs into map cell {cellTag(selectedCellId)}. {privacy ? 'Exports blur this to about 1 km.' : 'Exports use the cell location (about 150 m).'} Exact GPS is never stored.</Text>
-        <Text style={styles.body}>Worth about +{preview} points{cultivated ? ' (planted plants count for half)' : ''}.</Text>
-        <View style={{ marginTop: 6 }}><Btn label="SUBMIT OBSERVATION" fill={accent} onPress={() => setResult(submitObservation({ speciesId: sp.id, confidence, stage, cultivated, abundance, note, photoUri: photo }))} /></View>
+        <Text style={styles.body}>{liveLocation ? `CELL ${cellTag(originId)} · LIVE GPS` : `DEMO CELL ${cellTag(selectedCellId)}`} · +{preview} PTS</Text>
+        <View style={{ marginTop: 6 }}><Btn label="SUBMIT" fill={accent} onPress={() => { const r = submitObservation({ speciesId: sp.id, confidence, stage, cultivated, abundance, note, photoUri: photo }); if (r.ok) setResult(r); }} /></View>
       </Section>
     </>}
   </View>;
@@ -169,9 +166,8 @@ function Journal({ accent }: { accent: string }) {
   const doExport = async () => { try { await saveText('plantdex-observations.csv', exportCsv()); setMsg(`Exported ${journal.length} observations.`); } catch { setMsg('Export was cancelled.'); } };
   return <View>
     <PixelBox padding={7} style={styles.gap}>
-      <Text style={styles.eyebrow}>YOUR DATA</Text>
       <Text style={styles.big}>{journal.length} observations</Text>
-      <Text style={styles.small}>{confirmed} confirmed · locations {privacy ? 'blurred to about 1 km' : 'at cell level (about 150 m)'} in exports</Text>
+      <Text style={styles.small}>{confirmed} confirmed · {privacy ? 'blurred' : 'exact-cell'} exports</Text>
       <View style={{ marginTop: 6 }}><Btn label="EXPORT CSV" onPress={doExport} fill={accent} /></View>
       {msg ? <Text style={styles.small}>{msg}</Text> : null}
     </PixelBox>
@@ -187,9 +183,9 @@ function Verify({ accent }: { accent: string }) {
   const left = verifyItems.filter((v) => !v.answer).length;
   return <View>
     <PixelBox padding={7} style={styles.gap}>
-      <Text style={styles.eyebrow}>COMMUNITY REVIEW · SPOT THE MISTAKE</Text>
+      <Text style={styles.eyebrow}>DO THE NOTES FIT THE NAME?</Text>
       <Text style={styles.big}>{accuracy === null ? 'No reviews yet' : `${accuracy}% accurate`}</Text>
-      <Text style={styles.small}>{verifiedCount} reviewed · {left} waiting today. Does the observer&apos;s description fit the species they named? Check its field marks. Observations here are simulated; real ones need online play.</Text>
+      <Text style={styles.small}>{verifiedCount} reviewed · {left} waiting · simulated</Text>
     </PixelBox>
     {verifyItems.map((it) => {
       const claimed = bySp(it.claimedId), actual = bySp(it.actualId);
@@ -199,15 +195,15 @@ function Verify({ accent }: { accent: string }) {
           <PixelBox t={2} depth={0} padding={2} fill="#E8F0C8"><PlantSprite species={claimed} size={44} /></PixelBox>
           <View style={{ flex: 1 }}><Text style={styles.small}>{it.observer.toUpperCase()} LOGGED</Text><Text style={styles.cardTitle}>{claimed.common}</Text></View>
         </View>
-        <Text style={styles.label}>OBSERVER&apos;S NOTES</Text>
+        <Text style={styles.label}>NOTES</Text>
         <Text style={styles.body}>{it.clue}</Text>
         <Pressable onPress={() => setOpen((o) => ({ ...o, [it.id]: !o[it.id] }))} accessibilityRole="button" accessibilityLabel={`Field marks for ${claimed.common}`}>
-          <Text style={[styles.link, { color: accent }]}>{open[it.id] ? 'HIDE' : 'SHOW'} FIELD MARKS FOR {claimed.common.toUpperCase()}</Text>
+          <Text style={[styles.link, { color: accent }]}>{open[it.id] ? 'HIDE' : 'SHOW'} FIELD MARKS</Text>
         </Pressable>
         {open[it.id] && <View><Text style={styles.body}>{claimed.look}</Text>{claimed.marks.map((m, i) => <Text key={i} style={styles.bullet}>- {m}</Text>)}</View>}
         {it.answer && res ? <View style={[styles.result, { backgroundColor: res.correct === null ? '#E6E1C8' : res.correct ? '#D4EFC0' : '#F4D5C8' }]}>
           <Text style={styles.resultTitle}>{res.correct === null ? 'NO PENALTY' : res.correct ? 'CORRECT' : 'NOT QUITE'} · +{res.points}</Text>
-          <Text style={styles.body}>{it.claimedId === it.actualId ? `The notes fit ${claimed.common}.` : `The notes actually describe ${actual.common}, not ${claimed.common}.`}</Text>
+          <Text style={styles.body}>{it.claimedId === it.actualId ? `Fits ${claimed.common}.` : `Actually ${actual.common}.`}</Text>
         </View> : <View style={styles.btnRow}>
           <Btn flex label="AGREE" onPress={() => castVote(it.id, 'agree')} fill="#3F9A5A" />
           <Btn flex label="DISAGREE" onPress={() => castVote(it.id, 'disagree')} fill={px.coral} />

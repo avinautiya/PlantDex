@@ -10,6 +10,8 @@ export type EvalContext = {
   /** Resolve a relative map target to a real H3 cell id near the player. */
   resolveCell: (t: Target) => string | null;
   cellsHeld: number;
+  /** Adventure stops cleared (stars > 0), with timestamps. */
+  adventureLog?: { at: number; stars: number }[];
 };
 
 const goalOf = (r: Rule) => r.count;
@@ -34,6 +36,7 @@ export function evaluate(q: QuestDef, ctx: EvalContext): QuestProgress {
     case 'log_distinct_families': value = new Set(inWindow.map((s) => sp(s)?.family).filter(Boolean)).size; break;
     case 'log_in_target': { const cell = ctx.resolveCell(r.target); value = cell ? inWindow.filter((s) => s.cellId === cell).length : 0; break; }
     case 'claim_cells': value = ctx.cellsHeld; break;
+    case 'adventure_nodes': value = (ctx.adventureLog ?? []).filter((x) => x.stars > 0 && x.at >= q.startsAt && x.at < q.endsAt).length; break;
   }
   const goal = goalOf(r);
   return { value: Math.min(value, goal), goal, done: value >= goal };
@@ -51,7 +54,7 @@ export function parseRule(raw: any, knownSpecies: Set<string>): Rule | null {
   if (!raw || typeof raw !== 'object' || !isInt(raw.count)) return null;
   const count = raw.count;
   switch (raw.type) {
-    case 'log_any': case 'log_in_season': case 'log_new_species': case 'log_new_cells': case 'log_distinct_species': case 'log_distinct_families': case 'claim_cells':
+    case 'log_any': case 'log_in_season': case 'log_new_species': case 'log_new_cells': case 'log_distinct_species': case 'log_distinct_families': case 'claim_cells': case 'adventure_nodes':
       return { type: raw.type, count };
     case 'log_status': return STATUSES.includes(raw.status) ? { type: 'log_status', status: raw.status, count } : null;
     case 'log_rarity': return raw.min === 1 || raw.min === 2 || raw.min === 3 ? { type: 'log_rarity', min: raw.min, count } : null;

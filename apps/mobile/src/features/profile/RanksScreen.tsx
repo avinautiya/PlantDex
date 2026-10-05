@@ -16,20 +16,18 @@ export function RanksScreen({ accent }: { accent: string }) {
   return <View style={styles.root}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
       <PixelBox padding={6} style={styles.gap}>
-        <Text style={styles.eyebrow}>COMMUNITY GOAL · PLANO BIOBLITZ (SIMULATED TOTAL)</Text>
-        <Text style={styles.big2}>{community.total} / {community.goal} observations</Text>
+        <Text style={styles.eyebrow}>PLANO BIOBLITZ · SIMULATED</Text>
+        <Text style={styles.big2}>{community.total} / {community.goal}</Text>
         <View style={{ marginTop: 6 }}><PixelBar value={Math.min(1, community.total / community.goal)} color={accent} segments={20} /></View>
-        <Text style={styles.line}>Every verified observation adds to a shared biodiversity record for the neighbourhood.</Text>
       </PixelBox>
       <PixelBox padding={6} style={styles.gap}>
-        <Text style={styles.eyebrow}>RANKS · LAST 7 DAYS</Text>
+        <Text style={styles.eyebrow}>7 DAYS · REAL LOGS ONLY</Text>
         <View style={styles.sumRow}>
           <View><Text style={styles.big}>#{rank + 1}</Text><Text style={styles.eyebrow}>OF {leaderboard.length}</Text></View>
           <View><Text style={styles.big}>{myScore}</Text><Text style={styles.eyebrow}>POINTS</Text></View>
           <View><Text style={styles.big}>{held[ME] ?? 0}</Text><Text style={styles.eyebrow}>CELLS HELD</Text></View>
         </View>
-        <Text style={styles.line}>{ahead ? `${ahead.score - myScore + 1} points to pass ${ahead.name}.` : 'You lead the board. Defend your cells.'}</Text>
-        <Text style={styles.line}>{contested} contested · {lost} lost to rivals</Text>
+        <Text style={styles.line}>{ahead ? `${ahead.score - myScore + 1} to pass ${ahead.name}` : 'You lead.'} · {contested} contested · {lost} lost</Text>
       </PixelBox>
 
       <PixelBox padding={6} style={styles.gap}>
@@ -40,17 +38,12 @@ export function RanksScreen({ accent }: { accent: string }) {
           <Text style={[styles.cells, r.isMe && styles.me]}>{r.cells} CELLS</Text>
           <Text style={[styles.score, r.isMe && styles.me]}>{r.score}</Text>
         </View>)}
-        <Text style={styles.note}>Rivals are simulated until online play exists.</Text>
-      </PixelBox>
-
-      <PixelBox padding={6} style={styles.gap}>
-        <Text style={styles.eyebrow}>HOW TERRITORY WORKS</Text>
-        <Text style={styles.line}>Every plant you log adds influence to the cell you are in. 30 influence claims a cell. If a rival is within 15 of you the cell is contested. Whoever logs more takes it.</Text>
+        <Text style={styles.note}>Rivals simulated.</Text>
       </PixelBox>
 
       <PixelBox padding={6}>
         <Text style={styles.eyebrow}>ACTIVITY</Text>
-        {feed.length === 0 && <Text style={styles.line}>Log a plant to start your history.</Text>}
+        {feed.length === 0 && <Text style={styles.line}>Nothing yet.</Text>}
         {feed.slice(0, 8).map((f) => <View key={f.id} style={styles.feedRow}>
           <Text style={styles.ago}>{ago(now - f.at)}</Text>
           <Text style={styles.feedText}>{f.text}{f.simulated ? '  (SIM)' : ''}</Text>

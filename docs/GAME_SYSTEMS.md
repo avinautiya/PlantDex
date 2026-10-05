@@ -79,3 +79,21 @@ Set `EXPO_PUBLIC_QUESTS_URL` to any static HTTPS URL (GitHub Pages, Cloudflare P
 4. Submission of confirmed, blurred records to iNaturalist/GBIF through their official APIs (needs developer registration).
 5. Moderation and minor-safety review (reports, blocking, no free-form chat to start).
 6. Photo capture on native: add `expo-image-picker` in the next dev-client build (`features/scan/photo.ts` is the swap point).
+
+## Adventure mode (play without going outside)
+
+Toggle FIELD / ADVENTURE on the Map tab. Four virtual expeditions through real North Texas habitats (Blackland Prairie, Cross Timbers, Creek Bottom, Town and Garden), five stops each: two finds, a survey, a trap (spot the wrong ID) and a boss. All 24 plants appear. Code: `features/adventure/`.
+
+- Puzzles use the field-guide data: name the plant from notes, or say whether a logged ID fits its notes. Mistakes cost lens pips; 0 / 1 / 2 mistakes = 3 / 2 / 1 stars.
+- Each attempt costs 1 energy (5 max, +1 per 10 min). Logging a real plant outdoors gives +3, so going outside always pays.
+- Learned plants show as **SKETCH** in the dex until logged outdoors. Adventure never counts as real data, territory, or leaderboard score. It has its own points.
+- Daily quest "Indoor explorer" and a weekly one use the new `adventure_nodes` rule.
+
+## Anti-cheat (client side)
+
+Raises the cost of cheating, cannot stop it. Real protection needs a server.
+
+- With live GPS, logs only count in your real cell. Demo (web / no GPS) can pick a cell.
+- At least 20 s between logs, 12 per hour, and a repeat of the same plant in the same cell within 6 h scores nothing.
+- Half the points and cell influence arrive up front; the other half when reviewers confirm.
+- Server work still needed: photo + EXIF/location checks, device attestation, real peer review, anomaly detection.

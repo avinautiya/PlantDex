@@ -3,9 +3,8 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
 import { pixelFont, pixelFontRegular, px } from '../../design/pixel';
-import { useGame, type LogResult } from '../game/GameProvider';
+import { useGame, type LogOutcome, type LogResult } from '../game/GameProvider';
 import { cellTag } from '../game/messages';
-import { cellView } from '../game/territory';
 import { FORM_LABEL } from './fieldGuide';
 import { PlantSprite } from './PlantSprite';
 import { RARITY_LABEL, SPECIES, STATUS_LABEL, type Species, type Status } from './species';
@@ -24,16 +23,17 @@ function Button({ label, onPress, fill, color = '#FFFFFF', flex }: { label: stri
   </Pressable>;
 }
 
-function Card({ species, logged, onPress, isNew, now }: { species: Species; logged: boolean; onPress: () => void; isNew: boolean; now: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={logged ? species.common : `Unlogged ${FORM_LABEL[species.form].toLowerCase()} number ${species.no}`} onPress={onPress} style={styles.cardWrap}>
-    <PixelBox t={2} depth={1} padding={3} fill={logged ? px.cream : '#2C4A39'} border={logged ? px.ink : '#0F1D15'}>
+function Card({ species, logged, sketch, onPress, isNew, now }: { species: Species; logged: boolean; sketch: boolean; onPress: () => void; isNew: boolean; now: boolean }) {
+  const known = logged || sketch;
+  return <Pressable accessibilityRole="button" accessibilityLabel={known ? species.common : `Unlogged ${FORM_LABEL[species.form].toLowerCase()} number ${species.no}`} onPress={onPress} style={styles.cardWrap}>
+    <PixelBox t={2} depth={1} padding={3} fill={logged ? px.cream : sketch ? '#41664F' : '#2C4A39'} border={logged ? px.ink : '#0F1D15'}>
       <View style={styles.cardTop}>
-        <Text style={[styles.no, !logged && { color: '#7FA08A' }]}>#{pad(species.no)}</Text>
-        <View style={[styles.statusDot, { backgroundColor: logged ? STATUS_COLOR[species.status] : '#3F5C4B' }]} />
+        <Text style={[styles.no, !logged && { color: sketch ? '#C9E3CF' : '#7FA08A' }]}>#{pad(species.no)}</Text>
+        <View style={[styles.statusDot, { backgroundColor: known ? STATUS_COLOR[species.status] : '#3F5C4B' }]} />
       </View>
-      <View style={styles.spriteBox}><PlantSprite species={species} size={56} silhouette={!logged} silhouetteColor="#173024" /></View>
-      <Text numberOfLines={2} style={[styles.cardName, !logged && { color: '#7FA08A' }]}>{logged ? species.common : '? ? ?'}</Text>
-      <Text style={[styles.form, !logged && { color: '#7FA08A' }]}>{FORM_LABEL[species.form]}</Text>
+      <View style={styles.spriteBox}><PlantSprite species={species} size={56} silhouette={!known} silhouetteColor="#173024" /></View>
+      <Text numberOfLines={2} style={[styles.cardName, !logged && { color: sketch ? '#E8F3EA' : '#7FA08A' }]}>{known ? species.common : '? ? ?'}</Text>
+      <Text style={[styles.form, !logged && { color: sketch ? '#C9E3CF' : '#7FA08A' }]}>{sketch && !logged ? 'SKETCH' : FORM_LABEL[species.form]}</Text>
       <View style={styles.pips}>{[1, 2, 3].map((i) => <View key={i} style={[styles.pip, { backgroundColor: i <= species.rarity ? (logged ? px.gold : '#7FA08A') : logged ? '#D9CDA6' : '#3F5C4B' }]} />)}</View>
       {isNew && <View style={styles.newTag}><Text style={styles.newText}>NEW</Text></View>}
       {!logged && now && <View style={[styles.newTag, { backgroundColor: px.gold }]}><Text style={[styles.newText, { color: px.ink }]}>NOW</Text></View>}
@@ -41,8 +41,9 @@ function Card({ species, logged, onPress, isNew, now }: { species: Species; logg
   </Pressable>;
 }
 
-function Detail({ species, entry, accent, isNew, result, month, cellLabel, onClose, onLog }: { species: Species; entry?: { count: number; firstAt: string }; accent: string; isNew: boolean; result?: LogResult; month: number; cellLabel: string; onClose: () => void; onLog: () => void }) {
+function Detail({ species, entry, sketch, accent, isNew, result, month, cellLabel, demo, onClose, onLog }: { species: Species; entry?: { count: number; firstAt: string }; sketch: boolean; accent: string; isNew: boolean; result?: LogResult; month: number; cellLabel: string; demo: boolean; onClose: () => void; onLog: () => void }) {
   const logged = !!entry;
+  const known = logged || sketch;
   const photos = () => { void Linking.openURL(`https://www.inaturalist.org/taxa/search?q=${encodeURIComponent(species.sci)}`); };
   return <View style={styles.scrim}>
     <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close entry" />
@@ -50,27 +51,27 @@ function Detail({ species, entry, accent, isNew, result, month, cellLabel, onClo
       <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 540 }}>
         {(isNew || result) && <View style={styles.banner}><Text style={styles.bannerText}>{isNew ? 'NEW ENTRY · ' : ''}{result ? result.text : 'LOGGED'}</Text></View>}
         <View style={styles.dHead}>
-          <PixelBox t={2} depth={0} padding={4} fill={logged ? '#E8F0C8' : '#2C4A39'}><PlantSprite species={species} size={84} silhouette={!logged} silhouetteColor="#173024" /></PixelBox>
+          <PixelBox t={2} depth={0} padding={4} fill={known ? '#E8F0C8' : '#2C4A39'}><PlantSprite species={species} size={84} silhouette={!known} silhouetteColor="#173024" /></PixelBox>
           <View style={{ flex: 1 }}>
             <Text style={styles.eyebrow}>ENTRY #{pad(species.no)} · {FORM_LABEL[species.form]}</Text>
-            <Text style={styles.dName}>{logged ? species.common : 'Unlogged plant'}</Text>
-            <Text style={styles.sci}>{logged ? species.sci : 'Find it to reveal its name'}</Text>
-            {logged && <Text style={styles.eyebrow}>FAMILY {species.family.toUpperCase()}</Text>}
+            <Text style={styles.dName}>{known ? species.common : 'Unknown plant'}</Text>
+            <Text style={styles.sci}>{known ? species.sci : 'Find it to reveal'}</Text>
+            {known && <Text style={styles.eyebrow}>{species.family.toUpperCase()}</Text>}
           </View>
         </View>
 
         <View style={styles.chips}>
-          {logged && <View style={[styles.chip, { backgroundColor: STATUS_COLOR[species.status] }]}><Text style={styles.chipText}>{STATUS_LABEL[species.status]}</Text></View>}
+          {sketch && !logged && <View style={[styles.chip, { backgroundColor: '#8C7A55' }]}><Text style={styles.chipText}>SKETCH ONLY</Text></View>}
+          {known && <View style={[styles.chip, { backgroundColor: STATUS_COLOR[species.status] }]}><Text style={styles.chipText}>{STATUS_LABEL[species.status]}</Text></View>}
           <View style={[styles.chip, { backgroundColor: px.ink }]}><Text style={[styles.chipText, { color: px.gold }]}>{RARITY_LABEL[species.rarity]}</Text></View>
           {inSeason(species, month) && <View style={[styles.chip, { backgroundColor: px.gold }]}><Text style={[styles.chipText, { color: px.ink }]}>IN SEASON NOW</Text></View>}
-          {logged && species.hazard && <View style={[styles.chip, { backgroundColor: px.coral }]}><Text style={styles.chipText}>HAZARD</Text></View>}
+          {known && species.hazard && <View style={[styles.chip, { backgroundColor: px.coral }]}><Text style={styles.chipText}>HAZARD</Text></View>}
         </View>
 
         <Text style={styles.eyebrow}>HOW TO SPOT IT</Text>
         <Text style={styles.body}>{species.look}</Text>
         {species.marks.map((m, i) => <Text key={i} style={styles.bullet}>- {m}</Text>)}
         {species.lookalike && <Text style={[styles.body, { color: px.inkSoft }]}>Look-alikes: {species.lookalike}</Text>}
-        {!logged && <Text style={[styles.body, { color: px.inkSoft }]}>PHOTOS shows pictures but gives away the name.</Text>}
 
         <Text style={styles.eyebrow}>PEAK SEASON</Text>
         <View style={styles.months}>{MONTHS.split('').map((c, i) => {
@@ -81,17 +82,17 @@ function Detail({ species, entry, accent, isNew, result, month, cellLabel, onClo
         <Text style={styles.eyebrow}>HABITAT</Text>
         <Text style={styles.body}>{species.habitat}</Text>
 
-        {logged ? <>
+        {known ? <>
           <Text style={styles.eyebrow}>FIELD NOTE</Text>
           <Text style={styles.body}>{species.note}</Text>
           {species.hazard && <><Text style={styles.eyebrow}>CAUTION</Text><Text style={[styles.body, { color: '#B0392A' }]}>{species.hazard}</Text></>}
           <View style={styles.rule} />
-          <Text style={styles.body}>SIGHTINGS {entry.count}   FIRST LOGGED {entry.firstAt}</Text>
-        </> : <Text style={[styles.body, { marginTop: 6 }]}>The full entry unlocks when you log this plant.</Text>}
+          <Text style={styles.body}>{entry ? `SIGHTINGS ${entry.count} · FIRST ${entry.firstAt}` : 'Not seen outdoors yet. Log it to finish the entry.'}</Text>
+        </> : <Text style={[styles.body, { marginTop: 6 }]}>Log it to unlock.</Text>}
       </ScrollView>
-      <Text style={[styles.eyebrow, { marginBottom: 4 }]}>DEMO: LOGS INTO CELL {cellLabel}</Text>
+      {demo && <Text style={[styles.eyebrow, { marginBottom: 4 }]}>DEMO · CELL {cellLabel}</Text>}
       <View style={styles.btnRow}>
-        <Button flex label={logged ? 'LOG SIGHTING' : 'LOG IT'} onPress={onLog} fill={accent} />
+        {demo && <Button flex label={logged ? 'LOG SIGHTING' : 'LOG IT'} onPress={onLog} fill={accent} />}
         <Button label="PHOTOS" onPress={photos} fill={px.creamDeep} color={px.ink} />
         <Button label="CLOSE" onPress={onClose} fill={px.creamDeep} color={px.ink} />
       </View>
@@ -100,7 +101,7 @@ function Detail({ species, entry, accent, isNew, result, month, cellLabel, onClo
 }
 
 export function DexScreen({ accent }: { accent: string }) {
-  const { entries, loggedCount, total, logSighting, simulateScan, selectedCellId, territory, now } = useGame();
+  const { entries, loggedCount, total, logSighting, simulateScan, selectedCellId, now, liveLocation, sketched } = useGame();
   const month = new Date(now).getMonth() + 1;
   const [filter, setFilter] = useState<Filter>('ALL');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -119,9 +120,8 @@ export function DexScreen({ accent }: { accent: string }) {
   }), [filter, entries, month]);
   const rows = useMemo(() => { const out: (Species | null)[][] = []; for (let i = 0; i < list.length; i += 3) { const r: (Species | null)[] = list.slice(i, i + 3); while (r.length < 3) r.push(null); out.push(r); } return out; }, [list]);
   const open = SPECIES.find((s) => s.id === openId);
-  const cellState = cellView(territory[selectedCellId]).state;
 
-  const show = (r: LogResult) => { setFreshId(r.isNew ? r.species.id : null); setResult(r); setOpenId(r.species.id); };
+  const show = (r: LogOutcome) => { if (!r.ok) return; setFreshId(r.isNew ? r.species.id : null); setResult(r); setOpenId(r.species.id); };
   const scan = () => show(simulateScan());
   const logOpen = () => { if (open) show(logSighting(open.id)); };
   const openEntry = (id: string) => { setResult(undefined); setOpenId(id); };
@@ -130,13 +130,13 @@ export function DexScreen({ accent }: { accent: string }) {
     <PixelBox padding={6} style={styles.gap}>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.eyebrow}>PLANTDEX · NORTH TEXAS</Text>
+          <Text style={styles.eyebrow}>NORTH TEXAS</Text>
           <Text style={styles.title}>{String(loggedCount).padStart(2, '0')}/{total} logged</Text>
         </View>
-        <Button label="SCAN (DEMO)" onPress={scan} fill={accent} />
+        {!liveLocation && <Button label="SCAN (DEMO)" onPress={scan} fill={accent} />}
       </View>
       <View style={{ marginTop: 6 }}><PixelBar value={loggedCount / total} color={accent} segments={24} /></View>
-      <Text style={styles.eyebrow}>DEMO SCANS LOG INTO CELL {cellTag(selectedCellId)} ({cellState.toUpperCase()}). PICK A CELL ON THE MAP.</Text>
+      {!liveLocation && <Text style={styles.eyebrow}>DEMO LOCATION · CELL {cellTag(selectedCellId)}</Text>}
     </PixelBox>
 
     <View style={{ height: 36, marginBottom: 6 }}>
@@ -147,12 +147,12 @@ export function DexScreen({ accent }: { accent: string }) {
 
     <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
       {rows.map((r, i) => <View key={i} style={styles.row}>{r.map((s, j) => s
-        ? <Card key={s.id} species={s} logged={!!entries[s.id]} isNew={freshId === s.id} now={inSeason(s, month)} onPress={() => openEntry(s.id)} />
+        ? <Card key={s.id} species={s} logged={!!entries[s.id]} sketch={sketched.has(s.id)} isNew={freshId === s.id} now={inSeason(s, month)} onPress={() => openEntry(s.id)} />
         : <View key={`e${j}`} style={styles.cardWrap} />)}</View>)}
       {rows.length === 0 && <Text style={styles.empty}>Nothing here.</Text>}
     </ScrollView>
 
-    {open && <Detail species={open} entry={entries[open.id]} accent={accent} isNew={freshId === open.id} result={result?.species.id === open.id ? result : undefined} month={month} cellLabel={cellTag(selectedCellId)} onClose={() => setOpenId(null)} onLog={logOpen} />}
+    {open && <Detail species={open} entry={entries[open.id]} sketch={sketched.has(open.id)} demo={!liveLocation} accent={accent} isNew={freshId === open.id} result={result?.species.id === open.id ? result : undefined} month={month} cellLabel={cellTag(selectedCellId)} onClose={() => setOpenId(null)} onLog={logOpen} />}
   </View>;
 }
 

@@ -11,7 +11,7 @@ import { KIT_LABEL, KIT_OF, kitOptions, rightKit, type Kit } from './befriend';
 import { ActionButton, DPad, useKeyboard } from './Controls';
 import { REGIONS, REGION_ORDER, rollEncounter, shouldEncounter } from './encounter';
 import { itemName } from './items';
-import { WALKABLE, DELTA, MAPS, type Pickup, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, tileAt, tileKey, walkable, type Scene } from './maps';
+import { WALKABLE, DELTA, MAPS, type Pickup, OBSTACLE, OBSTACLE_NAME, entityAt, exitAt, interactAt, pickupAt, spotter, tileAt, tileKey, walkable, type Scene } from './maps';
 import { decodeDuel } from './duel';
 import { guide } from './objective';
 import { makeSpawns, stepSpawns, type Spawn } from './spawns';
@@ -58,6 +58,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const [bonus, setBonus] = useState<Pickup[]>([]);
   const bonusRef = useRef<Pickup[]>([]);
   const [toast, setToast] = useState('');
+  const [alert, setAlert] = useState<string | null>(null);
 
   const [view, setView] = useState({ map: START_POS.map, x: START_POS.x, y: START_POS.y, dir: 'down' as Dir, moving: false, snap: 'init' });
   const [ui, setUiRaw] = useState<Ui>({ k: 'explore' });
@@ -149,12 +150,20 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
   const endBattle = (ran = false) => {
     if (ui.k !== 'battle') return;
     const { b } = ui.ui;
-    if (pendingSpawn.current && (b.phase === 'won' || b.phase === 'lost')) { if (b.phase === 'won') removeSpawn(posRef.current.map, pendingSpawn.current.id); }
+    const sp = pendingSpawn.current;
+    if (sp && b.phase === 'won') removeSpawn(posRef.current.map, sp.id);
+    if (sp && ran) {
+      // a fled-from Blight slinks back home, so running actually buys you room
+      const home = (l: Spawn[]) => l.map((q) => (q.id === sp.id ? { ...q, x: q.hx, y: q.hy } : q));
+      spawnsRef.current = home(spawnsRef.current);
+      const c = spawnCache.current[posRef.current.map]; if (c) c.list = home(c.list);
+      setSpawns(spawnsRef.current);
+    }
     pendingSpawn.current = null;
-    calm.current = Date.now() + 4000;
+    calm.current = Date.now() + 8000;
     if (ran) commit((s) => applyBattle(s, b, ui.ctx, Date.now()).state);
     const scripted = ui.cmd && runRef.current;
-    if (b.phase === 'lost' && !b.friendly) { commit((s) => blackout(s)); runRef.current = null; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); setUi({ k: 'explore' }); return; }
+    if (b.phase === 'lost' && !b.friendly) { commit((s) => blackout(s)); runRef.current = null; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); startScript([{ c: 'say', who: 'Pip', text: 'Your team was overwhelmed! I carried you home.' }, { c: 'say', who: 'Pip', text: 'They are healed. Train up and try again!' }]); return; }
     if (scripted) { runRef.current = afterBattle(runRef.current as Run, b.phase === 'won'); pump(); return; }
     setUi({ k: 'explore' });
   };
@@ -193,6 +202,13 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
       const key = `trg:${t.id}`;
       if (t.x === x && t.y === y && !r.flags[key] && evalCond(t.when, r)) { commit((s) => setFlag(s, key)); startScript(t.run); return; }
     }
+    const seer = spotter(map, x, y, new Set(r.opened), (c) => evalCond(c, r), (id) => !!r.flags[`tr:${id}`]);
+    const seen = seer && sceneOf(seer.scenes, r);
+    if (seer && seen) {
+      lock.current = true; calm.current = Date.now() + 5000; setAlert(seer.id);
+      setTimeout(() => { setAlert(null); lock.current = false; startScript(seen.run); }, 700);
+      return;
+    }
     if (!map.region || tileAt(map, x, y, new Set(r.opened)) !== ',') return;
     sinceEnc.current += 1;
     if (!r.party.some((u) => (r.roster.find((c) => c.uid === u)?.hp ?? 0) > 0)) return;
@@ -210,6 +226,17 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const p = posRef.current, map = MAPS[p.map], [dx, dy] = DELTA[dir], r = sref.current, opened = new Set(r.opened);
     const nx = p.x + dx, ny = p.y + dy;
     if (p.dir !== dir) { posRef.current = { ...p, dir }; setView((v) => ({ ...v, dir })); }
+    if (tileAt(map, nx, ny, opened) === 'J') {
+      const ly = ny + 1;
+      if (dir !== 'down' || !walkable(map, nx, ly, opened) || entityAt(map, nx, ly, (c) => evalCond(c, r)) || spawnAt(p.map, nx, ly)) return;
+      lock.current = true;
+      posRef.current = { map: p.map, x: nx, y: ly, dir };
+      setView((v) => ({ ...v, x: nx, y: ly, dir, moving: true }));
+      if (stopTimer.current) clearTimeout(stopTimer.current);
+      stopTimer.current = setTimeout(() => { setView((v) => ({ ...v, moving: false })); commitPos(); }, 320);
+      setTimeout(() => { lock.current = false; afterStep(p.map, nx, ly); }, STEP_MS * 2);
+      return;
+    }
     if (!walkable(map, nx, ny, opened) || entityAt(map, nx, ny, (c) => evalCond(c, r)) || spawnAt(p.map, nx, ny)) return;
     const ex = exitAt(map, nx, ny);
     if (ex) {
@@ -354,6 +381,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
     const fe = entityAt(map, fx, fy, (c) => evalCond(c, rpg));
     if (fe) return fe.kind === 'boss' ? `Challenge ${fe.name}` : `Talk to ${fe.name}`;
     if (interactAt(map, fx, fy)) return 'Look';
+    if (tileAt(map, fx, fy, opened) === 'J') return view.dir === 'down' ? 'Hop down the ledge' : 'Ledge: hop down only';
     const ft = tileAt(map, fx, fy, opened);
     if (ft in OBSTACLE) { const need = OBSTACLE[ft]; const has = rpg.roster.some((c) => typeOf(c.speciesId) === need); return has ? `Clear ${OBSTACLE_NAME[ft]}` : `${OBSTACLE_NAME[ft]}: needs a ${need} plant`; }
     return '';
@@ -362,7 +390,7 @@ export function AdventureScreen({ accent, avatarId }: { accent: string; avatarId
 
   return (
     <View style={styles.root}>
-      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={opened} restored={rpg.restored} show={show} spawns={spawns} pickups={pickups} marker={g ? { x: g.x, y: g.y } : null} />
+      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={opened} restored={rpg.restored} show={show} alert={alert} spawns={spawns} pickups={pickups} marker={g ? { x: g.x, y: g.y } : null} />
 
       {ui.k !== 'title' && (
         <View style={styles.hud} pointerEvents="box-none">

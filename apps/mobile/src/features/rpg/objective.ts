@@ -10,6 +10,8 @@ const entityPos = (map: string, id: string) => { const e = MAPS[map].entities.fi
 export function mainTarget(s: RpgState): Target | null {
   if (!s.started || !s.flags.prologue_done || s.flags.heart_down) return null;
   const at = (map: string, id: string, label: string): Target | null => { const p = entityPos(map, id); return p ? { map, ...p, label } : null; };
+  if (!s.flags.seed1 && !(s.flags['tr:prairie-grunt-0'] && s.flags['tr:prairie-grunt-1'])) return at('prairie', 'prairie-grunt-0', 'Everbloom checkpoint');
+  if (!s.flags.seed1 && !s.flags.pump_off) return s.flags['tr:barn-foreman'] ? { map: 'barn', x: 6, y: 1, label: 'Shut the feed valve' } : at('barn', 'barn-foreman', 'Beat Foreman Thorn');
   if (!s.flags.seed1) return at('prairie', 'prairie-boss', (s.blight.prairie ?? 0) < BLIGHT_NEEDED ? 'Johnsongrass King (clear 4 Blight first)' : 'Johnsongrass King');
   if (!s.flags.seed2) return at('hollow', 'timbers-boss', (s.blight.timbers ?? 0) < BLIGHT_NEEDED ? 'Privet Thicket (clear 4 Blight first)' : 'Privet Thicket');
   if (!s.flags.seed3) return at('creek', 'creek-boss', (s.blight.creek ?? 0) < BLIGHT_NEEDED ? 'Tallow Tyrant (clear 4 Blight first)' : 'Tallow Tyrant');

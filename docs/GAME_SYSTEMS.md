@@ -130,3 +130,7 @@ Raises the cost of cheating, cannot stop it. Real protection needs a server.
 - Objective arrow: `objective.ts` routes the main goal through exits (BFS). HUD shows direction and distance; a gold marker shows in-world.
 - Facing label ("A: Befriend X", "Clear vines", "needs a LEAF plant") removes guesswork.
 - Side quests: Wildflower count (with live progress) and Milkweed for monarchs.
+
+## Adventure: Chapter 1 "Blue Horizon" structure
+
+Seedhaven gate rival ambush (Bram) -> prairie with ledges, line-of-sight rangers, roaming Blight and events -> Everbloom checkpoint fence (two crew) -> Everbloom Barn (split hall, two crew, Foreman Thorn, feed valve) -> 4 Blight cleared -> Johnsongrass King -> Juniper spar -> Bluebonnet seed. Side: Sol's pouch, Wildflower count, Herbarium (8 kinds), Milkweed for monarchs, journal page 1.

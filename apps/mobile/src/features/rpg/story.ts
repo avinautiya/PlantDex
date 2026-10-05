@@ -28,6 +28,8 @@ export const PROLOGUE: Cmd[] = [
     { label: 'What exactly is Blight?', then: talk(ELDER, 'Invasive plants. They spread with no limit.', 'Many were planted because they looked nice.', 'They crowd out the natives. That is the Blight.') },
   ] },
   ...talk(ELDER, 'Befriend native plants. They will fight beside you.', 'Never harm them. Only the Blight is your enemy.'),
+  ...talk(ELDER, 'One more task. Fill my Herbarium.', 'Befriend 8 kinds of native plant and show me.'),
+  { c: 'quest', id: 'herbarium', is: 'active' },
   { c: 'warp', map: 'seedhaven', x: 12, y: 6, dir: 'down' },
   ...talk(PIP, 'There you are! Elder Moss says you need friends of every kind.'),
   { c: 'ensureTypes' },
@@ -90,7 +92,9 @@ export const SCENES: Record<string, Scene[]> = {
   // ----- Seedhaven
   pip: [
     { when: not('prologue_done'), run: talk(PIP, 'Elder Moss is waiting for you.') },
-    { when: not('ch1_done'), run: talk(PIP, 'South gate: the prairie.', 'Clear 4 Blight, then face the Blight Lord.') },
+    { when: not('bram_intro'), run: talk(PIP, 'South gate: the prairie. Go!') },
+    { when: not('pump_off'), run: talk(PIP, 'Everbloom fenced the prairie.', 'Beat their crew and shut the barn valve.') },
+    { when: not('ch1_done'), run: talk(PIP, 'Clear 4 Blight, then face the Johnsongrass King.') },
     { when: not('ch2_done'), run: talk(PIP, 'North gate: the timbers.', 'Boulders need ROOT. Vines need LEAF.') },
     { when: not('ch3_done'), run: talk(PIP, 'East gate: Creek Bottom.', 'Lily beds need a BLOOM plant.') },
     { when: not('ch4_done'), run: talk(PIP, 'West gate: Brickfield.', 'Find who made all this Blight.') },
@@ -110,7 +114,7 @@ export const SCENES: Record<string, Scene[]> = {
   ],
   rival_prairie: [
     { when: not('rival1'), run: [
-      ...talk('Bram Gale', 'You the Elder\'s new helper? Cute.', 'I am Bram. Mayor Bright is my aunt.', 'Everbloom sells itself. Your weeds are just weeds.'),
+      ...talk('Bram Gale', 'Heading for our fence? The crew will flatten you.', 'But first, I trained since the gate. Round two!'),
       { c: 'battle', name: 'Bram Gale', foes: [{ speciesId: 'bradford', level: 8 }, { speciesId: 'honeysuckle', level: 8 }], friendly: true, region: 'prairie', win: [{ c: 'set', flag: 'rival1' }, { c: 'dew', n: 60 }, ...talk('Bram Gale', 'Lucky. Do not get used to it.')], lose: [{ c: 'set', flag: 'rival1' }, ...talk('Bram Gale', 'Told you. Go home, helper.')] },
     ] },
     { run: talk('Bram Gale', 'I am watching the Everbloom crates.') },
@@ -145,8 +149,86 @@ export const SCENES: Record<string, Scene[]> = {
   greenhouse: [{ run: [{ c: 'heal' }, say('Greenhouse', 'Your plants rest.'), say('Greenhouse', 'All healed.')] }],
   sign_hub: [{ run: talk('Sign', 'Seedhaven. Home of the seed-keepers.') }],
 
+  // ----- Chapter 1 additions: rival at the gate, Everbloom crew, the barn
+  bram_gate: [{ run: [
+    ...talk('???', 'HEY! Wait up!'),
+    ...talk('Bram Gale', 'So YOU are the Elder\'s new seed-keeper?', 'I am Bram. My aunt is Mayor Bright.', 'Our company, Everbloom, plants the best hedges in Greenwood.'),
+    ...talk('Bram Gale', 'Natives are slow and scruffy. Let me show you.'),
+    { c: 'battle', name: 'Bram Gale', friendly: true, foes: [{ speciesId: 'bradford', level: 4 }],
+      win: [...talk('Bram Gale', 'What?! Beginner luck.', 'Whatever. Everbloom owns half the prairie now.', 'You will see. Smell you later!')],
+      lose: [...talk('Bram Gale', 'Ha! Told you. Everbloom wins.', 'Go heal up, seed-keeper.')] },
+    { c: 'heal' }, { c: 'set', flag: 'bram_intro' },
+    ...talk(PIP, 'Ugh, Bram. Your team is healed. Go!'),
+  ] }],
+  'prairie-grunt-0': [
+    { when: f('tr:prairie-grunt-0'), run: talk('Everbloom Crew', 'Fine. Go. The foreman will stop you.') },
+    { run: [
+      ...talk('Everbloom Crew', 'Halt! This prairie is Everbloom property now.', 'We are planting it wall to wall. Scram!'),
+      { c: 'battle', name: 'Everbloom Crew', region: 'prairie', trainerId: 'prairie-grunt-0', foes: [{ speciesId: 'johnsongrass', level: 6 }, { speciesId: 'honeysuckle', level: 6 }],
+        win: [{ c: 'set', flag: 'tr:prairie-grunt-0' }, ...talk('Everbloom Crew', 'Ow! The foreman is in the barn.', 'He will not go easy on you.')], lose: [] },
+    ] },
+  ],
+  'prairie-grunt-1': [
+    { when: f('tr:prairie-grunt-1'), run: talk('Everbloom Crew', 'I just water the hedges, okay?') },
+    { run: [
+      ...talk('Everbloom Crew', 'You beat my partner? Then deal with me!', 'Our sprinklers make Blight grow twice as fast!'),
+      { c: 'battle', name: 'Everbloom Crew', region: 'prairie', trainerId: 'prairie-grunt-1', foes: [{ speciesId: 'honeysuckle', level: 6 }, { speciesId: 'bradford', level: 7 }],
+        win: [{ c: 'set', flag: 'tr:prairie-grunt-1' }, ...talk('Everbloom Crew', 'The sprinkler valve is in the barn.', 'Shut it and the Blight starves. Not that you will.'), { c: 'quest', id: 'checkpoint', is: 'active' }], lose: [] },
+    ] },
+  ],
+  enter_barn: [{ run: [{ c: 'title', text: 'EVERBLOOM BARN', sub: 'Do not trespass' }] }],
+  'barn-grunt-0': [
+    { when: f('tr:barn-grunt-0'), run: talk('Everbloom Crew', 'Those crates are full of seed. Bad seed.') },
+    { run: [
+      ...talk('Everbloom Crew', 'An intruder! Get out of our barn!'),
+      { c: 'battle', name: 'Everbloom Crew', region: 'prairie', trainerId: 'barn-grunt-0', foes: [{ speciesId: 'johnsongrass', level: 7 }, { speciesId: 'johnsongrass', level: 7 }],
+        win: [{ c: 'set', flag: 'tr:barn-grunt-0' }, ...talk('Everbloom Crew', 'You are tougher than you look.')], lose: [] },
+    ] },
+  ],
+  'barn-grunt-1': [
+    { when: f('tr:barn-grunt-1'), run: talk('Everbloom Crew', 'I quit. I am going to plant tomatoes.') },
+    { run: [
+      ...talk('Everbloom Crew', 'Nobody touches the foreman\'s valve!'),
+      { c: 'battle', name: 'Everbloom Crew', region: 'prairie', trainerId: 'barn-grunt-1', foes: [{ speciesId: 'bradford', level: 7 }, { speciesId: 'honeysuckle', level: 8 }],
+        win: [{ c: 'set', flag: 'tr:barn-grunt-1' }, ...talk('Everbloom Crew', 'Go on then. Thorn will crush you.')], lose: [] },
+    ] },
+  ],
+  'barn-foreman': [
+    { when: f('tr:barn-foreman'), run: talk('Foreman Thorn', 'The boss in Brickfield will hear of this.', 'And ask your Elder where Everbloom came from.') },
+    { run: [
+      ...talk('Foreman Thorn', 'So you are the kid scaring my crew.', 'I am Foreman Thorn. This barn feeds the whole prairie.', 'Every drop from that valve feeds the Blight.'),
+      { c: 'choice', who: 'Foreman Thorn', prompt: 'Walk away and I will forget your face.', options: [
+        { label: 'Shut it down!', then: talk('Foreman Thorn', 'Brave. And foolish.') },
+        { label: 'Why do this?', then: talk('Foreman Thorn', 'Money, kid. Fast plants sell fast.') },
+      ] },
+      { c: 'battle', name: 'Foreman Thorn', region: 'prairie', trainerId: 'barn-foreman', foes: [{ speciesId: 'honeysuckle', level: 8 }, { speciesId: 'bradford', level: 9 }, { speciesId: 'johnsongrass', level: 10 }],
+        win: [{ c: 'set', flag: 'tr:barn-foreman' }, { c: 'dew', n: 80 }, ...talk('Foreman Thorn', 'Tch. Take the valve. It changes nothing.', 'Everbloom is bigger than one barn.')], lose: [] },
+    ] },
+  ],
+  pump: [
+    { when: f('pump_off'), run: talk('Valve', 'Shut tight. The sprinklers are silent.') },
+    { when: f('tr:barn-foreman'), run: [
+      ...talk('Valve', 'You turn the rusty wheel. Clank. Clank. CLANK.', 'Outside, the sprinklers sputter and stop.'),
+      { c: 'set', flag: 'pump_off' }, { c: 'quest', id: 'checkpoint', is: 'done' },
+      ...talk(PIP, '(over the radio) The Johnsongrass is wilting!', 'The Blight Lord is weak now. Go get it!'),
+    ] },
+    { run: talk('Valve', 'A huge valve marked EVERBLOOM FEED.', 'Foreman Thorn is guarding it.') },
+  ],
+  barn_crate: [{ run: talk('Crate', 'EVERBLOOM HEDGE MIX. Grows anywhere!', 'Never dies! Never stops!', 'Shipped from: Seedhaven Vault Stock.') }],
+  barn_desk: [{ run: talk('Memo', 'To all crews: plant along every road.', 'Birds will do the rest. - B.') }],
+  barn_chest: [
+    { when: not('barn_chest'), run: [...talk('Chest', 'Three nectars, hidden under hay.'), { c: 'give', item: 'nectar', n: 3 }, { c: 'set', flag: 'barn_chest' }, { c: 'open' }] },
+    { run: talk('Chest', 'Empty.') },
+  ],
+  ledge_sign: [{ run: talk('Sign', 'Ledges: hop DOWN to take a shortcut.', 'You cannot climb back up!') }],
+  fence_sign: [{ run: talk('Sign', 'EVERBLOOM CO. PRIVATE PROPERTY.', 'Trespassers will be composted.') }],
+
   // ----- Elder's Hall
   elder: [
+    { when: { all: [{ quest: 'herbarium', is: 'active' }, { species: 8 }] }, run: [
+      ...talk(ELDER, 'Eight kinds! A fine Herbarium.', 'Every one you befriend is a species we can save.'),
+      { c: 'dew', n: 200 }, { c: 'give', item: 'nectar', n: 3 }, { c: 'give', item: 'seed', n: 5 }, { c: 'quest', id: 'herbarium', is: 'done' },
+    ] },
     { when: { all: [f('seed1'), f('seed2'), f('seed3'), f('seed4'), not('vault_open')] }, run: [
       ...talk(ELDER, 'Four seeds. At last.', 'Place them, and the vault will wake.'),
       { c: 'set', flag: 'vault_open' }, { c: 'open', key: 'hall:6,0' },
@@ -205,12 +287,13 @@ export const SCENES: Record<string, Scene[]> = {
   ],
   'prairie-boss': [
     { when: f('ch1_boss'), run: talk('Bluebonnet', 'Thank you, ranger!') },
+    { when: not('pump_off'), run: talk('Johnsongrass King', 'Hssss. The sprinklers feed me.', 'Nothing can touch me while they flow.') },
     { when: { blight: 'prairie', min: 4 }, run: [
       ...talk('Johnsongrass King', 'This ground is mine.'),
       { c: 'battle', name: 'Johnsongrass King', boss: true, region: 'prairie', foes: [{ speciesId: 'johnsongrass', level: 11 }, { speciesId: 'honeysuckle', level: 9 }],
         win: [{ c: 'restore', region: 'prairie' }, { c: 'give', item: 'seed_bluebonnet' }, { c: 'set', flag: 'seed1' }, { c: 'set', flag: 'ch1_boss' }, ...juniperSpar1] },
     ] },
-    { run: talk('Johnsongrass King', 'Too strong yet.', 'Clear 4 Blight in the tall grass first.') },
+    { run: talk('Johnsongrass King', 'Hungry... but still strong.', 'Clear 4 Blight around the prairie first.') },
   ],
 
   // ----- Chapter 2: Cross Timbers

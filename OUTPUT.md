@@ -92,6 +92,19 @@ Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", 
 - **Dex PHOTOS** now opens iNaturalist in an in-app browser via `expo-web-browser` (native in-app sheet; on web a popup). New **SUBMIT** button opens the iNaturalist new-observation form (citizen-science hand-off). `expo-web-browser` is a new dep + app.json plugin: native needs a dev-client rebuild.
 - **Friend duels** (`rpg/duel.ts`, menu tab DUEL): serverless. Team encoded as `PD1.species:level,...`; a friend pastes it and fights a copy (friendly battle, rewards once per code via `trainerId duel:<code>`). True "meet nearby and duel" like Pokemon Go needs a backend (e.g. Supabase realtime presence by H3 cell) and is NOT built.
 - **Citizen science already in**: SCAN logging, Journal, community Verify, anti-cheat, privacy export, Field Code (`features/scan`, `features/game`). Possible next: export observations as iNaturalist-compatible CSV, ask for GPS accuracy/obscured location, "needs ID" queue.
+- **Chapter 1 rebuilt Pokemon-style** (mapping: Elder = professor, Pip = home helper, Bram = rival, Everbloom Co. = villain team, Guardian Seeds = badges, Herbarium = dex):
+  - Rival ambush at Seedhaven south gate right after the prologue (hub `triggers` at 12,16 and 12,17; scene `bram_gate`; flag `bram_intro`). Bram's prairie duel is now "round two".
+  - **Trainer sight** (`maps.ts` `spotter`): unbeaten `kind: 'trainer'` entities in a straight clear line within 4 tiles shout "!" (`alert` in `WorldView`) and start their scene. Beaten = flag `tr:<id>`. First prairie ranger is a gentle 2-plant opener.
+  - **Everbloom checkpoint**: fence `T` across the whole prairie at `round(h*0.68)`, crew `prairie-grunt-0/1` (non-friendly, Blight teams, `crew: true` red cap, `visible: not tr:`) on the path. Losing a non-friendly fight blacks out to Seedhaven with a Pip message.
+  - **Everbloom Barn** dungeon (`barn()` map, door on the prairie opposite the path at rows 9-11): boulder or vines split, 2 crew, **Foreman Thorn** (L8-10 x3), chest (3 nectar), crates/memo lore ("Shipped from: Seedhaven Vault Stock" foreshadows the Elder twist), valve tile `U` -> flag `pump_off`, quest `checkpoint`.
+  - **Johnsongrass King** now refuses to fight until `pump_off` (sprinklers feed it) AND 4 Blight cleared.
+  - **Ledges** `J` (prairie, ~7 segments): hop down two tiles, never up; sign at entry.
+  - **Herbarium quest** from the Elder in the prologue: befriend 8 kinds (new Cond `{ species: n }`), reward 200 dew + 3 nectar + 5 seeds.
+  - Objective arrow walks the chain: checkpoint -> Thorn -> valve -> King.
+  - Pacing: Blight hunts within 4 tiles at 50%; 8s grace after any battle; a fled-from Blight returns home.
+  - Tests: barn in map list; reachability ignores conditional (`visible`) blockers; full playthrough includes gate, crew, barn, valve; new `chapter 1` test (fence, barn door, ledges, sight). 45 tests.
+  - Verified live in the web preview (375x812): gate ambush, rival battle, crew sight + battles, barn layout, vines, Thorn (lost: he is tough), valve scene, ledge art.
+  - Known: in the browser's mobile emulation, mouse clicks on the D-pad/RUN sometimes do not register (keyboard and real taps fine); not reproduced on device.
 - Still stationary: town NPCs, trainers, bosses. Idea next: wandering NPCs (needs mutable entity positions in `maps.ts` `entityAt`), trainers that walk toward you on sight, day/night, weather.
 
 ## Status and honest limits

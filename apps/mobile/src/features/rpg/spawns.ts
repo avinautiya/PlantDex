@@ -37,7 +37,7 @@ const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export type Mover = { map: GameMap; opened: ReadonlySet<string>; player: { x: number; y: number }; blocked: (x: number, y: number) => boolean; r: () => number };
 
 /**
- * One life-tick for every wild plant. Blight hunts you inside 5 tiles, natives shy away inside 2 and otherwise
+ * One life-tick for every wild plant. Blight hunts you inside 4 tiles, natives shy away inside 2 and otherwise
  * both drift around their home. Returns the new list and the Blight (if any) that reached you.
  */
 export function stepSpawns(list: Spawn[], m: Mover, walkable: (map: GameMap, x: number, y: number, o: ReadonlySet<string>) => boolean): { list: Spawn[]; ambusher: Spawn | null } {
@@ -46,7 +46,7 @@ export function stepSpawns(list: Spawn[], m: Mover, walkable: (map: GameMap, x: 
   const out = list.map((s) => {
     const d = Math.abs(s.x - m.player.x) + Math.abs(s.y - m.player.y);
     if (s.kind === 'blight' && d === 1) { ambusher = ambusher ?? s; return s; }
-    const hunt = s.kind === 'blight' && d <= 5 && m.r() < 0.75;
+    const hunt = s.kind === 'blight' && d <= 4 && m.r() < 0.5;
     const flee = s.kind === 'native' && d <= 2 && m.r() < 0.6;
     if (!hunt && !flee && m.r() > 0.35) return s;
     const opts = STEPS.map(([dx, dy]) => ({ x: s.x + dx, y: s.y + dy })).filter((p) => walkable(m.map, p.x, p.y, m.opened) && !taken.has(`${p.x},${p.y}`) && !m.blocked(p.x, p.y) && !(p.x === m.player.x && p.y === m.player.y) && Math.abs(p.x - s.hx) + Math.abs(p.y - s.hy) <= (hunt ? 9 : 4));

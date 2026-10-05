@@ -64,6 +64,14 @@ function tileRects(map: GameMap, opened: ReadonlySet<string>): R[] {
       case 'W': base(C.stone); out.push({ x: ox, y: oy + 11, w: TILE, h: 2, fill: C.stoneD }, { x: ox, y: oy + 23, w: TILE, h: 2, fill: C.stoneD }, { x: ox + (y % 2 ? 9 : 21), y: oy, w: 2, h: 12, fill: C.stoneD }, { x: ox + (y % 2 ? 21 : 9), y: oy + 12, w: 2, h: 12, fill: C.stoneD }, { x: ox, y: oy, w: TILE, h: 3, fill: C.stoneL }); break;
       case 'k': base(C.stoneD); [0, 1, 2].forEach((k) => { out.push({ x: ox + 3, y: oy + 3 + k * 10, w: TILE - 6, h: 2, fill: '#2A1A0C' }); for (let n = 0; n < 5; n++) out.push({ x: ox + 4 + n * 6, y: oy + 5 + k * 10, w: 5, h: 7, fill: ['#B5483B', '#4F6FD2', '#F5B83D', '#4FA85A', '#8C6A3F'][(n + k + x) % 5] }); }); break;
       case 'T': out.push({ x: ox, y: oy + 12, w: TILE, h: 3, fill: '#C98F4E' }, { x: ox, y: oy + 21, w: TILE, h: 3, fill: '#C98F4E' }, { x: ox + 3, y: oy + 6, w: 6, h: 24, fill: '#A3622F' }, { x: ox + 27, y: oy + 6, w: 6, h: 24, fill: '#A3622F' }, { x: ox + 3, y: oy + 6, w: 6, h: 3, fill: '#E8CFA0' }, { x: ox + 27, y: oy + 6, w: 6, h: 3, fill: '#E8CFA0' }); break;
+      case 'J':
+        out.push({ x: ox, y: oy + 18, w: TILE, h: 3, fill: '#C4EE90' }, { x: ox, y: oy + 21, w: TILE, h: 9, fill: '#6FA84A' }, { x: ox, y: oy + 30, w: TILE, h: 6, fill: '#3F7A34' });
+        for (let k = 0; k < 3; k++) out.push({ x: ox + 3 + k * 12, y: oy + 24, w: 6, h: 3, fill: '#4F8A3A' });
+        break;
+      case 'U':
+        floorLines();
+        out.push({ x: ox + 12, y: oy, w: 12, h: 36, fill: '#6C6A7C' }, { x: ox + 15, y: oy, w: 3, h: 36, fill: '#9A97A8' }, { x: ox + 6, y: oy + 9, w: 24, h: 18, fill: '#B5483B' }, { x: ox + 9, y: oy + 12, w: 18, h: 12, fill: '#E06A55' }, { x: ox + 15, y: oy + 15, w: 6, h: 6, fill: '#5E3519' }, { x: ox + 3, y: oy + 30, w: 30, h: 3, fill: 'rgba(0,0,0,0.2)' });
+        break;
       case 'P': floorLines(); out.push({ x: ox + 3, y: oy + 30, w: 30, h: 3, fill: 'rgba(0,0,0,0.18)' }); break;
       case 'v': out.push({ x: ox + 3, y: oy + 3, w: 30, h: 30, fill: C.vine }); for (let k = 0; k < 9; k++) out.push({ x: ox + 3 + Math.floor(hash(x, y, k) * 9) * 3, y: oy + 3 + Math.floor(hash(x, y, k + 11) * 9) * 3, w: 6, h: 3, fill: k % 3 === 0 ? C.vineL : C.vineD }); out.push({ x: ox + 15, y: oy, w: 3, h: TILE, fill: C.vineD }); break;
       case 'w': base(C.water); out.push({ x: ox, y: oy + 30, w: TILE, h: 6, fill: C.waterD }); [[6, 6], [21, 15], [9, 24]].forEach(([dx, dy]) => out.push({ x: ox + dx, y: oy + dy, w: 12, h: 9, fill: C.pad })); out.push({ x: ox + 18, y: oy + 6, w: 6, h: 6, fill: C.lily }); break;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { crispImage } from '../../design/pixel';
 import { PlantSprite } from '../dex/PlantSprite';
@@ -73,9 +73,11 @@ type Props = {
   pickups: Pickup[];
   /** Tile the objective arrow points at. */
   marker: { x: number; y: number } | null;
+  /** Trainer currently shouting "!" at the player. */
+  alert?: string | null;
 };
 
-export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, restored, show, spawns, pickups, marker }: Props) {
+export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, restored, show, spawns, pickups, marker, alert }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const px = useSharedValue(x * TILE), py = useSharedValue(y * TILE);
   const lastSnap = useRef(snapKey);
@@ -113,7 +115,13 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
             const big = e.id === 'heart';
             return <View key={e.id} style={[styles.abs, { left: e.x * TILE - (big ? 36 : 9), top: e.y * TILE - (big ? 60 : 22) }]}><PlantSprite species={sp} size={big ? 108 : 54} /></View>;
           }
-          return <View key={e.id} style={[styles.abs, { left: e.x * TILE, top: e.y * TILE }]}><Sprite avatarId={e.avatar} frame={0} flip={e.x > map.w / 2} /></View>;
+          return (
+            <View key={e.id} style={[styles.abs, { left: e.x * TILE, top: e.y * TILE }]}>
+              <Sprite avatarId={e.avatar} frame={0} flip={e.x > map.w / 2} />
+              {e.crew && <View style={styles.cap} />}
+              {alert === e.id && <View style={styles.bang}><Text style={styles.bangText}>!</Text></View>}
+            </View>
+          );
         })}
         {map.region && !map.indoor && Array.from({ length: 9 }, (_, i) => <Critter key={`${map.id}${i}`} w={mw} h={mh} i={i} />)}
         {pickups.map((p) => <View key={p.id} style={[styles.abs, { left: p.x * TILE, top: p.y * TILE }]}><PickupSprite kind={p.kind} /></View>)}
@@ -130,6 +138,9 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
 const styles = StyleSheet.create({
   view: { flex: 1, overflow: 'hidden', backgroundColor: '#14231B' },
   abs: { position: 'absolute' },
+  cap: { position: 'absolute', left: 9, top: 1, width: 18, height: 6, backgroundColor: '#D8442B', borderWidth: 2, borderColor: '#5E1A10' },
+  bang: { position: 'absolute', left: 9, top: -26, width: 18, height: 22, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#14231B', alignItems: 'center', justifyContent: 'center' },
+  bangText: { fontSize: 14, fontWeight: '900', color: '#D8442B', lineHeight: 16 },
   ring: { position: 'absolute', left: 1, right: 1, bottom: 1, height: 14, borderWidth: 3, borderRadius: 14 },
   marker: { width: 18, height: 18, backgroundColor: '#F5B83D', borderWidth: 3, borderColor: '#14231B', transform: [{ rotate: '45deg' }] },
   cell: { width: TILE, height: TILE, overflow: 'hidden' },

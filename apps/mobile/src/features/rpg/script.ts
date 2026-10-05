@@ -13,7 +13,9 @@ export type Cond =
   | { flag: string } | { not: string } | { all: Cond[] } | { any: Cond[] }
   | { item: string; n?: number } | { quest: string; is: 'active' | 'done' | 'none' }
   | { blight: RegionId; min: number } | { hasType: Type } | { owns: string } | { restored: RegionId }
-  | { wildflowers: number } | { allRestored: true };
+  | { wildflowers: number } | { allRestored: true }
+  /** At least this many different species befriended. */
+  | { species: number };
 
 export type BattleCmd = { c: 'battle'; name: string; foes: { speciesId: string; level: number }[]; boss?: boolean; friendly?: boolean; region?: RegionId; win?: Cmd[]; lose?: Cmd[]; trainerId?: string };
 export type Cmd =
@@ -47,6 +49,7 @@ export function evalCond(cond: Cond | undefined, s: RpgState): boolean {
   if ('restored' in cond) return s.restored.includes(cond.restored);
   if ('wildflowers' in cond) return s.roster.filter((c) => speciesOf(c.speciesId).form === 'wildflower').length >= cond.wildflowers;
   if ('allRestored' in cond) return allRestored(s);
+  if ('species' in cond) return new Set(s.roster.map((c) => c.speciesId)).size >= cond.species;
   return false;
 }
 

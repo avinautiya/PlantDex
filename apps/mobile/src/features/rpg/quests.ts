@@ -21,6 +21,15 @@ export const QUESTS: Record<string, QuestDef> = {
     { when: { not: 'heart_down' }, text: 'Enter the Seed Vault and stop the Blight Heart.' },
     { text: 'Replant Greenwood.' },
   ] },
+  herbarium: { id: 'herbarium', title: "The Elder's Herbarium", objectives: [
+    { when: { species: 8 }, text: 'Show Elder Moss your Herbarium.' },
+    { text: 'Befriend 8 different kinds of native plant.' },
+  ], progress: (s) => `Kinds befriended: ${Math.min(8, new Set(s.roster.map((c) => c.speciesId)).size)}/8` },
+  checkpoint: { id: 'checkpoint', title: 'The Everbloom fence', objectives: [
+    { when: { flag: 'pump_off' }, text: 'Done. The sprinklers are off.' },
+    { when: { all: [{ flag: 'tr:prairie-grunt-0' }, { flag: 'tr:prairie-grunt-1' }] }, text: 'Find the Everbloom barn north of the fence. Shut the valve.' },
+    { text: 'Get past the Everbloom crew at the fence.' },
+  ] },
   pouch: { id: 'pouch', title: "Sol's lost pouch", objectives: [
     { when: { item: 'pouch' }, text: 'Return the pouch to Ranger Sol.' },
     { text: 'Find the pouch: a chest behind vines (needs LEAF).' },

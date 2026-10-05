@@ -11,7 +11,8 @@ import type { Dir, RegionId, Type } from './types';
  *  doors:    d walk-through door      X sealed vault door
  *  indoors:  f floor  r rug  W wall  k shelf  P pedestal
  *  props:    C chest (closed)  c chest (open)
- *  scenery (solid): B bush  L log  T fence  Z campfire  N lamp post  O fountain  Y hay bale
+ *  scenery (solid): B bush  L log  T fence  Z campfire  N lamp post  O fountain  Y hay bale  U valve
+ *  J ledge: hop down over it (two tiles), never up
  *  obstacles that a plant type clears: v vines (LEAF)  b boulder (ROOT)  w lily bed (BLOOM)
  */
 export const WALKABLE = new Set(['.', ',', '=', 'F', 'E', 'd', 'f', 'r']);
@@ -28,6 +29,8 @@ export type Entity = {
   /** Species drawn for bosses (and shown after the habitat is saved). */
   sprite?: string;
   region?: RegionId;
+  /** Everbloom Co. uniform (red cap). */
+  crew?: boolean;
 };
 export type Exit = { x: number; y: number; to: string; tx: number; ty: number; dir: Dir; when?: Cond; deny?: Cmd[] };
 export type Interact = { x: number; y: number; scenes: Scene[] };
@@ -97,6 +100,7 @@ function hub(): GameMap {
     { x: 0, y: 10, to: 'town', tx: ENTRY_X, ty: REGION_H - 2, dir: 'up', when: { flag: 'ch3_done' }, deny: [{ c: 'say', who: 'Gate', text: 'Overgrown with Blight. Finish Creek Bottom first.' }] },
   ];
   m.interact = [{ x: 5, y: 3, scenes: scenes('greenhouse') }, { x: 13, y: 6, scenes: scenes('sign_hub') }];
+  m.triggers = [16, 17].map((y) => ({ id: `bram_gate_${y}`, x: 12, y, when: { all: [{ flag: 'prologue_done' }, { not: 'bram_intro' }] }, run: scenes('bram_gate')[0].run }));
   return m;
 }
 
@@ -276,7 +280,8 @@ function region(reg: Region): Built {
   // two wanderers with a word about the habitat
   [Math.round(h * 0.88), Math.round(h * 0.28)].forEach((yy, i) => place({ id: `${reg.id}-wander-${i}`, kind: 'npc', name: WANDERERS[reg.id][i].name, avatar: pick(r, AVATARS), scenes: scenes(`${reg.id}-wander-${i}`).length ? scenes(`${reg.id}-wander-${i}`) : [{ run: [{ c: 'say', who: WANDERERS[reg.id][i].name, text: WANDERERS[reg.id][i].line }] }], region: reg.id }, yy, i === 0 ? 1 : -1));
   [Math.round(h * 0.78), Math.round(h * 0.58), Math.round(h * 0.36)].forEach((yy, i) => {
-    const party = [0, 1, 2].map(() => ({ speciesId: pick(r, reg.natives), level: between(r, reg.levels[0] + 1, reg.levels[1] + 1) }));
+    // the ranger nearest the entrance is a gentle opener: two plants at the bottom of the level range
+    const party = (i === 0 ? [0, 1] : [0, 1, 2]).map(() => ({ speciesId: pick(r, reg.natives), level: i === 0 ? between(r, reg.levels[0], reg.levels[0] + 1) : between(r, reg.levels[0] + 1, reg.levels[1] + 1) }));
     const id = `${reg.id}-trainer-${i}`;
     place({ id, kind: 'trainer', name: names[i], avatar: pick(r, AVATARS), region: reg.id, scenes: [
       { when: { flag: `tr:${id}` }, run: [{ c: 'say', who: names[i], text: 'Good match!' }] },
@@ -310,6 +315,32 @@ function decorate(b: Built, id: RegionId): void {
 
   const rival = (rid: string, sid: string, y: number, vis: Cond) => { g[y][pathX[y] - 1] = '.'; m.entities.push(npc(sid, 'Bram Gale', 'shiba', pathX[y] - 1, y, vis)); void rid; };
   if (id === 'prairie') {
+    // Everbloom checkpoint: a fence across the whole prairie, crew on the path
+    const yc = Math.round(h * 0.68);
+    for (let xx = 1; xx < w - 1; xx++) if (xx !== pathX[yc] && xx !== pathX[yc] + 1) g[yc][xx] = 'T';
+    [0, 1].forEach((i) => m.entities.push({ id: `prairie-grunt-${i}`, kind: 'trainer', name: 'Everbloom Crew', avatar: i ? 'tabby' : 'fox', x: pathX[yc] + i, y: yc, region: 'prairie', crew: true, visible: { not: `tr:prairie-grunt-${i}` }, scenes: scenes(`prairie-grunt-${i}`) }));
+    const sx = pathX[yc + 1] >= 4 ? pathX[yc + 1] - 2 : pathX[yc + 1] + 3;
+    g[yc + 1][sx] = 'S'; m.interact.push({ x: sx, y: yc + 1, scenes: scenes('fence_sign') });
+    // the Everbloom barn, on the far side of the path
+    const by = 9, bx = pathX[by + 1] >= w / 2 ? 2 : w - 7;
+    rect(g, bx, by, bx + 4, by + 2, 'H');
+    const dx = bx + 2; g[by + 2][dx] = 'd';
+    const py = by + 3, px0 = Math.min(dx, pathX[py]), px1 = Math.max(dx, pathX[py] + 1);
+    for (let xx = px0; xx <= px1; xx++) g[py][xx] = '=';
+    m.exits.push({ x: dx, y: by + 2, to: 'barn', tx: 7, ty: 10, dir: 'up' });
+    barnDoor = { x: dx, y: py };
+    // ledges: one-way hops down
+    const lr = rng(seedOf('ledges:prairie'));
+    const okL = (xx: number, yy: number) => ['.', ','].includes(g[yy]?.[xx]) && ['.', ',', 'F'].includes(g[yy - 1]?.[xx]) && ['.', ',', 'F'].includes(g[yy + 1]?.[xx]) && Math.abs(xx - pathX[yy]) > 2 && Math.abs(xx - pathX[yy] - 1) > 2;
+    let made = 0;
+    for (let tries = 0; tries < 400 && made < 7; tries++) {
+      const yy = between(lr, 4, h - 7), xx = between(lr, 2, w - 7), len = between(lr, 3, 5);
+      if (Math.abs(yy - yc) < 3 || Math.abs(yy - by) < 5) continue;
+      if (![...Array(len).keys()].every((k) => okL(xx + k, yy)) || !['.', ',', 'F', '='].includes(g[yy][xx - 1]) || !['.', ',', 'F', '='].includes(g[yy][xx + len])) continue;
+      for (let k = 0; k < len; k++) g[yy][xx + k] = 'J';
+      made++;
+    }
+    const ls = ENTRY_X - 3; g[h - 4][ls] = 'S'; m.interact.push({ x: ls, y: h - 4, scenes: scenes('ledge_sign') });
     rival('r1', 'rival_prairie', Math.round(h * 0.62), { all: [{ flag: 'prologue_done' }, { not: 'ch1_done' }] });
     across(Math.round(h * 0.5), 'b');
     sideChest(h - 11, true, 'chest_pouch');
@@ -341,6 +372,43 @@ function decorate(b: Built, id: RegionId): void {
   void w;
 }
 
+let barnDoor = { x: 1, y: 1 };
+
+/** Everbloom's barn: a split hall (boulder or vines), crew on guard, Foreman Thorn by the feed valve. */
+function barn(): GameMap {
+  const g = rows2([
+    'WWWWWWWWWWWWWW',
+    'WkkfffUfffffkW',
+    'WCffffffffffkW',
+    'WffffffffffffW',
+    'WWWWbWWWWvWWWW',
+    'WffffffffffffW',
+    'WfYYffffffYYfW',
+    'WffffffffffffW',
+    'WffffffffffffW',
+    'WkkffffffffkkW',
+    'WffffffffffffW',
+    'WWWWWWWdWWWWWW',
+  ]);
+  const m = blank('barn', 'Everbloom Barn', null, true, g);
+  m.spawn = { x: 7, y: 10 };
+  m.entities = [
+    { id: 'barn-grunt-0', kind: 'trainer', name: 'Everbloom Crew', avatar: 'fox', x: 3, y: 7, crew: true, scenes: scenes('barn-grunt-0') },
+    { id: 'barn-grunt-1', kind: 'trainer', name: 'Everbloom Crew', avatar: 'tabby', x: 10, y: 8, crew: true, scenes: scenes('barn-grunt-1') },
+    { id: 'barn-foreman', kind: 'trainer', name: 'Foreman Thorn', avatar: 'panda', x: 9, y: 2, crew: true, scenes: scenes('barn-foreman') },
+  ];
+  m.exits = [{ x: 7, y: 11, to: 'prairie', tx: 1, ty: 1, dir: 'down' }];
+  m.interact = [
+    { x: 6, y: 1, scenes: scenes('pump') },
+    { x: 1, y: 2, scenes: scenes('barn_chest') },
+    { x: 12, y: 1, scenes: scenes('barn_crate') }, { x: 12, y: 2, scenes: scenes('barn_crate') },
+    { x: 1, y: 9, scenes: scenes('barn_desk') },
+  ];
+  m.onEnter = [{ id: 'enter_barn', run: SCENES.enter_barn?.[0]?.run ?? [] }];
+  return m;
+}
+const rows2 = (r: string[]): G => r.map((x) => x.split(''));
+
 const NOTE_OF: Record<RegionId, number> = { prairie: 1, timbers: 2, creek: 3, town: 4 };
 
 /** Scatters collectibles on open ground: dew, seed packs, a rare nectar and one journal page. */
@@ -367,10 +435,11 @@ function placePickups(m: GameMap, id: RegionId): void {
 const builtAll = Object.fromEntries(REGION_ORDER.map((rid) => { const b = region(REGIONS[rid]); decorate(b, rid); placePickups(b.map, rid); return [rid, b]; })) as Record<RegionId, Built>;
 const builtRegions = Object.fromEntries(REGION_ORDER.map((rid) => [rid, builtAll[rid].map])) as Record<RegionId, GameMap>;
 
-export const MAPS: Record<string, GameMap> = { seedhaven: hub(), hall: hall(), library: library(), hollow: hollow(), nursery: nursery(), vault: vault(), ...builtRegions };
+export const MAPS: Record<string, GameMap> = { barn: barn(), seedhaven: hub(), hall: hall(), library: library(), hollow: hollow(), nursery: nursery(), vault: vault(), ...builtRegions };
 // the cave and the nursery return to the clearing outside their doors
 MAPS.hollow.exits[0] = { ...MAPS.hollow.exits[0], tx: builtAll.timbers.topX, ty: 3 };
 MAPS.nursery.exits[0] = { ...MAPS.nursery.exits[0], tx: builtAll.town.topX, ty: 3 };
+MAPS.barn.exits[0] = { ...MAPS.barn.exits[0], tx: barnDoor.x, ty: barnDoor.y };
 
 // ---------------------------------------------------------------- lookups
 
@@ -396,3 +465,16 @@ export const interactAt = (m: GameMap, x: number, y: number) => m.interact.find(
 export const pickupAt = (m: GameMap, x: number, y: number) => m.pickups.find((p) => p.x === x && p.y === y);
 
 export const NONE: ReadonlySet<string> = new Set<string>();
+
+/** A trainer with a clear straight line to (x, y) within `range` tiles, not yet beaten. They spot you and call you over. */
+export function spotter(m: GameMap, x: number, y: number, opened: ReadonlySet<string>, show: (c?: Cond) => boolean, beaten: (id: string) => boolean, range = 4): Entity | undefined {
+  const vis = visibleEntities(m, show);
+  return vis.find((e) => {
+    if (e.kind !== 'trainer' || beaten(e.id) || (e.x !== x && e.y !== y)) return false;
+    const d = Math.abs(e.x - x) + Math.abs(e.y - y);
+    if (d === 0 || d > range) return false;
+    const sx = Math.sign(x - e.x), sy = Math.sign(y - e.y);
+    for (let k = 1; k < d; k++) { const tx = e.x + sx * k, ty = e.y + sy * k; if (!walkable(m, tx, ty, opened) || vis.some((o) => o.x === tx && o.y === ty)) return false; }
+    return true;
+  });
+}

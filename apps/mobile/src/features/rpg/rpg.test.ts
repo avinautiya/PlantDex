@@ -8,7 +8,7 @@ import { ITEMS } from './items';
 import { bearing, guide, mainTarget, nextHop } from './objective';
 import { decodeDuel, encodeDuel } from './duel';
 import { makeSpawns, stepSpawns, type Spawn } from './spawns';
-import { ENTRY_X, REGION_H, DELTA, MAPS, WALKABLE, OBSTACLE, tileKey, tileAt, walkable, type GameMap } from './maps';
+import { spotter, ENTRY_X, REGION_H, DELTA, MAPS, WALKABLE, OBSTACLE, tileKey, tileAt, walkable, type GameMap } from './maps';
 import { QUESTS } from './quests';
 import { rng } from './rng';
 import { advance, afterBattle, choose, evalCond, newRun, type BattleCmd, type Cmd, type Cond, type Run } from './script';
@@ -282,12 +282,13 @@ function reachableFrom(m: GameMap, blocked: Set<string>) {
 const touches = (seen: Set<string>, x: number, y: number) => seen.has(`${x},${y}`) || Object.values(DELTA).some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`));
 
 test('maps: rectangular, valid spawn, everything reachable once obstacles are cleared, exits and doors line up', () => {
-  assert.deepEqual(Object.keys(MAPS).sort(), ['creek', 'hall', 'hollow', 'library', 'nursery', 'prairie', 'seedhaven', 'timbers', 'town', 'vault']);
+  assert.deepEqual(Object.keys(MAPS).sort(), ['barn', 'creek', 'hall', 'hollow', 'library', 'nursery', 'prairie', 'seedhaven', 'timbers', 'town', 'vault']);
   for (const m of Object.values(MAPS)) {
     assert.equal(m.tiles.length, m.h);
     m.tiles.forEach((row) => assert.equal(row.length, m.w, `${m.id} row width`));
     assert.ok(walkable(m, m.spawn.x, m.spawn.y, ALL_OPEN), `${m.id} spawn`);
-    const blocked = new Set(m.entities.map((e) => `${e.x},${e.y}`));
+    // characters with a `visible` condition step aside later (checkpoint crew), so they do not block for good
+    const blocked = new Set(m.entities.filter((e) => !e.visible).map((e) => `${e.x},${e.y}`));
     const seen = reachableFrom(m, blocked);
     for (const e of m.entities) { assert.ok(WALKABLE.has(m.tiles[e.y][e.x]) || m.tiles[e.y][e.x] === '=', `${m.id} entity ${e.id} tile`); assert.ok(touches(seen, e.x, e.y), `${m.id} entity ${e.id} reachable`); assert.ok(e.scenes.length > 0, `${m.id} entity ${e.id} has scenes`); }
     for (const i of m.interact) { assert.ok(touches(seen, i.x, i.y), `${m.id} interact ${i.x},${i.y} reachable`); assert.ok(i.scenes.length > 0, `${m.id} interact ${i.x},${i.y} scenes`); assert.ok(!WALKABLE.has(m.tiles[i.y][i.x]) || m.tiles[i.y][i.x] === 'X' || m.tiles[i.y][i.x] === 'd', `${m.id} interact tile is a prop`); }
@@ -404,7 +405,18 @@ test('story: the whole game can be completed from the first scene to the epilogu
   step(ent('prairie', 'prairie-guide').scenes); assert.equal(s.quests.pouch, 'active');
   step(chestOf('prairie', 'chest_pouch').scenes); assert.ok(s.items.pouch === 1);
   step(ent('prairie', 'prairie-guide').scenes); assert.equal(s.quests.pouch, 'done');
-  assert.ok(!step(ent('prairie', 'prairie-boss').scenes).includes('battle')); // too strong before 4 Blight
+  step(MAPS.seedhaven.triggers.map((t) => ({ when: t.when, run: t.run })));
+  assert.ok(s.flags.bram_intro);
+  assert.ok(!step(ent('prairie', 'prairie-boss').scenes).includes('battle')); // sprinklers still feed it
+  step(ent('prairie', 'prairie-grunt-0').scenes); step(ent('prairie', 'prairie-grunt-1').scenes);
+  assert.equal(s.quests.checkpoint, 'active');
+  step([{ run: MAPS.barn.onEnter[0].run }]);
+  assert.ok(!step(at('barn', 6, 1).scenes).includes('battle') && !s.flags.pump_off); // Thorn first
+  step(ent('barn', 'barn-grunt-0').scenes); step(ent('barn', 'barn-grunt-1').scenes); step(ent('barn', 'barn-foreman').scenes);
+  const nectar = s.items.nectar ?? 0; step(at('barn', 1, 2).scenes); assert.equal(s.items.nectar, nectar + 3);
+  step(at('barn', 6, 1).scenes);
+  assert.ok(s.flags.pump_off && (s.quests.checkpoint as string) === 'done');
+  assert.ok(!step(ent('prairie', 'prairie-boss').scenes).includes('battle')); // still needs 4 Blight
   s = { ...s, blight: { ...s.blight, prairie: 4 } };
   step(ent('prairie', 'prairie-boss').scenes);
   assert.ok(s.flags.seed1 && s.flags.ch1_done && s.restored.includes('prairie') && s.items.seed_bluebonnet === 1);
@@ -486,7 +498,7 @@ test('pickups: placed on open ground, each habitat has one journal page, all rea
     const m = MAPS[id];
     assert.ok(m.pickups.length >= 8, `${id} pickups`);
     assert.equal(m.pickups.filter((p) => p.kind === 'lore').length, 1);
-    const seen = reachableFrom(m, new Set(m.entities.map((e) => `${e.x},${e.y}`)));
+    const seen = reachableFrom(m, new Set(m.entities.filter((e) => !e.visible).map((e) => `${e.x},${e.y}`)));
     for (const p of m.pickups) { assert.ok(WALKABLE.has(m.tiles[p.y][p.x])); assert.ok(seen.has(`${p.x},${p.y}`) || touches(seen, p.x, p.y), `${id} pickup ${p.id} reachable`); }
     assert.ok(LORE[m.pickups.find((p) => p.kind === 'lore')!.note!]);
   }
@@ -540,4 +552,24 @@ test('duel codes: round-trip, reject junk, clamp levels', () => {
   assert.equal(decodeDuel('PD1.notaplant:5'), null);
   assert.equal(decodeDuel('PD1.bluebonnet:5,redbud:5,pecan:5,liveoak:5'), null);
   assert.equal(decodeDuel('PD1.bluebonnet:99')?.[0].level, 40);
+});
+
+test('chapter 1: checkpoint fence, barn door, ledges and trainer sight', () => {
+  const m = MAPS.prairie;
+  const grunts = m.entities.filter((e) => e.crew);
+  assert.equal(grunts.length, 2);
+  const yc = grunts[0].y;
+  assert.ok([...m.tiles[yc]].filter((c) => c === 'T').length >= m.w - 4, 'fence spans the prairie');
+  assert.ok(m.exits.some((e) => e.to === 'barn') && MAPS.barn.exits[0].to === 'prairie');
+  const back = MAPS.barn.exits[0];
+  assert.ok(walkable(m, back.tx, back.ty, ALL_OPEN));
+  const ledges = m.tiles.join('').split('').filter((c) => c === 'J').length;
+  assert.ok(ledges >= 9, `ledges ${ledges}`);
+  // sight: the barn foreman sees down his row, blocked by walls, ignores beaten trainers
+  const none = new Set<string>(), show = () => true;
+  assert.equal(spotter(MAPS.barn, 6, 2, none, show, () => false)?.id, 'barn-foreman');
+  assert.equal(spotter(MAPS.barn, 6, 2, none, show, (id) => id === 'barn-foreman'), undefined);
+  assert.equal(spotter(MAPS.barn, 9, 5, none, show, () => false), undefined); // vines in the wall block the view
+  assert.equal(spotter(MAPS.barn, 7, 7, none, show, () => false)?.id, 'barn-grunt-0');
+  assert.equal(spotter(MAPS.barn, 2, 9, none, show, () => false), undefined);
 });

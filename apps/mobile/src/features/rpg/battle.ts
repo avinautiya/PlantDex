@@ -12,6 +12,8 @@ export type Battle = {
   foes: Fighter[];
   foe: number;
   seeds: number;
+  /** Nectar: heals fully. */
+  nectar: number;
   boss: boolean;
   friendly: boolean;
   log: string[];
@@ -22,11 +24,11 @@ export type Battle = {
   participants: string[];
 };
 
-export type Act = { k: 'move'; i: 0 | 1 } | { k: 'mend' } | { k: 'guard' } | { k: 'seed' } | { k: 'switch'; to: number };
+export type Act = { k: 'move'; i: 0 | 1 } | { k: 'mend' } | { k: 'guard' } | { k: 'seed' } | { k: 'nectar' } | { k: 'switch'; to: number };
 
-export function newBattle(allies: Fighter[], foes: Fighter[], seeds: number, opts: { boss?: boolean; friendly?: boolean } = {}): Battle {
+export function newBattle(allies: Fighter[], foes: Fighter[], seeds: number, opts: { boss?: boolean; friendly?: boolean; nectar?: number } = {}): Battle {
   const active = Math.max(0, allies.findIndex((a) => a.hp > 0));
-  return { allies, active, foes, foe: 0, seeds, boss: !!opts.boss, friendly: !!opts.friendly, log: [`${foes[0].name} appears!`], forced: false, phase: 'choose', participants: [allies[active].uid] };
+  return { allies, active, foes, foe: 0, seeds, nectar: opts.nectar ?? 0, boss: !!opts.boss, friendly: !!opts.friendly, log: [`${foes[0].name} appears!`], forced: false, phase: 'choose', participants: [allies[active].uid] };
 }
 
 const replace = <T,>(list: T[], i: number, v: T) => list.map((x, j) => (j === i ? v : x));
@@ -72,6 +74,10 @@ export function act(b: Battle, a: Act, r: Rng): Battle {
     const heal = Math.round(me().maxHp * 0.5);
     s = { ...s, seeds: s.seeds - 1, allies: replace(s.allies, s.active, { ...me(), hp: Math.min(me().maxHp, me().hp + heal) }) };
     log(`Seed pack: ${me().name} recovers ${heal} HP.`);
+  } else if (a.k === 'nectar') {
+    if (s.nectar <= 0 || me().hp >= me().maxHp) return { ...b, log: [s.nectar <= 0 ? 'No nectar.' : 'Already full.'] };
+    s = { ...s, nectar: s.nectar - 1, allies: replace(s.allies, s.active, { ...me(), hp: me().maxHp }) };
+    log(`Nectar: ${me().name} is fully restored.`);
   } else {
     if (a.to === s.active || !s.allies[a.to] || s.allies[a.to].hp <= 0) return { ...b, log: ['Cannot switch there.'] };
     spentTurn = !s.forced;

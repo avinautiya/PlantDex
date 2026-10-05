@@ -6,7 +6,10 @@ import { PlantSprite } from '../dex/PlantSprite';
 import { KIT_LABEL, habitatClue, type Kit } from './befriend';
 import type { Act, Battle } from './battle';
 import { REGIONS, REGION_ORDER } from './encounter';
-import { PARTY_MAX, STARTERS, type Reward } from './state';
+import { ITEMS, itemName } from './items';
+import { QUESTS } from './quests';
+import { evalCond } from './script';
+import { PARTY_MAX, STARTERS, itemCount, type Reward } from './state';
 import { maxHpOf, movesOf, speciesOf, typeOf } from './stats';
 import type { Companion, RpgState, Type } from './types';
 
@@ -25,8 +28,8 @@ const TypeChip = ({ t }: { t: Type }) => <View style={[s.chip, { backgroundColor
 export function DialogueBox({ name, line, onNext, last }: { name: string; line: string; onNext: () => void; last: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Continue" onPress={onNext}>
-      <PixelBox padding={8}>
-        <Text style={s.eyebrow}>{name.toUpperCase()}</Text>
+      <PixelBox padding={8} fill={name ? px.cream : '#F2D58A'}>
+        {name ? <Text style={s.eyebrow}>{name.toUpperCase()}</Text> : null}
         <Text style={s.line}>{line}</Text>
         <Text style={s.more}>{last ? 'OK' : 'NEXT'} ▶</Text>
       </PixelBox>
@@ -50,6 +53,38 @@ export function StarterView({ accent, onPick }: { accent: string; onPick: (id: s
           );
         })}</View>
         <Text style={[s.small, { color: accent }]}>ROOT beats LEAF. LEAF beats BLOOM. BLOOM beats ROOT.</Text>
+      </PixelBox>
+    </View>
+  );
+}
+
+export function ChoiceBox({ who, prompt, options, accent, onPick }: { who?: string; prompt: string; options: string[]; accent: string; onPick: (i: number) => void }) {
+  return (
+    <PixelBox padding={8}>
+      {who ? <Text style={s.eyebrow}>{who.toUpperCase()}</Text> : null}
+      <Text style={s.line}>{prompt}</Text>
+      <View style={s.col}>{options.map((o, i) => <Btn key={i} label={o} onPress={() => onPick(i)} fill={i === 0 ? accent : px.creamDeep} color={i === 0 ? '#FFFFFF' : px.ink} />)}</View>
+    </PixelBox>
+  );
+}
+
+export function TitleCard({ text, sub, onDone }: { text: string; sub?: string; onDone: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Continue" onPress={onDone} style={s.title2}>
+      <Text style={s.cardSub}>{sub ?? ''}</Text>
+      <Text style={s.cardTitle}>{text}</Text>
+    </Pressable>
+  );
+}
+
+export function ShopView({ stock, dew, accent, onBuy, onClose }: { stock: { item: string; price: number }[]; dew: number; accent: string; onBuy: (item: string, price: number) => void; onClose: () => void }) {
+  return (
+    <View style={s.scrim}>
+      <PixelBox padding={8}>
+        <View style={s.rowBetween}><Text style={s.title}>Dewey&apos;s stall</Text><Text style={s.small}>DEW {dew}</Text></View>
+        <View style={s.col}>{stock.map((it) => <Btn key={it.item} label={`${itemName(it.item)} · ${it.price} dew`} onPress={() => onBuy(it.item, it.price)} fill={dew >= it.price ? accent : px.creamDeep} color={dew >= it.price ? '#FFFFFF' : px.ink} disabled={dew < it.price} />)}</View>
+        <Text style={s.small}>Seed pack heals half. Nectar heals fully.</Text>
+        <View style={{ marginTop: 6 }}><Btn label="CLOSE" onPress={onClose} fill={px.creamDeep} color={px.ink} /></View>
       </PixelBox>
     </View>
   );
@@ -123,13 +158,11 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
       <View style={{ flex: 1 }} />
       {over ? (
         <PixelBox padding={8} fill={px.cream}>
-          <Text style={s.title}>{b.phase === 'won' ? (b.friendly ? 'Good spar!' : 'Cleared!') : 'You blacked out...'}</Text>
+          <Text style={s.title}>{b.phase === 'won' ? (b.friendly ? 'Good spar!' : 'Cleared!') : b.friendly ? 'Close match!' : 'You blacked out...'}</Text>
           {b.phase === 'won' && ui.reward && <>
-            <Text style={s.line}>+{ui.reward.xp} XP shared{ui.reward.gains.some((g) => g.levels) ? ' · LEVEL UP!' : ''}</Text>
-            {ui.reward.regionRestored && <Text style={[s.line, { color: '#2E7A3F' }]}>{REGIONS[ui.reward.regionRestored].title} is restored! {speciesOf(REGIONS[ui.reward.regionRestored].guardian).common} is saved.</Text>}
-            {ui.reward.finished && <Text style={[s.line, { color: '#2E7A3F' }]}>Greenwood is saved!</Text>}
+            <Text style={s.line}>+{ui.reward.xp} XP shared · +{ui.reward.dew} dew{ui.reward.gains.some((g) => g.levels) ? ' · LEVEL UP!' : ''}</Text>
           </>}
-          {b.phase === 'lost' && <Text style={s.line}>The greenhouse heals your team.</Text>}
+          {b.phase === 'lost' && <Text style={s.line}>{b.friendly ? 'Good effort. Your team is tired.' : 'The greenhouse heals your team.'}</Text>}
           <View style={{ marginTop: 6 }}><Btn label="CONTINUE" onPress={onEnd} fill={accent} /></View>
         </PixelBox>
       ) : ui.switching || b.forced ? (
@@ -142,22 +175,26 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
         <View style={s.menu}>
           <View style={s.row}><Btn flex label={m1.name.toUpperCase()} onPress={() => onAct({ k: 'move', i: 0 })} fill={TYPE_COLOR[m1.type]} /><Btn flex label={m2.name.toUpperCase()} onPress={() => onAct({ k: 'move', i: 1 })} fill={TYPE_COLOR[m2.type]} /></View>
           <View style={s.row}><Btn flex label={`MEND ${me.mends}`} onPress={() => onAct({ k: 'mend' })} fill={accent} disabled={me.mends <= 0} /><Btn flex label="GUARD" onPress={() => onAct({ k: 'guard' })} fill={accent} /></View>
-          <View style={s.row}><Btn flex label={`SEED ${b.seeds}`} onPress={() => onAct({ k: 'seed' })} fill={px.creamDeep} color={px.ink} disabled={b.seeds <= 0 || me.hp >= me.maxHp} /><Btn flex label="SWITCH" onPress={() => onSwitchOpen(true)} fill={px.creamDeep} color={px.ink} disabled={b.allies.filter((a) => a.hp > 0).length < 2} />{ui.canRun && <Btn flex label="RUN" onPress={onRun} fill={px.creamDeep} color={px.ink} />}</View>
+ <View style={s.row}><Btn flex label={`SEED ${b.seeds}`} onPress={() => onAct({ k: 'seed' })} fill={px.creamDeep} color={px.ink} disabled={b.seeds <= 0 || me.hp >= me.maxHp} /><Btn flex label={`NECTAR ${b.nectar}`} onPress={() => onAct({ k: 'nectar' })} fill={px.creamDeep} color={px.ink} disabled={b.nectar <= 0 || me.hp >= me.maxHp} /></View>
+          <View style={s.row}><Btn flex label="SWITCH" onPress={() => onSwitchOpen(true)} fill={px.creamDeep} color={px.ink} disabled={b.allies.filter((a) => a.hp > 0).length < 2} />{ui.canRun && <Btn flex label="RUN" onPress={onRun} fill={px.creamDeep} color={px.ink} />}</View>
         </View>
       )}
     </View>
   );
 }
 
-export function PartyMenu({ rpg, accent, onToggle, onClose }: { rpg: RpgState; accent: string; onToggle: (uid: string) => void; onClose: () => void }) {
+type MenuTab = 'TEAM' | 'QUESTS' | 'BAG';
+export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose }: { rpg: RpgState; accent: string; tab: MenuTab; onTab: (t: MenuTab) => void; onToggle: (uid: string) => void; onClose: () => void }) {
+  const active = Object.keys(QUESTS).filter((id) => rpg.quests[id] === 'active');
+  const done = Object.keys(QUESTS).filter((id) => rpg.quests[id] === 'done');
+  const keyItems = Object.keys(ITEMS).filter((id) => ITEMS[id].key && itemCount(rpg, id) > 0);
   return (
     <View style={s.scrim}>
       <PixelBox padding={8}>
-        <View style={s.rowBetween}><Text style={s.title}>Your plants</Text><Text style={s.small}>SEED PACKS {rpg.seeds}</Text></View>
-        <ScrollView style={{ maxHeight: 330 }} showsVerticalScrollIndicator={false}>
-          {rpg.roster.map((c: Companion) => {
-            const inParty = rpg.party.includes(c.uid);
-            const max = maxHpOf(c.speciesId, c.level);
+        <View style={s.row}>{(['TEAM', 'QUESTS', 'BAG'] as MenuTab[]).map((t) => <Btn key={t} flex label={t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} />)}</View>
+        <ScrollView style={{ maxHeight: 360, marginTop: 6 }} showsVerticalScrollIndicator={false}>
+          {tab === 'TEAM' && rpg.roster.map((c: Companion) => {
+            const inParty = rpg.party.includes(c.uid), max = maxHpOf(c.speciesId, c.level);
             return (
               <View key={c.uid} style={s.memberRow}>
                 <PlantSprite species={speciesOf(c.speciesId)} size={40} />
@@ -166,9 +203,20 @@ export function PartyMenu({ rpg, accent, onToggle, onClose }: { rpg: RpgState; a
               </View>
             );
           })}
+          {tab === 'QUESTS' && <>
+            {active.length === 0 && <Text style={s.line}>No active quests.</Text>}
+            {active.map((id) => { const q = QUESTS[id]; const obj = q.objectives.find((o) => evalCond(o.when, rpg)); return <View key={id} style={s.quest}><Text style={s.name}>{q.main ? '★ ' : ''}{q.title}</Text><Text style={s.line}>{obj?.text}</Text></View>; })}
+            {done.length > 0 && <Text style={[s.eyebrow, { marginTop: 8 }]}>DONE</Text>}
+            {done.map((id) => <Text key={id} style={s.small}>✓ {QUESTS[id].title}</Text>)}
+          </>}
+          {tab === 'BAG' && <>
+            <Text style={s.line}>Dew {rpg.dew} · Seed packs {rpg.seeds} · Nectar {rpg.items.nectar ?? 0}</Text>
+            {keyItems.length > 0 && <Text style={[s.eyebrow, { marginTop: 8 }]}>KEY ITEMS</Text>}
+            {keyItems.map((id) => <Text key={id} style={s.small}>• {itemName(id)}</Text>)}
+          </>}
         </ScrollView>
         <Text style={[s.eyebrow, { marginTop: 8 }]}>SAVED SPECIES {rpg.saved.length}/{REGION_ORDER.length}</Text>
-        <View style={s.rowC}>{REGION_ORDER.map((id) => { const done = rpg.restored.includes(id); return <View key={id} style={{ opacity: done ? 1 : 0.35 }}><PlantSprite species={speciesOf(REGIONS[id].guardian)} size={36} silhouette={!done} silhouetteColor="#173024" /></View>; })}</View>
+        <View style={s.rowC}>{REGION_ORDER.map((id) => { const dn = rpg.restored.includes(id); return <View key={id} style={{ opacity: dn ? 1 : 0.35 }}><PlantSprite species={speciesOf(REGIONS[id].guardian)} size={36} silhouette={!dn} silhouetteColor="#173024" /></View>; })}</View>
         <View style={{ marginTop: 8 }}><Btn label="CLOSE" onPress={onClose} fill={accent} /></View>
       </PixelBox>
     </View>
@@ -187,5 +235,7 @@ const s = StyleSheet.create({
   stage: { height: 190, backgroundColor: '#BFE6A0', overflow: 'hidden', borderWidth: 3, borderColor: px.ink }, sky: { position: 'absolute', left: 0, right: 0, top: 0, height: 70, backgroundColor: '#CDEBF2' },
   ground: { position: 'absolute', height: 14, backgroundColor: '#8FCB62' }, abs: { position: 'absolute' },
   log: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }, logLine: { fontFamily: pixelFontRegular, fontSize: 13, color: '#E8F3EA', lineHeight: 17 }, menu: { gap: 0 },
+  quest: { marginBottom: 8 }, title2: { ...StyleSheet.absoluteFill, backgroundColor: '#0E1B13', alignItems: 'center', justifyContent: 'center', zIndex: 20, padding: 16 },
+  cardTitle: { fontFamily: pixelFont, fontSize: 30, color: '#F5D58A', textAlign: 'center', letterSpacing: 2 }, cardSub: { fontFamily: pixelFontRegular, fontSize: 12, color: '#9DB8A5', letterSpacing: 2, marginBottom: 10 },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
 });

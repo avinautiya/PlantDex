@@ -1,0 +1,283 @@
+import type { Cmd, Cond } from './script';
+
+/**
+ * THE LAST SEED. Original story for PlantDex.
+ * Greenwood's Seed Vault holds every native seed, and opens only with four Guardian Seeds scattered by the Blight.
+ * The Blight is invasive plants, many sold as ornamentals. The trail leads from the prairie, through the timbers and the creek,
+ * to a nursery in Brickfield, and finally under Seedhaven itself.
+ * Fiction only: nothing here is a claim about real conservation status.
+ */
+type Scene = { when?: Cond; run: Cmd[] };
+
+const say = (who: string, text: string): Cmd => ({ c: 'say', who, text });
+const talk = (who: string, ...lines: string[]): Cmd[] => lines.map((t) => say(who, t));
+const f = (flag: string): Cond => ({ flag });
+const not = (flag: string): Cond => ({ not: flag });
+
+const ELDER = 'Elder Moss', PIP = 'Pip', JUN = 'Juniper';
+
+// ---------------------------------------------------------------- prologue (runs right after choosing a starter)
+
+export const PROLOGUE: Cmd[] = [
+  { c: 'warp', map: 'hall', x: 6, y: 8, dir: 'up' },
+  { c: 'title', text: 'THE LAST SEED', sub: 'Seedhaven', chapter: 0 },
+  ...talk(ELDER, 'Come closer, young seed-keeper.', 'Beneath this hall lies the Seed Vault.', 'Every native seed Greenwood ever grew sleeps there.'),
+  ...talk(ELDER, 'It opens only with four Guardian Seeds.', 'The Blight scattered them across the land.'),
+  { c: 'choice', who: ELDER, prompt: 'Do you understand?', options: [
+    { label: 'Yes. Where do I start?', then: talk(ELDER, 'Good. South, in the prairie.') },
+    { label: 'What exactly is Blight?', then: talk(ELDER, 'Invasive plants. They spread with no limit.', 'Many were planted because they looked nice.', 'They crowd out the natives. That is the Blight.') },
+  ] },
+  ...talk(ELDER, 'Befriend native plants. They will fight beside you.', 'Never harm them. Only the Blight is your enemy.'),
+  { c: 'warp', map: 'seedhaven', x: 12, y: 6, dir: 'down' },
+  ...talk(PIP, 'There you are! Elder Moss says you need friends of every kind.'),
+  { c: 'ensureTypes' },
+  ...talk(PIP, 'Some paths need a plant to clear them.', 'ROOT breaks boulders. LEAF cuts vines. BLOOM wakes lily beds.'),
+  ...talk(PIP, 'The greenhouse heals your team. Dewey sells supplies.', 'South gate leads to the prairie. Good luck!'),
+  { c: 'give', item: 'seed', n: 2 }, { c: 'dew', n: 50 },
+  { c: 'quest', id: 'vault', is: 'active' }, { c: 'set', flag: 'prologue_done' },
+];
+
+// ---------------------------------------------------------------- reusable beats
+
+const juniperSpar1: Cmd[] = [
+  { c: 'heal' },
+  ...talk(JUN, 'Not bad, apprentice. I am Juniper. I came for the same seed.', 'Let me heal you. Then show me what you can do!'),
+  { c: 'battle', name: 'Juniper', friendly: true, foes: [{ speciesId: 'firewheel', level: 8 }, { speciesId: 'postoak', level: 8 }], win: [], lose: [] },
+  ...talk(JUN, 'Okay. You are good.', 'Listen. The Blight did not start here.', 'I found crates in the grass. They read "Everbloom".'),
+  { c: 'ensureTypes' },
+  ...talk(JUN, 'Take the seed home. I will scout ahead.'),
+  { c: 'set', flag: 'ch1_done' },
+];
+
+const PRIME_FIGHT: Cmd[] = [
+  ...talk('Mayor Bright', 'Wait. The greenhouse is shaking!'),
+  { c: 'battle', name: 'Everbloom Prime', boss: true, region: 'town', foes: [{ speciesId: 'tallow', level: 18 }, { speciesId: 'privet', level: 16 }],
+    win: [
+      { c: 'restore', region: 'town' },
+      ...talk('Mayor Bright', 'It is quiet. Is it over?', 'I only wanted a tidy town. Plants that never die.', 'I never asked what they did to the land.'),
+      ...talk(JUN, 'Natives do not need much, Mayor. Just room.'),
+      ...talk('Mayor Bright', 'Everbloom will sell natives from now on.', 'Take this. The town oak dropped it years ago.'),
+      { c: 'give', item: 'seed_liveoak' }, { c: 'set', flag: 'seed4' }, { c: 'set', flag: 'nursery_done' }, { c: 'set', flag: 'ch4_done' },
+      ...talk(JUN, 'That is four. Back to Seedhaven!'),
+    ] },
+];
+
+const EPILOGUE: Cmd[] = [
+  { c: 'warp', map: 'seedhaven', x: 12, y: 6, dir: 'down' },
+  { c: 'title', text: 'GREENWOOD RESTORED', sub: 'Epilogue' },
+  ...talk(ELDER, 'The Blight Heart is gone. The seeds are sown.', 'Prairie, timbers, creek and town will grow back.'),
+  ...talk(PIP, 'You did it!'),
+  ...talk(JUN, 'Race you to the prairie. Loser buys nectar.'),
+  ...talk('Mayor Bright', 'I brought native seedlings for every yard in Brickfield.'),
+  ...talk(ELDER, 'You are a true seed-keeper, Rowan.', 'Greenwood is yours to wander. There is always more to learn.'),
+  { c: 'dew', n: 500 }, { c: 'quest', id: 'vault', is: 'done' }, { c: 'finish' },
+];
+
+// ---------------------------------------------------------------- scenes
+
+export const SCENES: Record<string, Scene[]> = {
+  // ----- Seedhaven
+  pip: [
+    { when: not('prologue_done'), run: talk(PIP, 'Elder Moss is waiting for you.') },
+    { when: not('ch1_done'), run: talk(PIP, 'South gate: the prairie.', 'Clear 4 Blight, then face the Blight Lord.') },
+    { when: not('ch2_done'), run: talk(PIP, 'North gate: the timbers.', 'Boulders need ROOT. Vines need LEAF.') },
+    { when: not('ch3_done'), run: talk(PIP, 'East gate: Creek Bottom.', 'Lily beds need a BLOOM plant.') },
+    { when: not('ch4_done'), run: talk(PIP, 'West gate: Brickfield.', 'Find who made all this Blight.') },
+    { when: not('vault_open'), run: talk(PIP, 'Take the four seeds to Elder Moss!') },
+    { when: not('heart_down'), run: talk(PIP, 'The vault is open. Be careful down there.') },
+    { run: talk(PIP, 'Greenwood looks greener every day.') },
+  ],
+  dewey: [{ run: [say('Dewey', 'Supplies for brave rangers!'), { c: 'shop', stock: [{ item: 'seed', price: 25 }, { item: 'nectar', price: 60 }] }] }],
+  villager1: [
+    { when: not('ch1_done'), run: talk('Neighbor Wren', 'The prairie used to be so blue.') },
+    { when: not('heart_down'), run: talk('Neighbor Wren', 'My garden is half Blight now.') },
+    { run: talk('Neighbor Wren', 'Bluebonnets came back this spring!') },
+  ],
+  villager2: [
+    { when: not('heart_down'), run: talk('Neighbor Ash', 'Wild plants scare me.', 'But Blight scares me more.') },
+    { run: talk('Neighbor Ash', 'I planted a prairie strip. Bees everywhere.') },
+  ],
+  greenhouse: [{ run: [{ c: 'heal' }, say('Greenhouse', 'Your plants rest.'), say('Greenhouse', 'All healed.')] }],
+  sign_hub: [{ run: talk('Sign', 'Seedhaven. Home of the seed-keepers.') }],
+
+  // ----- Elder's Hall
+  elder: [
+    { when: { all: [f('seed1'), f('seed2'), f('seed3'), f('seed4'), not('vault_open')] }, run: [
+      ...talk(ELDER, 'Four seeds. At last.', 'Place them, and the vault will wake.'),
+      { c: 'set', flag: 'vault_open' }, { c: 'open', key: 'hall:6,0' },
+      ...talk(ELDER, 'The door is open. Something below is feeding the Blight.', 'Go carefully. Juniper will meet you inside.'),
+    ] },
+    { when: not('prologue_done'), run: talk(ELDER, 'Go on. Pip will explain.') },
+    { when: not('seed1'), run: talk(ELDER, 'Seeds: 0 of 4.', 'The prairie lies south.') },
+    { when: not('seed2'), run: talk(ELDER, 'One seed home. Three to go.', 'The timbers lie north.') },
+    { when: not('seed3'), run: talk(ELDER, 'Two seeds. Creek Bottom lies east.') },
+    { when: not('seed4'), run: talk(ELDER, 'Three seeds. Brickfield lies west.') },
+    { when: not('heart_down'), run: talk(ELDER, 'The vault is open. Go.') },
+    { run: talk(ELDER, 'Greenwood is saved. Rest well.') },
+  ],
+  vault_door: [
+    { when: f('vault_open'), run: [{ c: 'open' }, say('Vault', 'The door grinds open.')] },
+    { run: talk('Vault', 'Sealed. Four seeds will open it.') },
+  ],
+
+  // ----- Library
+  fern: [
+    { when: { all: [{ quest: 'flowers', is: 'active' }, { wildflowers: 3 }] }, run: [...talk('Fern', 'Three wildflowers! Well done.'), { c: 'dew', n: 100 }, { c: 'give', item: 'nectar' }, { c: 'quest', id: 'flowers', is: 'done' }] },
+    { when: { quest: 'flowers', is: 'active' }, run: talk('Fern', 'Still need 3 different wildflowers.', 'Befriend them in the grass.') },
+    { when: { quest: 'flowers', is: 'done' }, run: talk('Fern', 'Every plant here has a story.', 'Check the dex for how to spot them.') },
+    { run: [
+      ...talk('Fern', 'Welcome to the Seed Library.'),
+      { c: 'choice', who: 'Fern', prompt: 'Could you help with a collection?', options: [
+        { label: 'Sure.', then: [...talk('Fern', 'Befriend 3 different wildflowers.'), { c: 'quest', id: 'flowers', is: 'active' }] },
+        { label: 'Later.', then: talk('Fern', 'Come back any time.') },
+      ] },
+    ] },
+  ],
+
+  // ----- Chapter 1: Blackland Prairie
+  enter_prairie: [{ run: [{ c: 'title', text: 'BLUE HORIZON', sub: 'Chapter 1 · Blackland Prairie', chapter: 1 }] }],
+  'prairie-guide': [
+    { when: { item: 'pouch' }, run: [...talk('Ranger Sol', 'My pouch! Thank you.'), { c: 'take', item: 'pouch' }, { c: 'quest', id: 'pouch', is: 'done' }, { c: 'give', item: 'nectar', n: 2 }, { c: 'dew', n: 40 }] },
+    { when: { quest: 'pouch', is: 'done' }, run: talk('Ranger Sol', 'Bluebonnets love dry, sunny ground.') },
+    { when: { quest: 'pouch', is: 'active' }, run: talk('Ranger Sol', 'It is behind the vines, west of the path.', 'You need a LEAF plant.') },
+    { run: [...talk('Ranger Sol', 'I dropped my pouch near some vines.', 'Could you find it?'), { c: 'quest', id: 'pouch', is: 'active' }] },
+  ],
+  chest_pouch: [
+    { when: not('pouch_found'), run: [...talk('Chest', 'A leather pouch.'), { c: 'give', item: 'pouch' }, { c: 'set', flag: 'pouch_found' }, { c: 'open' }] },
+    { run: talk('Chest', 'Empty.') },
+  ],
+  'prairie-boss': [
+    { when: f('ch1_boss'), run: talk('Bluebonnet', 'Thank you, ranger!') },
+    { when: { blight: 'prairie', min: 4 }, run: [
+      ...talk('Johnsongrass King', 'This ground is mine.'),
+      { c: 'battle', name: 'Johnsongrass King', boss: true, region: 'prairie', foes: [{ speciesId: 'johnsongrass', level: 9 }],
+        win: [{ c: 'restore', region: 'prairie' }, { c: 'give', item: 'seed_bluebonnet' }, { c: 'set', flag: 'seed1' }, { c: 'set', flag: 'ch1_boss' }, ...juniperSpar1] },
+    ] },
+    { run: talk('Johnsongrass King', 'Too strong yet.', 'Clear 4 Blight in the tall grass first.') },
+  ],
+
+  // ----- Chapter 2: Cross Timbers
+  enter_timbers: [{ run: [{ c: 'title', text: 'WHISPERING TIMBERS', sub: 'Chapter 2 · Cross Timbers', chapter: 2 }] }],
+  birch: [
+    { when: f('ch2_done'), run: talk('Warden Birch', 'You freed the grove. Thank you.') },
+    { when: f('birch_met'), run: talk('Warden Birch', 'The Privet Thicket is east.', 'Clear 4 Blight outside first.') },
+    { run: [...talk('Warden Birch', 'Careful! I was cut off by those vines.', 'Privet guards the Redbud seed.'), { c: 'give', item: 'nectar' }, { c: 'set', flag: 'birch_met' }] },
+  ],
+  chest_crate: [
+    { when: not('crate_found'), run: [...talk('Chest', 'A crate tag:', '"EVERBLOOM. Privet, 5 for $20."'), { c: 'give', item: 'crate' }, { c: 'set', flag: 'crate_found' }, { c: 'open' }] },
+    { run: talk('Chest', 'Empty.') },
+  ],
+  'timbers-boss': [
+    { when: f('ch2_boss'), run: talk('Redbud', 'The grove breathes again.') },
+    { when: { blight: 'timbers', min: 4 }, run: [
+      ...talk('Privet Thicket', 'You cannot cut me out.'),
+      { c: 'battle', name: 'Privet Thicket', boss: true, region: 'timbers', foes: [{ speciesId: 'privet', level: 12 }],
+        win: [
+          { c: 'restore', region: 'timbers' }, { c: 'give', item: 'seed_redbud' }, { c: 'set', flag: 'seed2' }, { c: 'set', flag: 'ch2_boss' },
+          ...talk(JUN, 'Privet. Sold in neat little pots.', 'The tag says Everbloom again.', 'Creek Bottom next. The Blight flows downstream.'),
+          { c: 'set', flag: 'ch2_done' },
+        ] },
+    ] },
+    { run: talk('Privet Thicket', 'Too strong yet.', 'Clear 4 Blight in the timbers first.') },
+  ],
+
+  // ----- Chapter 3: Creek Bottom
+  enter_creek: [{ run: [{ c: 'title', text: 'CREEK BOTTOM', sub: 'Chapter 3 · Wet Shade', chapter: 3 }] }],
+  'creek-guide': [
+    { when: { quest: 'lily', is: 'done' }, run: talk('Reed', 'Pecans drop by the creek in fall.') },
+    { when: { all: [{ quest: 'lily', is: 'active' }, { blight: 'creek', min: 3 }] }, run: [...talk('Reed', 'The creek runs clearer. Thank you!'), { c: 'give', item: 'nectar', n: 2 }, { c: 'dew', n: 60 }, { c: 'quest', id: 'lily', is: 'done' }] },
+    { when: { quest: 'lily', is: 'active' }, run: talk('Reed', 'Clear 3 Blight along the creek.') },
+    { run: [...talk('Reed', 'Tallow seedlings choke my fishing spot.', 'Clear 3 Blight and I will pay you.'), { c: 'quest', id: 'lily', is: 'active' }, ...talk('Reed', 'The old lily bed blocks the crossing.', 'A BLOOM plant can wake it.')] },
+  ],
+  chest_creek: [
+    { when: not('creek_chest'), run: [...talk('Chest', 'A soggy crate lid:', '"Everbloom. Tallow, fast shade!"'), { c: 'dew', n: 40 }, { c: 'set', flag: 'creek_chest' }, { c: 'open' }] },
+    { run: talk('Chest', 'Empty.') },
+  ],
+  juniper_creek: [
+    { when: f('jun_creek'), run: talk(JUN, 'Go on. I will be right behind you.') },
+    { run: [
+      ...talk(JUN, 'You made it. Ready for a real match?'),
+      { c: 'battle', name: 'Juniper', friendly: true, foes: [{ speciesId: 'bluestem', level: 11 }, { speciesId: 'pecan', level: 11 }, { speciesId: 'redbud', level: 11 }], win: [], lose: [] },
+      ...talk(JUN, 'Heh. You are catching up.', 'Every crate I find says Everbloom.', 'Brickfield is next. Beat the Tyrant first.'),
+      { c: 'set', flag: 'jun_creek' },
+    ] },
+  ],
+  'creek-boss': [
+    { when: f('ch3_boss'), run: talk('Bur Oak', 'Roots deep again.') },
+    { when: { blight: 'creek', min: 4 }, run: [
+      ...talk('Tallow Tyrant', 'Fast. Shady. Unstoppable.'),
+      { c: 'battle', name: 'Tallow Tyrant', boss: true, region: 'creek', foes: [{ speciesId: 'tallow', level: 15 }],
+        win: [
+          { c: 'restore', region: 'creek' }, { c: 'give', item: 'seed_buroak' }, { c: 'set', flag: 'seed3' }, { c: 'set', flag: 'ch3_boss' },
+          ...talk(JUN, 'Three seeds.', 'Brickfield. The Everbloom Nursery. Let us find out why.'),
+          { c: 'set', flag: 'ch3_done' },
+        ] },
+    ] },
+    { run: talk('Tallow Tyrant', 'Too strong yet.', 'Clear 4 Blight along the creek first.') },
+  ],
+
+  // ----- Chapter 4: Brickfield
+  enter_town: [{ run: [{ c: 'title', text: 'BRICKFIELD', sub: 'Chapter 4 · Town and Garden', chapter: 4 }] }],
+  'town-guide': [
+    { when: f('nursery_open'), run: talk('Clerk Dot', 'Mayor Bright is in the nursery.', 'Please be kind. She means well.') },
+    { when: { all: [{ quest: 'weeds', is: 'active' }, { blight: 'town', min: 3 }] }, run: [...talk('Clerk Dot', 'The streets look better already.', 'Here is the key to Everbloom Nursery.'), { c: 'give', item: 'nurserykey' }, { c: 'set', flag: 'nursery_open' }, { c: 'quest', id: 'weeds', is: 'done' }] },
+    { when: { quest: 'weeds', is: 'active' }, run: talk('Clerk Dot', 'Clear 3 Blight in town for the key.') },
+    { run: [...talk('Clerk Dot', 'The Mayor sells plants that never stop growing.', 'Clear 3 Blight in town and I will unlock the nursery.'), { c: 'quest', id: 'weeds', is: 'active' }] },
+  ],
+  nursery_enter: [{ run: [
+    { c: 'title', text: 'EVERBLOOM NURSERY', sub: 'Chapter 4', chapter: 4 },
+    ...talk('Mayor Bright', 'Welcome to Everbloom! Evergreen, fast, no upkeep!'),
+    { c: 'choice', who: 'You', prompt: 'How do you answer?', options: [
+      { label: 'Your plants are choking Greenwood.', then: talk('Mayor Bright', 'Choking? They are our bestsellers!', 'Tallow, privet, bermuda... they thrive anywhere.') },
+      { label: 'Can we talk about the Blight?', then: talk('Mayor Bright', 'Blight? We only sell healthy plants.', 'They spread all by themselves. That is the selling point!') },
+    ] },
+    ...talk(JUN, 'That IS the problem, Mayor.'),
+    ...PRIME_FIGHT,
+  ] }],
+  mayor: [{ run: PRIME_FIGHT }],
+  mayor2: [{ run: talk('Mayor Bright', 'Everbloom now sells natives only.', 'Sales are better than ever.') }],
+  juniper_nursery: [{ run: talk(JUN, 'Take the seeds to Elder Moss.') }],
+  juniper_vault: [{ run: talk(JUN, 'Stay behind me near the roots.', 'Lilies, boulders, vines. You know the drill.') }],
+  'town-boss': [{ run: talk('Blight', '...') }],
+
+  // ----- Chapter 5: the Seed Vault
+  vault_enter: [{ run: [
+    { c: 'title', text: 'THE SEED VAULT', sub: 'Chapter 5', chapter: 5 },
+    { c: 'set', flag: 'vault_seen' },
+    ...talk(JUN, 'The Blight roots go right through the walls.', 'I am coming with you. Do not argue.'),
+    ...talk(PIP, 'Remember: ROOT, LEAF, BLOOM. The vault has all three.'),
+  ] }],
+  chest_vault: [
+    { when: not('vault_chest'), run: [...talk('Chest', 'Old rangers left supplies.'), { c: 'give', item: 'nectar', n: 3 }, { c: 'dew', n: 100 }, { c: 'set', flag: 'vault_chest' }, { c: 'open' }] },
+    { run: talk('Chest', 'Empty.') },
+  ],
+  ped1: pedestal('1', 'seed_bluebonnet', 'Bluebonnet'),
+  ped2: pedestal('2', 'seed_redbud', 'Redbud'),
+  ped3: pedestal('3', 'seed_buroak', 'Bur Oak'),
+  ped4: pedestal('4', 'seed_liveoak', 'Live Oak'),
+  altar_door: [
+    { when: f('altar_ready'), run: [{ c: 'open', key: 'vault:10,6' }, { c: 'open', key: 'vault:11,6' }, say('Vault', 'The inner door opens.'), ...talk(JUN, 'Something huge is breathing in there.')] },
+    { run: talk('Vault', 'Sealed. Place all four seeds.') },
+  ],
+  heart: [
+    { when: f('heart_down'), run: talk('Greenwood', 'Quiet. Growing.') },
+    { run: [
+      ...talk('The Blight Heart', 'Everbloom. Evergreen. Forever.'),
+      ...talk(JUN, 'Together, Rowan!'),
+      { c: 'battle', name: 'The Blight Heart', boss: true, region: 'town', foes: [{ speciesId: 'tallow', level: 24 }, { speciesId: 'privet', level: 22 }, { speciesId: 'johnsongrass', level: 22 }],
+        win: [{ c: 'set', flag: 'heart_down' }, ...talk(JUN, 'It is... fading.'), ...EPILOGUE], lose: [] },
+    ] },
+  ],
+};
+
+function pedestal(n: string, item: string, label: string): Scene[] {
+  const all: Cond = { all: ['1', '2', '3', '4'].map((k) => f(`placed_${k}`)) };
+  return [
+    { when: f(`placed_${n}`), run: talk('Pedestal', `The ${label} seed rests here.`) },
+    { when: { item }, run: [
+      { c: 'take', item }, { c: 'set', flag: `placed_${n}` }, ...talk('Pedestal', `The ${label} seed glows.`),
+      { c: 'if', cond: all, then: [{ c: 'set', flag: 'altar_ready' }, ...talk('Vault', 'All four seeds glow. The inner door hums.')] },
+    ] },
+    { run: talk('Pedestal', `Waiting for the ${label} seed.`) },
+  ];
+}

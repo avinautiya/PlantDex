@@ -80,27 +80,37 @@ Set `EXPO_PUBLIC_QUESTS_URL` to any static HTTPS URL (GitHub Pages, Cloudflare P
 5. Moderation and minor-safety review (reports, blocking, no free-form chat to start).
 6. Photo capture on native: add `expo-image-picker` in the next dev-client build (`features/scan/photo.ts` is the swap point).
 
-## Adventure mode (offline RPG)
+## Adventure mode: THE LAST SEED (offline story RPG)
 
-Toggle FIELD / ADVENTURE on the Map tab. A top-down adventure in **Greenwood**: walk with the D-pad (or arrow keys / WASD on web), talk with A (or Enter). Fully offline and saved on the device. Code: `features/rpg/`.
+Toggle FIELD / ADVENTURE on the Map tab. A story-driven top-down adventure: D-pad or arrow keys / WASD to walk, A or Enter to talk. Fully offline, saved on the device. Code: `features/rpg/`.
 
-**Story and goal.** Invasive "Blight" plants are choking Greenwood. Restore four habitats (Blackland Prairie, Cross Timbers, Creek Bottom, Town and Garden). Each has a Blight Lord; beating it restores the habitat and **saves its guardian species** (fiction, not conservation claims). Save all four to finish. Habitats unlock in order.
+**Story (original, fiction only).** Seedhaven's Seed Vault holds every native seed and opens only with four Guardian Seeds, scattered when the Blight (invasive plants, many sold as ornamentals) spread. You are an apprentice seed-keeper with a rival-turned-ally, Juniper.
 
-**Loop**
-- Wander tall grass for wild encounters. **Natives are befriended, never fought**: pick the right habitat (sunny/dry, sunny/moist, shady/moist, wet bank) using its field-guide clue. A wrong guess and it wilts away. Right, and it joins your team.
-- **Invasive species are the enemy** ("Blight"). Clear 4 in a region to challenge its Blight Lord.
-- Friendly spars with ranger NPCs give XP.
-- Battles are turn-based: types ROOT beats LEAF beats BLOOM beats ROOT (from plant form), a strong move and a coverage move, Mend (3), Guard, Seed packs, Switch, Run (wild only). Plants level up. Fainting never loses anything: you wake at the greenhouse.
-- Real tie-in: logging a plant outdoors gives a **seed pack** (heals 50% in battle). Plants you meet appear as **SKETCH** in the dex until logged outdoors. Win/befriend counts feed the "Indoor explorer" quests.
+| Chapter | Place | Beats |
+| --- | --- | --- |
+| Prologue | Seedhaven, Elder's Hall | Pick a companion; Elder Moss and Pip explain the vault, Blight and plant abilities |
+| 1 Blue Horizon | Blackland Prairie | Boulders and vines, Sol's lost pouch (side quest), Johnsongrass King, Bluebonnet seed, first spar with Juniper |
+| 2 Whispering Timbers | Cross Timbers, Hollow Oak cave | Boulder and vine puzzles, Warden Birch, a crate tag clue, Privet Thicket, Redbud seed |
+| 3 Creek Bottom | Creek | Lily-bed crossing, Reed's quest, a harder Juniper spar, Tallow Tyrant, Bur Oak seed |
+| 4 Brickfield | Town, Everbloom Nursery | Clear Blight for Clerk Dot's key, confront Mayor Bright (a choice), Everbloom Prime, Live Oak seed |
+| 5 The Seed Vault | Under Seedhaven | Seed ceremony, puzzle rooms needing ROOT, LEAF and BLOOM, place four seeds, three-stage Blight Heart, epilogue |
 
-**Design rules**
-- Adventure never counts as real data, territory, or leaderboard score.
-- Only invasive species are enemies, so the game never teaches players to harm natives.
-- Habitat "kits" and typings are game simplifications of the field-guide data; verify before publishing.
+**Systems**
+- **Scripts** (`script.ts`, `story.ts`): scenes are data (say, choice, battle with win/lose branches, give, quest, warp, title card, shop, flags, conditions). Add story without touching engine code.
+- **Obstacles:** vines need a LEAF plant, boulders ROOT, lily beds BLOOM. Gifts guarantee you own all three types.
+- **Chests, locked doors and gates:** gated by flags and items. Habitats unlock in order.
+- **Quests and objectives:** a quest log in the menu; the HUD shows the current main objective.
+- **Items and economy:** dew (earned in battle), seed packs (heal half; also earned by logging real plants), nectar (heals fully), key items. Shop at Dewey's stall.
+- **Battles:** types ROOT beats LEAF beats BLOOM beats ROOT, strong and coverage moves, Mend, Guard, Seed, Nectar, Switch, Run (wild only). Friendly spars with rangers. Bosses have bigger health pools and some fight in stages. Losing never costs progress.
+- **Natives are befriended** (pick the right habitat from a clue); **only invasive species are enemies**.
 
-**Save.** `plantdex.rpg.v1` via `lib/storage.ts` (localStorage on web, AsyncStorage on native). AsyncStorage is a native module: until the dev client is rebuilt, native falls back to memory. Loaded data is sanitised (`sanitizeRpg`).
+**Real-world tie-ins:** plants you meet show as SKETCH in the dex until logged outdoors; wins feed the "Indoor explorer" quests; real logs give seed packs. Adventure never counts as real data, territory or leaderboard score.
 
-**Not yet built:** sound, animated NPCs, more habitats and species, battle animations, a story intro cutscene, a second save slot, original NPC art (NPCs reuse the six avatar sheets).
+**Quality checks:** `npm test` includes a headless full playthrough that completes the story from the first scene to the epilogue, plus checks that every flag, item, quest, species, warp and map reference is valid, and that every map is fully reachable.
+
+**Save:** `plantdex.rpg.v2` (localStorage on web, AsyncStorage on native; AsyncStorage needs a dev-client rebuild, until then native falls back to memory). Loaded data is sanitised.
+
+**Not yet built:** sound and music, animated NPCs, battle animations, original character art (NPCs reuse the six guide sprites), more habitats, a second save slot. Dialogue and balance are a first draft.
 
 ## Anti-cheat (client side)
 

@@ -1,10 +1,114 @@
-# PlantDex handoff
+# PlantDex: full handoff for Codex
 
-## Goal
+Read this file first. It replaces re-exploring the repo.
+
+- Repo: `github.com/avinautiya/PlantDex` (private), branch `main`. Local path `/Users/avinautiya/Desktop/Rising/PlantDex-rn`.
+- App: `apps/mobile` (Expo SDK 57, React Native 0.86, expo-router, reanimated 4, react-native-svg, react-native-web).
+- Owner: Avi Nautiyal. Goal: a game that shows environmental stewardship to impress top-college admissions AND can gain traction online. Real, original, polished. Owner wants SHORT wording in UI and in replies.
+
+## Hard rules (never break)
+- React Native + Expo **dev client** + `@rnmapbox/maps`. Never remove Mapbox, never use Expo Go, never turn it into a website. The web build is only a fast visual preview.
+- Light, polished nature-exploration game. **No emojis** (also avoid glyphs iOS renders as emoji, e.g. a play triangle). No generic AI-looking UI. Mobile-first portrait.
+- Keep the six avatars (fox, panda, otter, rabbit, tabby, shiba) and the selection behavior (`features/profile/AvatarPicker.tsx`, `features/world/PlayerAvatar.tsx`).
+- Before finishing any task run, from `apps/mobile`: `npx tsc --noEmit`, `npx expo lint`, `npm test`. Verify visually. Commit and push to `main`.
+- Expo changes every SDK. Before using an Expo/RN API read `apps/mobile/AGENTS.md` and https://docs.expo.dev/llms.txt. Install deps with `npx expo install`.
+- End each task with a concise handoff: changed files, verification, blockers, exact next commands.
+
+## Run and dev-loop gotchas
+```bash
+cd /Users/avinautiya/Desktop/Rising/PlantDex-rn/apps/mobile
+npx expo start --web --port 8082     # preview at http://localhost:8082
+npm test                              # node built-in runner + scripts/register-ts.mjs (extensionless ESM resolver)
+```
+- Do NOT set `CI=1` (disables the file watcher, serves stale bundles). Restart Metro after deleting files or adding deps.
+- macOS: `sed -i ''` needs the empty arg; chained `sed ... && python` silently skips python when sed fails. Prefer python for edits.
+- Run `tsc` only from `apps/mobile` (a stray `npx tsc` elsewhere tries to install a bogus package).
+- The Claude desktop browser pane may be hidden (screenshots time out); fall back to JS/DOM checks (`document.body.innerText`).
+- Web map uses MapLibre GL v5 from a CDN script tag (npm package is dev-types only) + OpenFreeMap (no token). Native needs `EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN`.
+- `@react-native-async-storage/async-storage` is native: needs a dev-client rebuild. Web uses localStorage, with memory fallback (`src/lib/storage.ts`).
+
+## Project history (git log, newest first)
+- `69c608e` Adventure stage 3: visible spawns, pickups, objective arrow, Herbarium, lore twist, denser maps, clearer quests (THIS session's last commit)
+- `5fa5d3b` Deeper combat and 17 more plants (41 species)
+- `52adcb3` Rebuild Adventure as story RPG: five chapters, scripts, quests, items, obstacles, interiors, bosses
+- `ecd25e7` Replace Adventure with an offline top-down RPG
+- `66a6b24` Adventure mode, anti-cheat guards, sketched dex state, trimmed UI copy
+- `74365f5` SCAN logging flow, journal, community verify, profile, badges, privacy export, trophy leaderboard button
+- `3681fec` Territory battles, leaderboard, self-updating quests, field-guide hints
+- `cb46ff6` Working PlantDex: species catalogue, pixel sprites, logging state, DEX screen
+- `13cc4a9`, `cd0a1b8`, `1c8e041`, `94404ad` Pixel-solarpunk map prototype, restyled HUD, six pixel avatars, early handoff
+
+## App map (non-Adventure)
+- `src/app/` expo-router entry. `features/world/ExplorationScreen.tsx` is the shell: FIELD / ADVENTURE toggle, trophy (leaderboard) button top-right, bottom nav MAP / DEX / SCAN / QUESTS / PROFILE. `MapWorld.tsx` (native Mapbox) and `MapWorld.web.tsx` (MapLibre).
+- `features/map/*` pixel-solarpunk style: `pixelStyle.ts`, `palette.ts`, `patterns.ts`, `hexGrid.ts`, `hexLayers.ts`, `useMapScene.ts` (shared layer specs and schema adapters so native and web match; H3 res 10 fog/territory).
+- `features/dex/*` species catalogue (`species.ts`, 41 species, native vs invasive), `fieldGuide.ts` (form: wildflower/tree/shrub/grass/cactus/vine, look, marks, lookalike), `sprites.ts`/`PlantSprite.tsx` (pixel sprites from grids; `silhouette` prop for unseen), `DexScreen.tsx`.
+- `features/game/*` `GameProvider.tsx` (all state incl. `rpg`, `setRpg`, persistence, anti-cheat, quests, leaderboard), `antiCheat.ts`, `scoring.ts`, `territory.ts`, `rivals.ts` (simulated), `verify.ts` (community verify), `badges.ts`, `export.ts` (privacy export), `messages.ts`. Tests: `game.test.ts`.
+- `features/scan/*` SCAN logging (photo capture web-only for now), `features/quests/*` (date-seeded generator + validated remote JSON feed; auto-rotates without code changes; `quests.test.ts`), `features/profile/*`.
+- Docs: `docs/GAME_SYSTEMS.md` (now has an "Adventure: world clarity (stage 3)" section), `docs/PIXEL_MAP_DIRECTION.md`, `docs/screenshots/`.
+
+## Adventure mode (`src/features/rpg`), offline story RPG
+Pokemon-style: walk a sprite, befriend native plants, battle invasive "Blight", restore 4 habitats and save species, final boss in the vault. Plays fully offline. Save key `plantdex.rpg.v2`.
+
+### Pure, tested logic (no React)
+- `types.ts` RpgState (started, party, roster, pos, blight, restored, saved, trainers, seen, seeds, dew, items, flags: `Record<string, true>`, quests, opened, chapter, difficulty, wins, steps, finished, uidSeq), Companion, Fighter, MoveDef, Status.
+- `stats.ts` type chart ROOT>LEAF>BLOOM>ROOT (x1.5 / x0.67), HP_PER_LEVEL 7, ATK_PER_LEVEL 3, xpNeeded = level*30, bloom evolution (`bloomLevel`, `isBloomed`), difficulty table, tiers (boss HP x2.6 / ATK x1.4, elite 1.5 / 1.15), `fighterOf`, `foeOf(speciesId, level, tier, uid, difficulty)`.
+- `moves.ts` `learnset/movesetOf` (4 moves, unlock levels [1,4,8,14], PP). `battle.ts` `newBattle`, `act`, `foeChoice`, `xpFor`; crits 8%, status wilt/tangle, stat stages, DMG_SCALE 0.42, MEND_FRACTION 0.25.
+- `state.ts` `newRpg`, `chooseStarter`, `befriend`, `joinStory`, `giveItem` ('seed' maps to `seeds`), `setFlag`, `openTile`, `spendDew`, `applyBattle` -> Reward (applied immediately when a battle ends), `restoreRegion`, `blackout`, `sanitizeRpg`, `ownedSet`.
+- `script.ts` story engine: Cond (flag/not/item/owns/quest/wildflowers/all/any...) and Cmd (say, choice, set, give, take, quest, dew, join, battle, warp, shop, title, restore...). `advance`, `choose`, `afterBattle`, `newRun`.
+- `story.ts` PROLOGUE, `SCENES` (NPCs, guides, chests, bosses with win branches, vault pedestals, heart + EPILOGUE), `LORE` (journal pages 1 to 5), `tipLine`.
+- `quests.ts` quest defs with objectives + optional `progress(s)` line. Main quest `vault`; side: `flowers` (Wildflower count, live "x/3"), `monarch` (Milkweed for monarchs).
+- `befriend.ts` natives are befriended by picking the right habitat "kit" (`KIT_OF`, `rightKit`, `kitOptions`); `encounter.ts` REGIONS (natives, blight, level range, boss, guardian), `BLIGHT_NEEDED` 4, `rollEncounter`, `shouldEncounter`.
+- `maps.ts` tile maps and world graph. Legend: `. grass , tall grass = path F flowers E exit # tree ~ water R rock H building S sign D greenhouse door d door X vault door f floor r rug W wall k shelf P pedestal C/c chest closed/open`; solid scenery `B bush L log T fence Z campfire N lamp O fountain Y hay`; obstacles cleared by plant type `v` vines (LEAF), `b` boulder (ROOT), `w` lily bed (BLOOM). Maps: seedhaven (hub), hall, library, prairie, timbers, hollow, creek, town, nursery, vault. Habitats are generated (seeded) at `REGION_W` 26 x `REGION_H` 40, entry `ENTRY_X` 13, then `decorate()` and `placePickups()`. Helpers: `tileAt`, `walkable`, `entityAt`, `exitAt`, `interactAt`, `pickupAt`, `visibleEntities`.
+- `spawns.ts` `makeSpawns(map, region, owned, epoch)`: visible wild plants (native/blight) on open ground, deterministic per epoch.
+- `objective.ts` `mainTarget`, `nextHop` (BFS over exits), `bearing`, `guide` (arrow + distance to main objective).
+- `rng.ts` seeded rng helpers. `items.ts` item names, `SHOP_PRICE`.
+- Tests: `rpg.test.ts` (42 tests: battle, balance simulation, story integrity, a full headless playthrough, maps reachability, spawns, pickups, objective, quest progress).
+
+### UI
+- `AdventureScreen.tsx` orchestrator (refs-based `api` so a stable D-pad callback calls the latest `move/interact`). Owns: script runner (`pump`), battles, befriending, walking (`move`/`afterStep`), obstacle clearing, `interact`, spawn lifecycle (`spawnCache` ref, 5 min TTL, `loadSpawns` on teleport, `removeSpawn`, `pendingSpawn`), pickup collection (`collect`, stored as `pk:<id>` in `rpg.opened`), toast, focus label, objective arrow in HUD, one-time `tip_rings` Pip tip on first outdoor habitat.
+- `WorldView.tsx` camera + sprites; props now include `spawns`, `pickups`, `marker`. Spawn = ring (green #3FD07A native / red #E0533F blight) + `PlantSprite` 32px; gold diamond marker over objective.
+- `tiles.tsx` SVG tile renderer, 36px tile = 12 art px x 3px. New symbols bush/log/fire/lamp/fountain/hay, fence tile `T`, `PickupSprite` (dew/seed/nectar/lore grids).
+- `Overlays.tsx` BattleView, BefriendView, MenuView (tabs TEAM / PLANTS (Herbarium) / QUESTS / BAG), StarterView, ShopView, TitleCard, DialogueBox, ChoiceBox. `Controls.tsx` DPad, ActionButton, `useKeyboard`.
+
+## Everything changed in the latest session (this chat)
+1. **Why**: owner said Adventure felt empty, too easy, unclear what is collectible ("collect wildflowers" but not which), needing more complexity and a real story.
+2. **Combat/content** (`5fa5d3b`, earlier in the chat): 41 species, moves/PP, status, crits, bloom evolution, difficulty, boss/elite tiers; tuned by simulation so an under-leveled team no longer beats bosses.
+3. **World density** (`maps.ts`): habitats 26x40, more decor (bushes/logs/fences/hay/campfire/lamp/fountain), 3 trainers + wanderers per habitat, hub NPCs, pickups, exits landing coords via `ENTRY_X`/`REGION_H`.
+4. **New modules**: `spawns.ts`, `objective.ts`.
+5. **Art/UI** (this commit): tile art + `PickupSprite`; spawn rings, pickups, marker in `WorldView`; HUD arrow + legend; facing label ("A: Befriend X", "Clear vines", "needs a LEAF plant"); toast for pickups; Herbarium tab; quest progress line.
+6. **Story/quests**: `LORE` pages 1 to 5, Elder Moss confession scene (needs flags `note1..note4` + `vault_open`) that gives Old Redbud (L26), Fern's Milkweed/monarch quest chain, wildflower quest copy now explains Herbarium, new NPC scenes `camper`, `gardener`, `kid`. `QUESTS.flowers.progress` lists wildflowers owned.
+7. **Encounter rate**: `shouldEncounter` probability 0.11 -> 0.05 (rings are now the main way to meet plants; tall grass is rare surprises).
+8. **Bug fixes**: habitat back-exit was at x=10, must be `ENTRY_X` (map test caught it); `makeSpawns` guards empty candidate list (indoor maps return `[]`); test imports cleaned; test now treats `note\d` flags as pickup-set.
+9. **Tests** added: spawns, pickups, objective, quest progress; loosened trainer count to `>= 2`.
+10. **Docs**: appended the stage-3 section to `docs/GAME_SYSTEMS.md`.
+11. Verified: tsc clean, lint 0 warnings, 42/42 tests. Web page text confirmed HUD shows objective arrow label, legend, TEAM/DEW/SEEDS, controls.
+
+## Status and honest limits
+- The new visuals (rings, pickups, scenery art, marker, HUD crowding) were **not seen in a screenshot**. Verify them first at 375x812.
+- Native iOS/Android untested (needs Mapbox token + Xcode + dev-client rebuild).
+- Console shows stale `UnableToResolveError` lines from earlier file moves (`features/dex/DexProvider`, `features/adventure/AdventureScreen`, `rpg/story`); they predate a fresh reload and are not current. Confirm with a clean reload.
+- Not done: vault journal page 5 pickup (text exists in `LORE[5]`, nothing places it); sound/music; unique NPC sprites (they reuse the six avatars); facts for the 41 species unverified; rivals/community are simulated; native photo capture needs `expo-image-picker`; pickups never respawn (finite dew).
+
+## Suggested next steps (in order)
+1. Reload web, open ADVENTURE, take screenshots at 375x812 of: hub, prairie with rings/pickups, Herbarium tab, battle. Fix overlaps (HUD height with 5 lines, focus label position `bottom: 120` vs D-pad, ring size vs 32px sprites).
+2. Place the vault page-5 pickup and a short scene for it.
+3. Content depth: more side quests and NPC scenes, post-game rematch/endgame loop, more Blight variety per habitat, a daily-ish reason to return (new spawns already refresh every 5 min).
+4. Polish: sound/music, NPC sprites, ambient life (birds/butterflies) in `WorldView`.
+5. Native pass: Mapbox token, `npx expo run:ios`, rebuild for AsyncStorage, `expo-image-picker` for SCAN photos.
+6. Verify species facts against an authoritative source (Texas native plant lists).
+
+
+---
+
+## Appendix: earlier native-loop handoff (previous OUTPUT.md, kept verbatim)
+
+Note: that work lived in the sibling checkout `/Users/avinautiya/Desktop/Rising/PlantDex` (has `apps/mobile/ios` and `android`). This repo, `PlantDex-rn`, is the one with all later game work.
+
+#### Goal
 
 Establish a native visual development loop before any new product work: visible iOS or Android app, Metro/Fast Refresh, real Mapbox native view, foreground location.
 
-## Current app state
+### Current app state
 
 - Native project: `apps/mobile` (Expo dev client + React Native), with `@rnmapbox/maps` retained.
 - iOS pods installed; open `apps/mobile/ios/PlantDex.xcworkspace` in Xcode.
@@ -12,7 +116,7 @@ Establish a native visual development loop before any new product work: visible 
 - `.env` needs a real public `EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN=pk...` to show the real Mapbox map. Do not commit a token.
 - Native foreground location code and `expo-location` plugin are present. User must grant the OS location prompt; do not auto-accept it.
 
-## iOS blocker
+### iOS blocker
 
 - Simulator booted: `Avi's Phone` (iOS 18.5).
 - Installed compiler: Xcode 26.3 / iOS SDK 26.2.
@@ -20,7 +124,7 @@ Establish a native visual development loop before any new product work: visible 
 - Several experiments were restored; no tracked PlantDex sources were intentionally changed for the workaround.
 - Best resolution: install/select Xcode 16.3 or 16.4, then run the workspace above targeting the booted simulator.
 
-## Android status
+### Android status
 
 - Android SDK, ADB, and emulator exist. AVD: `Medium_Phone_API_36.1`; it was booted as `emulator-5554`.
 - JDK 17 installed through Homebrew: `/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`.
@@ -42,14 +146,14 @@ adb shell monkey -p <application-id> 1
 
 Then run `npx expo start --dev-client --port 8081` from `apps/mobile` if Metro is not already running.
 
-## Verification checklist
+### Verification checklist
 
 1. App visibly launches in a native simulator/emulator.
 2. Add real public Mapbox token locally and reload; map is actual native Mapbox, not Expo Go/web.
 3. User approves foreground location; use the simulator/emulator location controls to verify camera follows updates.
 4. Edit/save a TSX file and verify Fast Refresh.
 
-## Important
+### Important
 
 - Do not remove Mapbox or replace the native build with Expo Go/web.
 - Do not begin Phase 2 or new H3/exploration work until the loop above is confirmed.

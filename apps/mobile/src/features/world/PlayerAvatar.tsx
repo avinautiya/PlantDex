@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
+import Svg, { Rect } from 'react-native-svg';
+import { PixelBox } from '../../components/PixelBox';
+import { crispImage, crispSvg, pixelFont, px } from '../../design/pixel';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import type { PlayerMotion } from './usePlayerMotion.native';
 
@@ -14,6 +17,25 @@ export const AVATARS = [
 
 export type AvatarId = (typeof AVATARS)[number]['id'];
 const walkFrames = [0, 1, 2, 3, 7, 6, 5, 4];
+
+
+const RING_CELL = 6;
+const RING_R = 9;
+const ringCells = (() => {
+  const cells: { x: number; y: number; edge: boolean }[] = [];
+  for (let y = -RING_R; y <= RING_R; y++) for (let x = -RING_R; x <= RING_R; x++) {
+    const d = Math.hypot(x, y);
+    if (d <= RING_R + 0.5) cells.push({ x, y, edge: d > RING_R - 0.9 });
+  }
+  return cells;
+})();
+const RING_SIZE = (RING_R * 2 + 1) * RING_CELL;
+
+function PixelRing({ live, color }: { live: boolean; color: string }) {
+  return <Svg width={RING_SIZE} height={RING_SIZE} style={[styles.range, crispSvg]}>
+    {ringCells.map((c) => <Rect key={`${c.x}_${c.y}`} x={(c.x + RING_R) * RING_CELL} y={(c.y + RING_R) * RING_CELL} width={RING_CELL} height={RING_CELL} fill={c.edge ? color : '#FFFFFF'} opacity={c.edge ? (live ? 0.85 : 0.6) : 0.12} />)}
+  </Svg>;
+}
 
 export function PlayerAvatar({ motion, avatarId }: { motion: PlayerMotion; avatarId: AvatarId }) {
   const bob = useSharedValue(0);
@@ -31,9 +53,22 @@ export function PlayerAvatar({ motion, avatarId }: { motion: PlayerMotion; avata
   const frameX = -(visibleFrame % 4) * 72;
   const frameY = -Math.floor(visibleFrame / 4) * 72;
   const avatar = AVATARS.find((candidate) => candidate.id === avatarId) ?? AVATARS[0];
-  return <View pointerEvents="none" style={styles.wrap}><View style={[styles.range, motion.isLive && styles.liveRange]} /><Animated.View style={[styles.heading, heading]}><Text style={styles.headingText}>▲</Text></Animated.View><Animated.View style={[styles.avatar, animated]}><View style={styles.frame}><Image source={avatar.source} style={[styles.sheet, { transform: [{ translateX: frameX }, { translateY: frameY }] }]} /></View></Animated.View><View style={styles.tag}><View style={[styles.dot, motion.isLive && styles.liveDot]} /><Text style={styles.tagText}>{motion.isLive ? 'EXPLORING' : 'DEMO WALK'}</Text></View></View>;
+  return <View pointerEvents="none" style={styles.wrap}>
+    <PixelRing live={motion.isLive} color={motion.isLive ? px.sky : avatar.accent} />
+    <Animated.View style={[styles.heading, heading]}><View style={[styles.arrow, { backgroundColor: px.ink }]}><View style={[styles.arrowTip, { backgroundColor: avatar.accent }]} /></View></Animated.View>
+    <View style={styles.footShadow} />
+    <Animated.View style={[styles.avatar, animated]}><View style={styles.frame}><Image source={avatar.source} resizeMethod="scale" style={[styles.sheet, crispImage, { transform: [{ translateX: frameX }, { translateY: frameY }] }]} /></View></Animated.View>
+    <View style={styles.tag}><PixelBox t={2} depth={1} padding={2} fill={px.cream}><View style={styles.tagRow}><View style={[styles.dot, { backgroundColor: motion.isLive ? px.sky : px.gold }]} /><Text style={styles.tagText}>{motion.isLive ? 'EXPLORING' : 'DEMO WALK'}</Text></View></PixelBox></View>
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: '50%', top: '50%', width: 118, height: 118, marginLeft: -59, marginTop: -59, alignItems: 'center', justifyContent: 'center' }, range: { position: 'absolute', width: 108, height: 108, borderRadius: 54, borderWidth: 1.5, borderColor: 'rgba(50, 194, 166, 0.34)', backgroundColor: 'rgba(72, 220, 178, 0.08)' }, liveRange: { borderColor: 'rgba(42, 160, 219, 0.48)' }, heading: { position: 'absolute', top: 0, width: 108, height: 108, alignItems: 'center' }, headingText: { color: '#2B8C7D', fontSize: 9, textShadowColor: '#FFFFFF', textShadowRadius: 4 }, avatar: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' }, frame: { width: 72, height: 72, overflow: 'hidden' }, sheet: { position: 'absolute', width: 288, height: 144 }, tag: { position: 'absolute', bottom: -1, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 20, paddingHorizontal: 7, paddingVertical: 4, backgroundColor: 'rgba(255,255,255,0.92)', shadowColor: '#497565', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }, dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#F2A43A' }, liveDot: { backgroundColor: '#2AA0DB' }, tagText: { fontSize: 7, fontWeight: '800', letterSpacing: 0.55, color: '#397060' },
+  wrap: { position: 'absolute', left: '50%', top: '50%', width: RING_SIZE, height: RING_SIZE, marginLeft: -RING_SIZE / 2, marginTop: -RING_SIZE / 2, alignItems: 'center', justifyContent: 'center' },
+  range: { position: 'absolute' },
+  heading: { position: 'absolute', top: 0, width: RING_SIZE, height: RING_SIZE, alignItems: 'center' },
+  arrow: { width: 10, height: 10, marginTop: -4, alignItems: 'center', justifyContent: 'center' }, arrowTip: { width: 4, height: 4 },
+  footShadow: { position: 'absolute', bottom: RING_SIZE / 2 - 34, width: 36, height: 8, backgroundColor: 'rgba(40,60,40,0.3)' },
+  avatar: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' }, frame: { width: 72, height: 72, overflow: 'hidden' }, sheet: { position: 'absolute', width: 288, height: 144 },
+  tag: { position: 'absolute', bottom: -14 }, tagRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, dot: { width: 6, height: 6 },
+  tagText: { fontFamily: pixelFont, fontSize: 10, letterSpacing: 0.5, color: px.ink },
 });

@@ -21,7 +21,7 @@ export function ProfileScreen({ accent, avatarId, onPickAvatar }: { accent: stri
   const [msg, setMsg] = useState('');
   const earned = badges.filter((b) => b.earned).length;
   const doBackup = async () => { try { await saveText('plantdex-progress.json', exportBackup(), 'application/json'); setMsg('Backup saved. Keep the file safe.'); } catch { setMsg('Backup was cancelled.'); } };
-  const doRestore = async () => { const t = await pickTextFile(); if (!t) { setMsg('No file chosen.'); return; } setMsg(importBackup(t).message); };
+  const doRestore = async () => { try { const t = await pickTextFile(); if (!t) { setMsg('No file chosen.'); return; } setMsg(importBackup(t).message); } catch (error) { setMsg(error instanceof Error ? error.message : 'Could not read that backup.'); } };
   const doExport = async () => { try { await saveText('plantdex-observations.csv', exportCsv()); setMsg(`Exported ${journal.length} observations.`); } catch { setMsg('Export was cancelled.'); } };
   return <View style={styles.root}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>

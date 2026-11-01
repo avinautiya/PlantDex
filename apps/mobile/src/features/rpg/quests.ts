@@ -11,6 +11,27 @@ export type QuestDef = {
 };
 
 export const QUESTS: Record<string, QuestDef> = {
+  bee_rescue: { id: 'bee_rescue', title: 'The last honey hum', objectives: [
+    { when: { flag: 'bee_rescued' }, text: 'The bee colony has a new meadow.' },
+    { when: { flag: 'bee_cache_found' }, text: 'Bring the nesting box back to Marnie in the prairie.' },
+    { text: 'Find the honey-coloured nesting box in the prairie. Look for a golden chest.' },
+  ] },
+  forest_echo: { id: 'forest_echo', title: 'A song the forest forgot', objectives: [
+    { when: { flag: 'echo_solved' }, text: 'Tell Ori the three stones are singing again.' },
+    { when: { flag: 'echo_leaf_set' }, text: 'Ring the flower-marked stone last.' },
+    { when: { flag: 'echo_root_set' }, text: 'Ring the leaf-marked stone next.' },
+    { text: 'Ring the stones in order: roots below, leaves above, then flowers.' },
+  ] },
+  river_letter: { id: 'river_letter', title: 'A letter carried home', objectives: [
+    { when: { flag: 'letter_delivered' }, text: 'Tell Nell in Creek Bottom that Wren received the letter.' },
+    { when: { flag: 'letter_found' }, text: 'Take the letter to Neighbor Wren in Seedhaven.' },
+    { text: 'Find the bottle near Creek Bottom. The letter belongs to Wren.' },
+  ] },
+  rooftop: { id: 'rooftop', title: 'A garden above the smoke', objectives: [
+    { when: { flag: 'roof_planted' }, text: 'Tell Tansy that the rooftop garden is planted.' },
+    { when: { item: 'seed', n: 2 }, text: 'Take two seed packs to the planter beside Tansy in Brickfield.' },
+    { text: 'Find two seed packs for Tansy and her empty rooftop planter.' },
+  ] },
   vault: { id: 'vault', title: 'Open the Seed Vault', main: true, objectives: [
     { when: { not: 'prologue_done' }, text: 'Talk to Elder Moss in Seedhaven.' },
     { when: { not: 'seed1' }, text: 'Find the Bluebonnet seed in the Blackland Prairie (south).' },

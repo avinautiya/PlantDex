@@ -19,7 +19,8 @@ import { checklist, guide } from './objective';
 import { DOT, MiniMap, type Dot } from './MiniMap';
 import { makeSpawns, stepSpawns, type Spawn } from './spawns';
 import { QUESTS } from './quests';
-import { Scrim, BattleView, BefriendView, Btn, ChoiceBox, DialogueBox, MenuView, ShopView, StarterView, TitleCard, type BattleUi, type BefriendState } from './Overlays';
+import { Scrim, BattleView, BefriendView, Btn, ChoiceBox, DialogueBox, MenuView, ShopView, StarterView, TitleCard, type BattleUi, type BefriendState, type MenuTab } from './Overlays';
+import { claimChallenge, craftAtCamp, fieldbook, recordTrailStep, trailRank } from './fieldbook';
 import { advance, afterBattle, choose, evalCond, newRun, type BattleCmd, type Cmd, type Run } from './script';
 import { START_POS, applyBattle, befriend, blackout, chooseStarter, giveItem, openTile, ownedSet, setFlag, setParty, spendDew } from './state';
 import { LORE, PROLOGUE } from './story';
@@ -31,7 +32,7 @@ type Ctx = { region: RegionId | null; trainerId?: string };
 type Ui =
   | { k: 'explore' } | { k: 'say'; who: string; text: string } | { k: 'choice'; who?: string; prompt: string; options: string[] }
   | { k: 'shop'; stock: { item: string; price: number }[] } | { k: 'title'; text: string; sub?: string }
-  | { k: 'starter' } | { k: 'menu'; tab: 'TEAM' | 'HERBARIUM' | 'QUESTS' | 'BAG' | 'DUEL' } | { k: 'befriend'; st: BefriendState }
+  | { k: 'starter' } | { k: 'menu'; tab: MenuTab } | { k: 'befriend'; st: BefriendState }
   | { k: 'battle'; ui: BattleUi; ctx: Ctx; cmd?: BattleCmd } | { k: 'end' } | { k: 'map' };
 
 const sceneOf = (scenes: Scene[], s: RpgState) => scenes.find((x) => evalCond(x.when, s));
@@ -45,6 +46,10 @@ const objective = (s: RpgState) => QUESTS.vault.objectives.find((o) => evalCond(
 
 export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }: { accent: string; avatarId: AvatarId; scale?: number; controls?: boolean }) {
   const { rpg, setRpg } = useGame();
+  const [stageHeight, setStageHeight] = useState(700);
+  const [hudHeight, setHudHeight] = useState(100);
+  const controlSize = stageHeight < 540 ? 44 : 48;
+  const controlHeight = controls ? controlSize * 3 + 14 : 24;
   const sref = useRef<RpgState>(rpg);
   const runRef = useRef<Run | null>(null);
   const posRef = useRef({ ...START_POS });
@@ -212,6 +217,8 @@ export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }
     }
   };
   const afterStep = (mapId: string, x: number, y: number) => {
+    const surveyed = recordTrailStep(sref.current, mapId, x, y);
+    if (surveyed !== sref.current) { commit(() => surveyed); addPop(x, y, 'text', 'TRAIL SURVEYED', '#FFF3D2'); }
     const map = live(mapId), r = sref.current;
     if (map.tiles[y]?.[x] === ',') addPop(x, y, 'rustle');
     const pk = pickupAt(map, x, y);
@@ -413,7 +420,11 @@ export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }
 
   useEffect(() => {
     if (synced.current) return;
-    if (rpg.started) { synced.current = true; endShown.current = rpg.finished; const p = rpg.pos; teleport(p.map, p.x, p.y, p.dir); }
+    if (rpg.started) {
+      synced.current = true; endShown.current = rpg.finished;
+      const p = rpg.pos; teleport(p.map, p.x, p.y, p.dir);
+      if (!rpg.flags.prologue_done) startScript(PROLOGUE);
+    }
     else if (uiRef.current.k === 'explore') setUi({ k: 'starter' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rpg.started, rpg.pos]);
@@ -458,13 +469,15 @@ export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }
     { x: view.x, y: view.y, color: DOT.you, big: true },
   ];
   const nearest = loot.reduce<{ x: number; y: number; d: number } | null>((best, q) => { const d = Math.abs(q.x - view.x) + Math.abs(q.y - view.y); return !best || d < best.d ? { x: q.x, y: q.y, d } : best; }, null);
+  const readyStamps = fieldbook(rpg).filter((c) => c.ready).length;
+  const rank = trailRank(rpg);
 
   return (
-    <View style={styles.root}>
-      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={opened} restored={rpg.restored} show={show} alert={alert} scale={scale} insets={{ top: 100, bottom: controls ? 180 : 24 }} treasure={treasure} pops={pops} spawns={spawns} pickups={pickups} marker={g ? { x: g.x, y: g.y } : null} />
+    <View style={styles.root} onLayout={(e) => setStageHeight(e.nativeEvent.layout.height)}>
+      <WorldView map={map} x={view.x} y={view.y} dir={view.dir} moving={view.moving} snapKey={view.snap} avatarId={avatarId} opened={opened} restored={rpg.restored} show={show} alert={alert} scale={scale} insets={{ top: hudHeight + 12, bottom: controlHeight + (focus || toast ? 34 : 0) }} treasure={treasure} pops={pops} spawns={spawns} pickups={pickups} marker={g ? { x: g.x, y: g.y } : null} />
 
       {ui.k !== 'title' && (
-        <View style={styles.hud} pointerEvents="box-none">
+        <View style={styles.hud} pointerEvents="box-none" onLayout={(e) => setHudHeight(e.nativeEvent.layout.height)}>
           <View style={{ flex: 1, marginRight: 6 }}>
             <PixelBox t={2} depth={1} padding={4} fill={px.cream}>
               <Text style={styles.hudTitle}>{map.name}</Text>
@@ -489,16 +502,17 @@ export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }
           <View style={{ gap: 6 }}>
             <Btn label="MENU" onPress={onMenu} fill={px.creamDeep} color={px.ink} />
             {ui.k === 'explore' && <Btn label="MAP" onPress={() => setUi({ k: 'map' })} fill={accent} />}
+            {ui.k === 'explore' && readyStamps > 0 && <Btn tight label={`STAMPS ${readyStamps}`} onPress={() => setUi({ k: 'menu', tab: 'TRAILS' })} fill={px.gold} color={px.ink} />}
           </View>
         </View>
       )}
 
       {ui.k === 'explore' && (toast || focus) ? (
-        <View style={styles.focus} pointerEvents="none"><PixelBox t={2} depth={1} padding={4} fill={toast ? '#FFF3D2' : px.cream}><Text style={styles.hudSub}>{toast || `A: ${focus}`}</Text></PixelBox></View>
+        <View style={[styles.focus, { bottom: controlHeight }]} pointerEvents="none"><PixelBox t={2} depth={1} padding={4} fill={toast ? '#FFF3D2' : px.cream}><Text style={styles.hudSub}>{toast || `A: ${focus}`}</Text></PixelBox></View>
       ) : null}
       {ui.k === 'explore' && controls && (
         <View style={[styles.controls, { opacity: 0.88 }]} pointerEvents="box-none">
-          <DPad onMove={onMove} />
+          <DPad onMove={onMove} size={controlSize} />
           <ActionButton label="A" onPress={onAct} fill={accent} />
         </View>
       )}
@@ -509,13 +523,14 @@ export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }
       {ui.k === 'starter' && <StarterView accent={accent} onPick={(id, d) => { trackEvent('adventure-start'); commit((s) => chooseStarter(s, id, d)); synced.current = true; teleport(START_POS.map, START_POS.x, START_POS.y, 'down'); startScript(PROLOGUE); }} />}
       {ui.k === 'befriend' && <BefriendView st={ui.st} accent={accent} onChoose={onKit} onClose={() => { pendingSpawn.current = null; setUi({ k: 'explore' }); }} />}
       {ui.k === 'battle' && <BattleView ui={ui.ui} accent={accent} onAct={onBattleAct} onSwitchOpen={(o) => setUi({ k: 'battle', ctx: ui.ctx, cmd: ui.cmd, ui: { ...ui.ui, switching: o } })} onRun={() => endBattle(true)} onEnd={() => endBattle(false)} />}
-      {ui.k === 'menu' && <MenuView rpg={rpg} accent={accent} tab={ui.tab} onTab={(tab) => setUi({ k: 'menu', tab })} onToggle={(uid) => commit((s) => setParty(s, s.party.includes(uid) ? s.party.filter((x) => x !== uid) : [...s.party, uid]))} onClose={() => setUi({ k: 'explore' })} onDuel={(code) => { const foes = decodeDuel(code); if (!foes) return; setUi({ k: 'explore' }); beginBattle({ c: 'battle', name: 'Friend duel', foes, friendly: true, trainerId: `duel:${code}` }); }} />}
+      {ui.k === 'menu' && <MenuView rpg={rpg} accent={accent} tab={ui.tab} onTab={(tab) => setUi({ k: 'menu', tab })} onToggle={(uid) => commit((s) => setParty(s, s.party.includes(uid) ? s.party.filter((x) => x !== uid) : [...s.party, uid]))} onClose={() => setUi({ k: 'explore' })} onClaim={(id) => { const result = claimChallenge(sref.current, id); if (result) { commit(() => result.state); showToast(`Stamped: ${result.title}`); } }} onCraft={(id) => { const next = craftAtCamp(sref.current, id); if (next) commit(() => next); }} onDuel={(code) => { const foes = decodeDuel(code); if (!foes) return; setUi({ k: 'explore' }); beginBattle({ c: 'battle', name: 'Friend duel', foes, friendly: true, trainerId: `duel:${code}` }); }} />}
       {ui.k === 'map' && <MiniMap map={map} opened={opened} dots={dots} checklist={checklist(rpg)} accent={accent} onClose={() => setUi({ k: 'explore' })} />}
       {ui.k === 'end' && (
         <Scrim style={{ zIndex: 10 }}>
           <PixelBox padding={10}>
             <Text style={styles.finale}>THE END</Text>
             <Text style={styles.hudSub}>Greenwood is restored.</Text>
+            <Text style={styles.hudSub}>{rank.title} · {rank.stamps}/24 trail stamps</Text>
             <View style={styles.row}>{REGION_ORDER.map((id) => <PlantSprite key={id} species={speciesOf(REGIONS[id].guardian)} size={56} />)}</View>
             <Text style={styles.hudSub}>{rpg.saved.map((id) => speciesOf(id).common).join(' · ')}</Text>
             <View style={{ marginTop: 8 }}><Btn label="KEEP EXPLORING" onPress={() => setUi({ k: 'explore' })} fill={accent} /></View>
@@ -534,7 +549,7 @@ const styles = StyleSheet.create({
   hud: { position: 'absolute', top: 4, left: 4, right: 4, flexDirection: 'row', alignItems: 'flex-start' },
   hudTitle: { fontFamily: pixelFont, fontSize: 16, color: px.ink }, hudSub: { fontFamily: pixelFontRegular, fontSize: 14, letterSpacing: 0.3, color: px.ink },
   controls: { position: 'absolute', left: 6, right: 6, bottom: 6, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  dialogue: { position: 'absolute', left: 6, right: 6, bottom: 6, maxWidth: 680, marginHorizontal: 'auto' as unknown as number, width: '100%' },
+  dialogue: { position: 'absolute', left: 6, right: 6, bottom: 6, maxWidth: 680, alignSelf: 'center' },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,27,19,0.8)', justifyContent: 'center', padding: 6, zIndex: 10 },
   finale: { fontFamily: pixelFont, fontSize: 26, color: px.ink, textAlign: 'center', marginBottom: 4 }, row: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 8 },
   hidden: { position: 'absolute', width: 1, height: 1, opacity: 0 },

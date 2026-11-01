@@ -21,21 +21,22 @@ const ELDER = 'Elder Moss', PIP = 'Pip', JUN = 'Juniper';
 export const PROLOGUE: Cmd[] = [
   { c: 'warp', map: 'hall', x: 6, y: 8, dir: 'up' },
   { c: 'title', text: 'THE LAST SEED', sub: 'Seedhaven', chapter: 0 },
-  ...talk(ELDER, 'Come closer, young seed-keeper.', 'Beneath this hall lies the Seed Vault.', 'Every native seed Greenwood ever grew sleeps there.'),
-  ...talk(ELDER, 'It opens only with four Guardian Seeds.', 'The Blight scattered them across the land.'),
+  ...talk('Below the floor', 'Knock. Knock. Knock.'),
+  ...talk(ELDER, 'The Seed Vault below has been silent for thirty years. Until now.',
+    'Four Guardian Seeds open it. The Blight scattered them across Greenwood.'),
   { c: 'choice', who: ELDER, prompt: 'Do you understand?', options: [
-    { label: 'Yes. Where do I start?', then: talk(ELDER, 'Good. South, in the prairie.') },
-    { label: 'What exactly is Blight?', then: talk(ELDER, 'Invasive plants. They spread with no limit.', 'Many were planted because they looked nice.', 'They crowd out the natives. That is the Blight.') },
+    { label: 'Yes. Where do I start?', then: talk(ELDER, 'The prairie, south of town. We cannot leave that knocking in the dark.') },
+    { label: 'What exactly is Blight?', then: talk(ELDER, 'Plants that escaped our gardens and crowded out the natives. Start south.') },
   ] },
-  ...talk(ELDER, 'Befriend native plants. They will fight beside you.', 'Never harm them. Only the Blight is your enemy.'),
-  ...talk(ELDER, 'One more task. Fill my Herbarium.', 'Befriend 8 kinds of native plant and show me.'),
+  ...talk(ELDER, 'Befriend eight kinds of native plant. They will fight beside you.'),
   { c: 'quest', id: 'herbarium', is: 'active' },
   { c: 'warp', map: 'seedhaven', x: 12, y: 6, dir: 'down' },
-  ...talk(PIP, 'There you are! Elder Moss says you need friends of every kind.'),
+  ...talk(PIP, 'A knocking vault? Great. I was hoping for a completely normal morning.'),
   { c: 'ensureTypes' },
-  ...talk(PIP, 'Some paths need a plant to clear them.', 'ROOT breaks boulders. LEAF cuts vines. BLOOM wakes lily beds.'),
-  ...talk(PIP, 'The greenhouse heals your team. Dewey sells supplies.', 'South gate leads to the prairie. Good luck!'),
-  { c: 'give', item: 'seed', n: 2 }, { c: 'dew', n: 50 },
+  ...talk(PIP, 'ROOT breaks rocks. LEAF cuts vines. BLOOM wakes lily beds.',
+    'South gate: prairie. Greenhouse: healing. MAP: your next goal.'),
+  { c: 'if', cond: not('prologue_seeds'), then: [{ c: 'set', flag: 'prologue_seeds' }, { c: 'give', item: 'seed', n: 2 }] },
+  { c: 'if', cond: not('prologue_dew'), then: [{ c: 'set', flag: 'prologue_dew' }, { c: 'dew', n: 50 }] },
   { c: 'quest', id: 'vault', is: 'active' }, { c: 'set', flag: 'prologue_done' },
 ];
 
@@ -69,8 +70,14 @@ const EPILOGUE: Cmd[] = [
   { c: 'title', text: 'GREENWOOD RESTORED', sub: 'Epilogue' },
   ...talk(ELDER, 'The Blight Heart is gone. The seeds are sown.', 'Prairie, timbers, creek and town will grow back.'),
   ...talk(PIP, 'You did it!'),
+  { c: 'if', cond: f('bram_helps'), then: talk('Bram Gale', 'I planted my first milkweed today.', 'No sales pitch. I just want the butterflies to come back.') },
   ...talk(JUN, 'Race you to the prairie. Loser buys nectar.'),
   ...talk('Mayor Bright', 'I brought native seedlings for every yard in Brickfield.'),
+  { c: 'if', cond: f('bees_village'), then: talk('Marnie', 'The bees made it home before us. Show-offs.') },
+  { c: 'if', cond: f('bees_meadow'), then: talk('Marnie', 'The meadow is humming again. Listen from the south gate.') },
+  { c: 'if', cond: f('roof_planted'), then: talk('Tansy', 'Soup on the roof tonight. Even former mayors have to wash up.') },
+  { c: 'if', cond: f('letter_delivered'), then: talk('Neighbor Wren', 'Lark is coming home. I told her there is room now.') },
+  { c: 'if', cond: f('heart_saved'), then: talk('Pip', 'The little seed you carried out just sprouted.', 'It is making the tiniest knocking sound against its pot.') },
   ...talk(ELDER, 'You are a true seed-keeper, Rowan.', 'Greenwood is yours to wander. There is always more to learn.'),
   { c: 'dew', n: 500 }, { c: 'quest', id: 'vault', is: 'done' }, { c: 'finish' },
 ];
@@ -92,9 +99,9 @@ export const SCENES: Record<string, Scene[]> = {
   // ----- Seedhaven
   pip: [
     { when: not('prologue_done'), run: talk(PIP, 'Elder Moss is waiting for you.') },
-    { when: not('bram_intro'), run: talk(PIP, 'South gate: the prairie. Go!') },
+    { when: not('bram_intro'), run: talk(PIP, 'South gate: the prairie. Gold on MAP marks your next goal.', 'The greenhouse heals. Dewey sells supplies. Your progress saves as you go.') },
     { when: not('pump_off'), run: talk(PIP, 'Everbloom fenced the prairie.', 'Beat their crew and shut the barn valve.') },
-    { when: not('ch1_done'), run: talk(PIP, 'Clear 4 Blight, then face the Johnsongrass King.') },
+    { when: not('ch1_done'), run: talk(PIP, 'Clear 3 Blight, then face the Johnsongrass King.') },
     { when: not('ch2_done'), run: talk(PIP, 'North gate: the timbers.', 'Boulders need ROOT. Vines need LEAF.') },
     { when: not('ch3_done'), run: talk(PIP, 'East gate: Creek Bottom.', 'Lily beds need a BLOOM plant.') },
     { when: not('ch4_done'), run: talk(PIP, 'West gate: Brickfield.', 'Find who made all this Blight.') },
@@ -104,6 +111,17 @@ export const SCENES: Record<string, Scene[]> = {
   ],
   dewey: [{ run: [say('Dewey', 'Supplies for brave rangers!'), { c: 'shop', stock: [{ item: 'seed', price: 25 }, { item: 'nectar', price: 60 }] }] }],
   villager1: [
+    { when: { all: [f('letter_found'), not('letter_delivered')] }, run: [
+      ...talk('Neighbor Wren', 'A bottle? That is my sister\'s handwriting.', 'She left Brickfield when the nursery took our garden.'),
+      ...talk('The letter', 'Wren, I kept one seed. I think we can start again.', 'Tell the town what happened. Or just plant something. Love, Lark.'),
+      { c: 'choice', who: 'Neighbor Wren', prompt: 'What should we do with it?', options: [
+        { label: 'Let the town hear her story', then: [{ c: 'set', flag: 'letter_public' }, ...talk('Neighbor Wren', 'I will pin a copy on the library door.', 'If the Mayor reads it, perhaps she will remember us.')] },
+        { label: 'Keep it between family', then: [{ c: 'set', flag: 'letter_private' }, ...talk('Neighbor Wren', 'Then I will plant Lark\'s seed by our door.', 'Some things can stay small and still matter.')] },
+      ] },
+      { c: 'set', flag: 'letter_delivered' }, { c: 'give', item: 'nectar', n: 2 },
+      ...talk('Neighbor Wren', 'Nell will want to know it reached me.'),
+    ] },
+    { when: f('letter_delivered'), run: talk('Neighbor Wren', 'Lark wrote back. She is coming home for planting day.') },
     { when: not('ch1_done'), run: talk('Neighbor Wren', 'The prairie used to be so blue.') },
     { when: not('heart_down'), run: talk('Neighbor Wren', 'My garden is half Blight now.') },
     { run: talk('Neighbor Wren', 'Bluebonnets came back this spring!') },
@@ -143,11 +161,106 @@ export const SCENES: Record<string, Scene[]> = {
     { run: talk('Gardener Reed', 'My whole yard is alive again.') },
   ],
   kid: [
+    { when: f('echo_reward'), run: talk('Little Moss', 'I can hear the woods from here!', 'Grandpa says he has not heard that song since he was little.') },
     { when: not('confessed'), run: talk('Little Moss', 'My grandpa is the Elder.', 'He gets sad when he reads old papers.') },
     { run: talk('Little Moss', 'Grandpa smiles more now.') },
   ],
   greenhouse: [{ run: [{ c: 'heal' }, say('Greenhouse', 'Your plants rest.'), say('Greenhouse', 'All healed.')] }],
   sign_hub: [{ run: talk('Sign', 'Seedhaven. Home of the seed-keepers.') }],
+
+  // ----- Optional stories: rewards for exploring away from the main trail
+  marnie: [
+    { when: { quest: 'bee_rescue', is: 'done' }, run: talk('Marnie', 'Hear that? That is the sound of a thousand tiny second chances.') },
+    { when: f('bee_cache_found'), run: [
+      ...talk('Marnie', 'You found the nesting box! They are still inside.', 'All that honey, and not one bee thought to pack a suitcase.'),
+      { c: 'set', flag: 'bee_rescued' }, { c: 'quest', id: 'bee_rescue', is: 'done' },
+      { c: 'choice', who: 'Marnie', prompt: 'Where should we give them a fresh start?', options: [
+        { label: 'The wildflower meadow', then: [{ c: 'set', flag: 'bees_meadow' }, { c: 'join', speciesId: 'beebalm', level: 8 }, ...talk('Marnie', 'Bee Balm came to meet its new neighbours.', 'A little unruly. A very good friend.')] },
+        { label: 'The village garden', then: [{ c: 'set', flag: 'bees_village' }, { c: 'give', item: 'nectar', n: 3 }, { c: 'give', item: 'seed', n: 2 }, ...talk('Marnie', 'Then we plant a path of flowers all the way home.', 'Here. The bees insist you take travel snacks.')] },
+      ] },
+    ] },
+    { when: { quest: 'bee_rescue', is: 'active' }, run: talk('Marnie', 'A honey-coloured box, off the main trail.', 'Someone wrote FRAGILE on it. The bees wrote BUZZ.') },
+    { run: [
+      ...talk('Marnie', 'Everbloom moved my nesting box. They called the bees clutter.', 'I call them coworkers. Help me get them home?'),
+      { c: 'choice', who: 'Marnie', prompt: 'Search for the lost colony?', options: [
+        { label: 'I am in', then: [{ c: 'quest', id: 'bee_rescue', is: 'active' }, ...talk('Marnie', 'Look for the golden chest off the prairie trail.', 'No need to fight them. Bees are very poor at paperwork.')] },
+        { label: 'I will come back', then: talk('Marnie', 'I will keep listening for them.') },
+      ] },
+    ] },
+  ],
+  bee_cache: [
+    { when: f('bee_cache_found'), run: talk('Nesting box', 'Only a little wax and a note: THANK YOU, PROBABLY.') },
+    { run: [
+      ...talk('Nesting box', 'A low hum. The bees are alive inside their travel box.', 'The lid reads: MARNIE. PLEASE DO NOT SHAKE.'),
+      { c: 'set', flag: 'bee_cache_found' }, { c: 'quest', id: 'bee_rescue', is: 'active' }, { c: 'open' },
+      ...talk(PIP, 'Bring this to Marnie. Slowly. Very slowly.'),
+    ] },
+  ],
+  ori: [
+    { when: f('echo_reward'), run: talk('Ori', 'My map has a new symbol now: a place worth getting lost in.') },
+    { when: f('echo_solved'), run: [
+      ...talk('Ori', 'You brought the forest song back!', 'I drew every path and missed the thing holding them together.'),
+      { c: 'set', flag: 'echo_reward' }, { c: 'quest', id: 'forest_echo', is: 'done' },
+      { c: 'join', speciesId: 'frostweed', level: 13 }, { c: 'dew', n: 100 },
+      ...talk('Ori', 'Frostweed followed the sound. Take it with you.', 'Its winter ice ribbons look like letters nobody has learned to read.'),
+    ] },
+    { when: { quest: 'forest_echo', is: 'active' }, run: talk('Ori', 'Roots below. Leaves above. Flowers open to the sky.', 'Ring the marked stones in that order. Wrong notes reset the song.') },
+    { run: [
+      ...talk('Ori', 'I map places nobody remembers. These stones remember me.', 'They used to sing when a keeper walked through.'),
+      { c: 'quest', id: 'forest_echo', is: 'active' },
+      ...talk('Ori', 'There are three: root, leaf, flower.', 'Read the forest from the ground to the sky. Then come tell me.'),
+    ] },
+  ],
+  echo_root: echoStone('root'),
+  echo_leaf: echoStone('leaf'),
+  echo_bloom: echoStone('bloom'),
+  nell: [
+    { when: { quest: 'river_letter', is: 'done' }, run: talk('Nell', 'I used to think a river only carried things away.', 'Turns out it brings them home, too.') },
+    { when: f('letter_delivered'), run: [
+      ...talk('Nell', 'Wren got it? Good. Good.', 'That bottle spent three winters under my broken dock.'),
+      { c: 'quest', id: 'river_letter', is: 'done' }, { c: 'join', speciesId: 'starhibiscus', level: 17 },
+      ...talk('Nell', 'This hibiscus grew through the planks while I waited.', 'Stubborn friend. You two will get along.'),
+    ] },
+    { when: f('letter_found'), run: talk('Nell', 'Neighbor Wren lives in Seedhaven. Look near the crossroads.', 'Tell me when the letter is safely home.') },
+    { when: { quest: 'river_letter', is: 'active' }, run: talk('Nell', 'A bottle off the creek trail. Look for the little marker.', 'It is addressed to Wren. Perhaps the river remembers the way.') },
+    { run: [
+      ...talk('Nell', 'I found a letter in a bottle. Then a flood moved the whole bank.', 'Help an old ferryman finish one last delivery?'),
+      { c: 'quest', id: 'river_letter', is: 'active' },
+      ...talk('Nell', 'Find the marked bottle. Take it to Wren in Seedhaven.', 'Come back with good news. I could use some.'),
+    ] },
+  ],
+  bottle_letter: [
+    { when: f('letter_found'), run: talk('Bottle', 'An empty bottle. You tuck it away for recycling.') },
+    { run: [
+      ...talk('Bottle', 'Inside: a dry letter tied with red thread.', 'TO WREN, SEEDHAVEN. From Lark. Please find her.'),
+      { c: 'set', flag: 'letter_found' }, { c: 'quest', id: 'river_letter', is: 'active' },
+      ...talk(PIP, 'Wren is our neighbour. Let us take the long way home.'),
+    ] },
+  ],
+  tansy: [
+    { when: { quest: 'rooftop', is: 'done' }, run: talk('Tansy', 'The rooftop cafe is open. The bees keep leaving without paying.', 'Best customers I have ever had.') },
+    { when: f('roof_planted'), run: [
+      ...talk('Tansy', 'Something alive above all that brick. You really did it.', 'I saved one more pot from the old garden.'),
+      { c: 'quest', id: 'rooftop', is: 'done' }, { c: 'join', speciesId: 'winecup', level: 20 },
+      { c: 'heal' }, ...talk('Tansy', 'Winecup is yours. Dinner is on me. Your team is rested.'),
+    ] },
+    { when: { quest: 'rooftop', is: 'active' }, run: talk('Tansy', 'Two seed packs. The planter beside me.', 'We will turn a very expensive empty roof into a free garden.') },
+    { run: [
+      ...talk('Tansy', 'I cooked for Everbloom. Their office had plastic flowers.', 'I quit. Now I want a cafe where something real grows.'),
+      { c: 'quest', id: 'rooftop', is: 'active' },
+      ...talk('Tansy', 'Plant two seed packs in the planter beside me.', 'I cannot pay much. But I make excellent soup.'),
+    ] },
+  ],
+  roof_garden: [
+    { when: f('roof_planted'), run: talk('Rooftop garden', 'Tiny leaves catch the light. For once, the city smells like rain.') },
+    { when: { item: 'seed', n: 2 }, run: [
+      { c: 'choice', who: 'Rooftop planter', prompt: 'Plant two seed packs for Tansy?', options: [
+        { label: 'Let it grow', then: [{ c: 'take', item: 'seed', n: 2 }, { c: 'set', flag: 'roof_planted' }, ...talk('Rooftop garden', 'You pat down the soil. A green shoot opens.', 'Tansy is laughing. Or crying. Possibly both.')] },
+        { label: 'Keep my seeds for now', then: talk('Rooftop planter', 'The soil can wait. It has had plenty of practice.') },
+      ] },
+    ] },
+    { run: talk('Rooftop planter', 'Empty soil. Two seed packs could change that.') },
+  ],
 
   // ----- Chapter 1 additions: rival at the gate, Everbloom crew, the barn
   bram_gate: [{ run: [
@@ -210,6 +323,10 @@ export const SCENES: Record<string, Scene[]> = {
     { when: f('tr:barn-foreman'), run: [
       ...talk('Valve', 'You turn the rusty wheel. Clank. Clank. CLANK.', 'Outside, the sprinklers sputter and stop.'),
       { c: 'set', flag: 'pump_off' }, { c: 'quest', id: 'checkpoint', is: 'done' },
+      { c: 'choice', who: 'Pip', prompt: 'The clean water tank is still full. Where should it go?', options: [
+        { label: 'Water the seedling beds', then: [{ c: 'set', flag: 'seedlings_watered' }, { c: 'give', item: 'seed', n: 3 }, ...talk(PIP, 'The first green shoots are standing again.', 'They left three seed packs for your journey.')] },
+        { label: 'Refill our field supplies', then: [{ c: 'set', flag: 'water_supplies' }, { c: 'give', item: 'nectar', n: 2 }, { c: 'heal' }, ...talk(PIP, 'Two nectar flasks, and your team is rested.', 'You are ready for the climb.')] },
+      ] },
       ...talk(PIP, '(over the radio) The Johnsongrass is wilting!', 'The Blight Lord is weak now. Go get it!'),
     ] },
     { run: talk('Valve', 'A huge valve marked EVERBLOOM FEED.', 'Foreman Thorn is guarding it.') },
@@ -391,6 +508,7 @@ export const SCENES: Record<string, Scene[]> = {
   nursery_enter: [{ run: [
     { c: 'title', text: 'EVERBLOOM NURSERY', sub: 'Chapter 4', chapter: 4 },
     ...talk('Mayor Bright', 'Welcome to Everbloom! Evergreen, fast, no upkeep!'),
+    { c: 'if', cond: f('letter_public'), then: talk('Mayor Bright', 'I read Lark\'s letter. The one on the library door.', 'She used to bring flowers to our office. I forgot that.') },
     { c: 'choice', who: 'You', prompt: 'How do you answer?', options: [
       { label: 'Your plants are choking Greenwood.', then: talk('Mayor Bright', 'Choking? They are our bestsellers!', 'Tallow, privet, bermuda... they thrive anywhere.') },
       { label: 'Can we talk about the Blight?', then: talk('Mayor Bright', 'Blight? We only sell healthy plants.', 'They spread all by themselves. That is the selling point!') },
@@ -398,10 +516,25 @@ export const SCENES: Record<string, Scene[]> = {
     ...talk(JUN, 'That IS the problem, Mayor.'),
     ...PRIME_FIGHT,
   ] }],
-  mayor: [{ run: PRIME_FIGHT }],
+  mayor: [
+    { when: f('nursery_done'), run: talk('Mayor Bright', 'The nursery doors stay open now. Plants need neighbours.', 'So do I, it turns out.') },
+    { run: PRIME_FIGHT },
+  ],
   mayor2: [{ run: talk('Mayor Bright', 'Everbloom now sells natives only.', 'Sales are better than ever.') }],
   juniper_nursery: [{ run: talk(JUN, 'Take the seeds to Elder Moss.') }],
   juniper_vault: [{ run: talk(JUN, 'Stay behind me near the roots.', 'Lilies, boulders, vines. You know the drill.') }],
+  bram_vault: [
+    { when: f('bram_helps'), run: talk('Bram Gale', 'I will hold the roots here. You reach the Heart.', 'We can fix what our families started.') },
+    { run: [
+      ...talk('Bram Gale', 'I followed the old delivery tunnel.', 'My aunt sold the Blight. Your Elder hid it.', 'Neither of us has to carry on their mistake.'),
+      { c: 'choice', who: 'Bram Gale', prompt: 'Let me help. What do you need?', options: [
+        { label: 'Help my team recover', then: [{ c: 'heal' }, ...talk('Bram Gale', 'Every plant, good as new.')] },
+        { label: 'Supplies for the final fight', then: [{ c: 'give', item: 'nectar', n: 3 }, ...talk('Bram Gale', 'Saved these from my last Everbloom paycheck.')] },
+      ] },
+      { c: 'set', flag: 'bram_helps' },
+      ...talk('Bram Gale', 'The Heart uses ROOT, LEAF, and BLOOM. Bring all three.', 'I will keep this tunnel open. Come back if you need a way out.'),
+    ] },
+  ],
   'town-boss': [{ run: talk('Blight', '...') }],
 
   // ----- Chapter 5: the Seed Vault
@@ -426,10 +559,16 @@ export const SCENES: Record<string, Scene[]> = {
   heart: [
     { when: f('heart_down'), run: talk('Greenwood', 'Quiet. Growing.') },
     { run: [
-      ...talk('The Blight Heart', 'Everbloom. Evergreen. Forever.'),
-      ...talk(JUN, 'Together, Rowan!'),
+      ...talk('The Blight Heart', 'Everbloom. Evergreen. Forever.', 'They promised me daylight. Then they locked the door.'),
+      ...talk('Below the floor', 'Knock. Knock. Knock.'),
+      ...talk(JUN, 'That was you. All this time.'),
+      { c: 'choice', who: 'You', prompt: 'A tiny seed glows inside the roots.', options: [
+        { label: 'We will get you out', then: [{ c: 'clear', flag: 'heart_stopped' }, { c: 'set', flag: 'heart_saved' }, ...talk('The Blight Heart', 'Room? For me?', 'The roots tighten. It does not know how to let go.')] },
+        { label: 'The spreading stops here', then: [{ c: 'clear', flag: 'heart_saved' }, { c: 'set', flag: 'heart_stopped' }, ...talk(JUN, 'Then we stop the roots. Together.', 'No more gardens lost to this one.')] },
+      ] },
+      { c: 'if', cond: f('bram_helps'), then: talk('Bram Gale', '(over the radio) Roots are pulling back. This is your opening!') },
       { c: 'battle', name: 'The Blight Heart', boss: true, region: 'town', foes: [{ speciesId: 'tallow', level: 28 }, { speciesId: 'privet', level: 26 }, { speciesId: 'johnsongrass', level: 26 }],
-        win: [{ c: 'set', flag: 'heart_down' }, ...talk(JUN, 'It is... fading.'), ...EPILOGUE], lose: [] },
+        win: [{ c: 'set', flag: 'heart_down' }, ...talk(JUN, 'It is... fading.'), { c: 'if', cond: f('heart_saved'), then: [...talk('The last seed', 'The roots fall away. One small seed rests in your palm.'), { c: 'join', speciesId: 'redbud', level: 28 }], else: talk(JUN, 'The roots loosen. The sleeping seeds can finally breathe.') }, ...EPILOGUE], lose: [] },
     ] },
   ],
 };
@@ -443,5 +582,22 @@ function pedestal(n: string, item: string, label: string): Scene[] {
       { c: 'if', cond: all, then: [{ c: 'set', flag: 'altar_ready' }, ...talk('Vault', 'All four seeds glow. The inner door hums.')] },
     ] },
     { run: talk('Pedestal', `Waiting for the ${label} seed.`) },
+  ];
+}
+
+/** A repeatable, non-punishing order puzzle; only Ori pays its one-time reward. */
+function echoStone(kind: 'root' | 'leaf' | 'bloom'): Scene[] {
+  const reset: Cmd[] = [
+    { c: 'clear', flag: 'echo_root_set' }, { c: 'clear', flag: 'echo_leaf_set' },
+    ...talk('Echo stone', 'A flat note. Then silence.', 'The song begins below the ground. Try again.'),
+  ];
+  const sound: Cmd[] = kind === 'root'
+    ? [{ c: 'set', flag: 'echo_root_set' }, { c: 'clear', flag: 'echo_leaf_set' }, ...talk('Root stone', 'A low hum travels beneath your feet.', 'Roots hold the first note. Leaves carry it upward.')]
+    : kind === 'leaf'
+      ? [{ c: 'if', cond: { all: [f('echo_root_set'), not('echo_leaf_set')] }, then: [{ c: 'set', flag: 'echo_leaf_set' }, ...talk('Leaf stone', 'A clear note shakes the canopy.', 'The last note waits where flowers open.')], else: reset }]
+      : [{ c: 'if', cond: { all: [f('echo_root_set'), f('echo_leaf_set')] }, then: [{ c: 'set', flag: 'echo_solved' }, { c: 'title', text: 'THE FOREST REMEMBERS', sub: 'Roots. Leaves. Flowers.' }, ...talk('Echo stones', 'Three notes become a song. The whole grove answers.', 'Ori should hear about this.')], else: reset }];
+  return [
+    { when: f('echo_solved'), run: talk('Echo stone', 'The forest answers your touch. A song without an ending.') },
+    { run: [{ c: 'quest', id: 'forest_echo', is: 'active' }, ...sound] },
   ];
 }

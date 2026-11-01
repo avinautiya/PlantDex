@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import { PixelBox } from '../../components/PixelBox';
 import { pixelFont, px } from '../../design/pixel';
@@ -10,19 +10,28 @@ const ROT: Record<Dir, number> = { right: 0, down: 90, left: 180, up: 270 };
 const Arrow = ({ d }: { d: Dir }) => <Svg width={18} height={18} viewBox="-9 -9 18 18" style={{ transform: [{ rotate: `${ROT[d]}deg` }] }}><Polygon points="8,0 -6,-7 -6,7" fill={px.ink} /></Svg>;
 
 /** Hold a direction to keep walking. */
-export function DPad({ onMove, disabled }: { onMove: (d: Dir) => void; disabled?: boolean }) {
+export function DPad({ onMove, disabled, size = 48 }: { onMove: (d: Dir) => void; disabled?: boolean; size?: number }) {
+  const latestMove = useRef(onMove);
+  useEffect(() => { latestMove.current = onMove; }, [onMove]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const began = useRef(false);
   const stop = () => { if (timer.current) { clearInterval(timer.current); timer.current = null; } };
   useEffect(() => stop, []);
-  const start = (d: Dir) => { stop(); onMove(d); timer.current = setInterval(() => onMove(d), 150); };
+  useEffect(() => { if (disabled) stop(); }, [disabled]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', stop);
+    if (Platform.OS === 'web') window.addEventListener('blur', stop);
+    return () => { subscription.remove(); if (Platform.OS === 'web') window.removeEventListener('blur', stop); };
+  }, []);
+  const start = (d: Dir) => { stop(); began.current = false; timer.current = setInterval(() => { began.current = true; latestMove.current(d); }, 150); };
   const key = (d: Dir, style: object) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Move ${d}`} disabled={disabled} onPressIn={() => start(d)} onPressOut={stop} style={[styles.key, style]}>
-      <PixelBox t={2} depth={1} padding={0} fill={px.cream}><View style={styles.keyInner}><Arrow d={d} /></View></PixelBox>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Move ${d}`} disabled={disabled} onPressIn={() => start(d)} onPressOut={stop} onPress={() => { if (!began.current) latestMove.current(d); began.current = false; }} style={[styles.key, { width: size, height: size }, style]}>
+      <PixelBox t={2} depth={1} padding={0} fill={px.cream}><View style={[styles.keyInner, { width: size - 8, height: size - 8 }]}><Arrow d={d} /></View></PixelBox>
     </Pressable>
   );
   return (
-    <View style={styles.pad}>
-      {key('up', { left: K, top: 0 })}{key('left', { left: 0, top: K })}{key('right', { left: K * 2, top: K })}{key('down', { left: K, top: K * 2 })}
+    <View style={{ width: size * 3, height: size * 3 }}>
+      {key('up', { left: size, top: 0 })}{key('left', { left: 0, top: size })}{key('right', { left: size * 2, top: size })}{key('down', { left: size, top: size * 2 })}
     </View>
   );
 }
@@ -55,9 +64,8 @@ export function useKeyboard(handlers: { move: (d: Dir) => void; act: () => void;
   }, []);
 }
 
-const K = 56;
 const styles = StyleSheet.create({
-  pad: { width: K * 3, height: K * 3 }, key: { position: 'absolute', width: K, height: K },
-  keyInner: { width: K - 8, height: K - 8, alignItems: 'center', justifyContent: 'center' },
+  key: { position: 'absolute' },
+  keyInner: { alignItems: 'center', justifyContent: 'center' },
   action: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center' }, actionText: { fontFamily: pixelFont, fontSize: 24, color: '#FFFFFF' },
 });

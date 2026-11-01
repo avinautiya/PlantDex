@@ -35,7 +35,7 @@ const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'o
 export function sanitizeField(raw: unknown, known: ReadonlySet<string>): FieldSave | null {
   if (!obj(raw) || raw.v !== 1) return null;
   const sightings = (Array.isArray(raw.sightings) ? raw.sightings : []).filter((x): x is Sighting =>
-    obj(x) && str(x.id) && str(x.speciesId) && known.has(x.speciesId) && str(x.cellId) && num(x.at) && num(x.points) && x.points >= 0 && x.points <= 500);
+    obj(x) && str(x.id) && !x.id.startsWith('seed-') && str(x.speciesId) && known.has(x.speciesId) && str(x.cellId) && num(x.at) && num(x.points) && x.points >= 0 && x.points <= 500);
   const bonuses = (Array.isArray(raw.bonuses) ? raw.bonuses : []).filter((x): x is Bonus => obj(x) && num(x.at) && num(x.points) && x.points >= 0 && x.points <= 1000 && str(x.label));
   const claimed = (Array.isArray(raw.claimed) ? raw.claimed : []).filter(str);
   const territory: Territory = {};

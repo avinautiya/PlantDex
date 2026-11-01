@@ -4,6 +4,7 @@ import { between, pick, rng, seedOf, type Rng } from './rng';
 import type { Cond, Cmd } from './script';
 import { SCENES } from './story';
 import type { Dir, RegionId, Type } from './types';
+import { TRAIL_LANDMARKS, TRAIL_TRIALS } from './trailContent';
 
 /**
  * Tiles
@@ -201,6 +202,7 @@ function vault(): GameMap {
   m.spawn = { x: 10, y: 26 };
   m.entities = [
     npc('juniper_vault', 'Juniper', 'tabby', 12, 25, { all: [{ flag: 'vault_open' }, { not: 'heart_down' }] }),
+    npc('bram_vault', 'Bram Gale', 'shiba', 8, 24, { all: [{ flag: 'rival_turned' }, { not: 'heart_down' }] }),
     { id: 'heart', kind: 'boss', name: 'The Blight Heart', avatar: 'tabby', x: 10, y: 2, sprite: 'tallow', scenes: scenes('heart'), visible: { not: 'heart_down' } },
   ];
   m.exits = [{ x: 10, y: 27, to: 'hall', tx: 6, ty: 1, dir: 'down' }];
@@ -470,7 +472,121 @@ function placePickups(m: GameMap, id: RegionId): void {
   if (note) m.pickups.push({ id: `note${NOTE_OF[id]}`, x: note[0], y: note[1], kind: 'lore', note: NOTE_OF[id] });
 }
 
-const builtAll = Object.fromEntries(REGION_ORDER.map((rid) => { const b = region(REGIONS[rid]); decorate(b, rid); placePickups(b.map, rid); return [rid, b]; })) as Record<RegionId, Built>;
+/**
+ * Small authored clearings make detours worthwhile. They never replace a story
+ * door, gate, ledge, trainer, trigger or obstacle on the main route.
+ */
+function discoveryTrails(b: Built, id: RegionId): void {
+  const { map: m, pathX } = b;
+  const g: G = m.tiles.map((r) => r.split(''));
+  const occupied = new Set([
+    ...m.entities, ...m.interact, ...m.exits, ...m.triggers,
+  ].map((q) => `${q.x},${q.y}`));
+  const reserved = new Set<string>();
+  const precious = new Set(['T', 'H', 'U', 'X', 'W', 'C', 'd', 'E', 'P', 'S', 'v', 'b', 'w', 'J', '~']);
+
+  const pocket = (preferred: number, radius: number): { x: number; y: number; side: number } | null => {
+    const offsets = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5];
+    for (const dy of offsets) {
+      const y = preferred + dy;
+      if (y < 7 || y > m.h - 5) continue;
+      const px = pathX[y];
+      for (const side of px >= m.w / 2 ? [-1, 1] : [1, -1]) {
+        const x = px + (side < 0 ? -radius - 3 : radius + 4);
+        if (x - radius < 1 || x + radius >= m.w - 1) continue;
+        const cells: [number, number][] = [];
+        for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - radius; xx <= x + radius; xx++) cells.push([xx, yy]);
+        for (let xx = Math.min(x, px); xx <= Math.max(x, px + 1); xx++) cells.push([xx, y]);
+        if (cells.some(([xx, yy]) => occupied.has(`${xx},${yy}`) || reserved.has(`${xx},${yy}`) || precious.has(g[yy][xx]))) continue;
+        for (const [xx, yy] of cells) { g[yy][xx] = '.'; reserved.add(`${xx},${yy}`); }
+        for (let xx = Math.min(x, px); xx <= Math.max(x, px + 1); xx++) g[y][xx] = '=';
+        return { x, y, side };
+      }
+    }
+    return null;
+  };
+  const prop = (x: number, y: number, tile: string, list: Scene[]) => {
+    g[y][x] = tile; m.interact.push({ x, y, scenes: list }); occupied.add(`${x},${y}`);
+  };
+  const sign = (x: number, y: number, title: string, text: string) => prop(x, y, 'S', [{ run: [{ c: 'say', who: title, text }] }]);
+  const trailSign = (p: { x: number; y: number; side: number }, title: string, text: string) => {
+    const y = p.y + 1, x = pathX[y] + (p.side < 0 ? -1 : 2);
+    if (!occupied.has(`${x},${y}`) && !precious.has(g[y][x])) sign(x, y, title, text);
+  };
+
+  const lm = TRAIL_LANDMARKS[id];
+  const clearing = pocket(lm.y, 2);
+  if (clearing) {
+    const { x, y } = clearing;
+    for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) g[yy][xx] = lm.floor;
+    g[y][x] = '=';
+    m.entities.push(npc(lm.npc, lm.person, lm.avatar, x - 1, y));
+    occupied.add(`${x - 1},${y}`);
+    for (const p of lm.props) prop(x + p.dx, y + p.dy, p.tile, scenes(p.scene));
+    sign(x + 2, y + 2, lm.name, `A quiet trail leads here. Talk to ${lm.person} and inspect the nearby objects.`);
+    g[y - 2][x - 2] = id === 'town' ? 'N' : id === 'creek' ? 'O' : 'F';
+    g[y + 2][x - 2] = id === 'timbers' ? 'R' : 'F';
+    trailSign(clearing, lm.name, `Side trail ${clearing.side < 0 ? 'west' : 'east'}: ${lm.name}. Someone needs a hand.`);
+  }
+
+  const camp = pocket(16, 1);
+  if (camp) {
+    const { x, y } = camp;
+    prop(x, y - 1, 'Z', [{ run: [
+      { c: 'say', who: 'Trail camp', text: 'A warm fire. Your companions settle in beside you.' },
+      { c: 'heal' },
+      { c: 'say', who: 'Trail camp', text: 'Everyone is rested. Take a breath, then choose your next trail.' },
+    ] }]);
+    sign(x + 1, y + 1, 'Ranger camp', 'Rest at the fire to heal. Nearby side paths hide caches and friendly trials.');
+    trailSign(camp, 'Rest stop', `A ranger camp lies ${camp.side < 0 ? 'west' : 'east'}. Rest at the fire to heal your companions.`);
+  }
+
+  const trial = pocket(10, 1);
+  if (trial) {
+    const { x, y } = trial, spec = TRAIL_TRIALS[id], flag = `trail_trial:${id}`;
+    const level = REGIONS[id].levels[1] + 1;
+    g[y - 1][x - 1] = 'F'; g[y - 1][x + 1] = 'F';
+    m.entities.push({ id: `trail-trial-${id}`, kind: 'npc', name: spec.name, avatar: 'rabbit', x, y: y - 1, scenes: [
+      { when: { flag }, run: [{ c: 'say', who: spec.name, text: 'You earned this trail badge. Keep growing, seed-keeper.' }] },
+      { run: [
+        { c: 'say', who: spec.name, text: spec.tip },
+        { c: 'choice', prompt: 'Try the friendly trail challenge?', options: [
+          { label: 'Let us try', then: [
+            { c: 'heal' },
+            { c: 'battle', name: spec.name, friendly: true, trainerId: `trail:${id}`, foes: spec.species.map((speciesId) => ({ speciesId, level })), win: [
+              { c: 'set', flag }, { c: 'dew', n: 90 + REGION_ORDER.indexOf(id) * 40 }, { c: 'give', item: 'nectar' },
+              { c: 'say', who: spec.name, text: 'That was teamwork. Your trail badge is earned.' },
+            ], lose: [{ c: 'say', who: spec.name, text: 'No harm done. Change your lead plant and try again.' }] },
+            { c: 'heal' },
+          ] },
+          { label: 'Another time', then: [{ c: 'say', who: spec.name, text: 'I will be here. Your team will be healed before the match.' }] },
+        ] },
+      ] },
+    ] });
+    occupied.add(`${x},${y - 1}`);
+    sign(x + 1, y + 1, 'Optional trial', 'A friendly match with a healed team. Win for dew, nectar and a trail badge.');
+    trailSign(trial, 'Trail challenge', `A friendly trial lies ${trial.side < 0 ? 'west' : 'east'}. Your team is healed first. No need to rush.`);
+  }
+
+  // Short crumbs near the route encourage exploring between the larger scenes.
+  for (const [i, preferred] of [35, 22, 7].entries()) {
+    const cache = pocket(preferred, 1);
+    if (!cache) continue;
+    const { x, y } = cache, flag = `trail_cache:${id}:${i}`;
+    prop(x, y - 1, 'C', [
+      { when: { flag }, run: [{ c: 'say', who: 'Ranger cache', text: 'Only a thank-you note remains. Leave the box for the next ranger.' }] },
+      { run: [
+        { c: 'say', who: 'Ranger cache', text: ['Found it! A hand-painted leaf marks a supply box.', 'A field pack tucked between the roots. Someone planned ahead.', 'The trail ends at a little box wrapped in a faded ranger scarf.'][i] },
+        { c: 'set', flag }, { c: 'open' },
+        { c: 'give', item: i === 2 ? 'nectar' : 'seed', n: i === 1 ? 2 : 1 },
+      ] },
+    ]);
+    g[y + 1][x] = 'F';
+  }
+  m.tiles = rows(g);
+}
+
+const builtAll = Object.fromEntries(REGION_ORDER.map((rid) => { const b = region(REGIONS[rid]); decorate(b, rid); discoveryTrails(b, rid); placePickups(b.map, rid); return [rid, b]; })) as Record<RegionId, Built>;
 const builtRegions = Object.fromEntries(REGION_ORDER.map((rid) => [rid, builtAll[rid].map])) as Record<RegionId, GameMap>;
 
 export const MAPS: Record<string, GameMap> = { barn: barn(), seedhaven: hub(), hall: hall(), library: library(), hollow: hollow(), nursery: nursery(), vault: vault(), ...builtRegions };

@@ -186,9 +186,9 @@ export function WorldView({ map, x, y, dir, moving, snapKey, avatarId, opened, r
   const cam = useAnimatedStyle(() => {
     const sw = mw * scale, sh = mh * scale;
     const cx = sw <= size.w ? (size.w - sw) / 2 : Math.min(0, Math.max(size.w - sw, size.w / 2 - (px.value + TILE / 2) * scale));
-    const free = size.h - insets.top - insets.bottom;
+    const free = Math.max(TILE, size.h - insets.top - insets.bottom);
     // small rooms sit centred between the HUD and the controls; big maps follow the player
-    const cy = sh <= free ? insets.top + (free - sh) / 2 : Math.min(insets.top, Math.max(size.h - sh - insets.bottom, size.h / 2 - (py.value + TILE / 2) * scale));
+    const cy = sh <= free ? insets.top + (free - sh) / 2 : Math.min(insets.top, Math.max(size.h - sh - insets.bottom, insets.top + free / 2 - (py.value + TILE / 2) * scale));
     return { transform: [{ translateX: cx }, { translateY: cy }, { scale }] };
   });
   const me = useAnimatedStyle(() => ({ transform: [{ translateX: px.value }, { translateY: py.value }] }));

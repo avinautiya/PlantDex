@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { StoryJournal, TrailBook } from './TrailBook';
+import type { CampRecipe } from './fieldbook';
 import { decodeDuel, encodeDuel } from './duel';
 import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
@@ -29,7 +31,7 @@ export function Scrim({ children, style }: { children: React.ReactNode; style?: 
 }
 export function Btn({ label, onPress, fill, color = '#FFFFFF', flex, disabled, tight }: { label: string; onPress: () => void; fill: string; color?: string; flex?: boolean; disabled?: boolean; /** Narrow tab: less padding, one line. */ tight?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={disabled ? undefined : onPress} style={[flex && { flex: 1 }, disabled && { opacity: 0.4 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={[flex && { flex: 1 }, { minHeight: tight ? 36 : 44, justifyContent: 'center' }, disabled && { opacity: 0.4 }]}>
       <PixelBox t={2} depth={disabled ? 0 : 1} padding={tight ? 4 : 6} fill={fill}><Text numberOfLines={1} style={[s.btn, { color }, tight && s.btnTight]}>{label}</Text></PixelBox>
     </Pressable>
   );
@@ -42,7 +44,7 @@ export function DialogueBox({ name, line, onNext, last }: { name: string; line: 
       <PixelBox padding={8} fill={name ? px.cream : '#F2D58A'}>
         {name ? <Text style={s.eyebrow}>{name.toUpperCase()}</Text> : null}
         <Text style={s.line}>{line}</Text>
-        <Text style={s.more}>{last ? 'OK' : 'NEXT'} ▶</Text>
+        <Text style={s.more}>{last ? 'OK' : 'NEXT'}</Text>
       </PixelBox>
     </Pressable>
   );
@@ -259,8 +261,9 @@ export function BattleView({ ui, accent, onAct, onSwitchOpen, onRun, onEnd }: { 
   );
 }
 
-type MenuTab = 'TEAM' | 'HERBARIUM' | 'QUESTS' | 'BAG' | 'DUEL';
-export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose, onDuel }: { rpg: RpgState; accent: string; tab: MenuTab; onTab: (t: MenuTab) => void; onToggle: (uid: string) => void; onClose: () => void; onDuel: (code: string) => void }) {
+export type MenuTab = 'TEAM' | 'HERBARIUM' | 'QUESTS' | 'BAG' | 'DUEL' | 'TRAILS' | 'JOURNAL';
+export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose, onDuel, onClaim, onCraft }: { rpg: RpgState; accent: string; tab: MenuTab; onTab: (t: MenuTab) => void; onToggle: (uid: string) => void; onClose: () => void; onDuel: (code: string) => void; onClaim: (id: string) => void; onCraft: (id: CampRecipe['id']) => void }) {
+  const { height } = useWindowDimensions();
   const [code, setCode] = useState('');
   const bad = code.trim().length > 0 && !decodeDuel(code);
   const active = Object.keys(QUESTS).filter((id) => rpg.quests[id] === 'active');
@@ -271,8 +274,10 @@ export function MenuView({ rpg, accent, tab, onTab, onToggle, onClose, onDuel }:
   return (
     <Scrim>
       <PixelBox padding={8}>
-        <View style={[s.row, { gap: 4 }]}>{(['TEAM', 'HERBARIUM', 'QUESTS', 'BAG', 'DUEL'] as MenuTab[]).map((t) => <Btn key={t} flex tight label={t === 'HERBARIUM' ? 'PLANTS' : t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} />)}</View>
-        <ScrollView style={{ maxHeight: 360, marginTop: 6 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{(['TEAM', 'HERBARIUM', 'TRAILS', 'QUESTS', 'JOURNAL', 'BAG', 'DUEL'] as MenuTab[]).map((t) => <View key={t} style={{ width: '24%' }}><Btn tight label={t === 'HERBARIUM' ? 'PLANTS' : t} onPress={() => onTab(t)} fill={t === tab ? accent : px.creamDeep} color={t === tab ? '#FFFFFF' : px.ink} /></View>)}</View>
+        <ScrollView style={{ maxHeight: Math.min(420, Math.max(100, height - 370)), marginTop: 6 }} showsVerticalScrollIndicator>
+          {tab === 'TRAILS' && <TrailBook rpg={rpg} accent={accent} onClaim={onClaim} onCraft={onCraft} />}
+          {tab === 'JOURNAL' && <StoryJournal rpg={rpg} />}
           {tab === 'TEAM' && rpg.roster.map((c: Companion) => {
             const inParty = rpg.party.includes(c.uid), max = maxHpOf(c.speciesId, c.level);
             return (

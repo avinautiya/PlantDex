@@ -573,3 +573,26 @@ test('chapter 1: checkpoint fence, barn door, ledges and trainer sight', () => {
   assert.equal(spotter(MAPS.barn, 7, 7, none, show, () => false)?.id, 'barn-grunt-0');
   assert.equal(spotter(MAPS.barn, 2, 9, none, show, () => false), undefined);
 });
+
+test('story choices: water rewards are exclusive, Bram helps once, and the objective skips beaten crew', () => {
+  const base = chooseStarter(newRpg(), 'bluebonnet');
+  const atValve = { ...base, flags: { 'tr:barn-foreman': true as const } };
+  const beds = play(SCENES.pump, atValve, 0).s;
+  const supplies = play(SCENES.pump, atValve, 1).s;
+  assert.ok(beds.flags.seedlings_watered && !beds.flags.water_supplies);
+  assert.equal(beds.seeds, base.seeds + 3);
+  assert.ok(supplies.flags.water_supplies && !supplies.flags.seedlings_watered);
+  assert.equal(supplies.items.nectar, 2);
+  assert.deepEqual(play(SCENES.pump, beds).s, beds, 'valve cannot pay out twice');
+
+  const vault = { ...base, flags: { rival_turned: true as const, vault_open: true as const } };
+  assert.ok(evalCond(MAPS.vault.entities.find((e) => e.id === 'bram_vault')!.visible, vault));
+  const helped = play(SCENES.bram_vault, vault, 1).s;
+  assert.ok(helped.flags.bram_helps);
+  assert.equal(helped.items.nectar, 3);
+  assert.deepEqual(play(SCENES.bram_vault, helped).s, helped, 'Bram gifts supplies once');
+  const goal = mainTarget({ ...base, flags: { prologue_done: true, 'tr:prairie-grunt-0': true } });
+  const second = MAPS.prairie.entities.find((e) => e.id === 'prairie-grunt-1')!;
+  assert.equal(goal?.x, second.x);
+  assert.equal(goal?.y, second.y);
+});

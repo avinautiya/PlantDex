@@ -9,7 +9,11 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.plantdex.mobile"
+      "bundleIdentifier": "com.plantdex.mobile",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +23,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.plantdex.mobile"
+      "package": "com.plantdex.mobile",
+      "versionCode": 1
     },
     "plugins": [
       "expo-router",
@@ -37,7 +42,8 @@
           "cameraPermission": "PlantDex uses the camera so you can photograph the plants you log. Photos stay on your phone.",
           "photosPermission": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "web": {
       "bundler": "metro",

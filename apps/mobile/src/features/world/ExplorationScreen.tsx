@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { PixelBar } from '../../components/PixelBar';
 import { PixelBox } from '../../components/PixelBox';
 import { PixelIcon, type IconName } from '../../components/PixelIcon';
@@ -137,6 +138,24 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
   const [avatarId, setAvatarId] = useState<AvatarId>('fox');
   const [activeNav, setActiveNav] = useState('MAP');
   const [mode, setMode] = useState<'field' | 'adventure'>('field');
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void loadText('plantdex.preferences.v1').then((text) => {
+      if (!active) return;
+      try {
+        const saved = text ? JSON.parse(text) as { avatar?: string; mode?: string } : null;
+        const avatar = AVATARS.find((a) => a.id === saved?.avatar);
+        if (avatar) setAvatarId(avatar.id);
+        if (saved?.mode === 'adventure' || saved?.mode === 'field') setMode(saved.mode);
+      } catch { /* Keep defaults if a local preference file is damaged. */ }
+      setPreferencesReady(true);
+    });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (preferencesReady) void saveText('plantdex.preferences.v1', JSON.stringify({ avatar: avatarId, mode }));
+  }, [avatarId, mode, preferencesReady]);
   const { leaderboard, lifetimeXp, addWalk } = useGame();
   const { wind, selected: spot, select: selectSpot } = useNearby();
   // the guide: opens by itself on a first visit, and any time from the ? button
@@ -255,6 +274,19 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
   }
 
   // ---------------------------------------------------------------- phone and tablet: one column over the map
+  if (activeNav === 'MAP' && mode === 'adventure') {
+    return <SafeAreaView style={styles.storyScreen}>
+      <View style={styles.storyBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Return to real world" onPress={() => setMode('field')} style={styles.storyBack}>
+          <PixelIcon name="map" size={20} color={px.cream} /><Text style={styles.storyBackText}>FIELD</Text>
+        </Pressable>
+        <Text style={styles.storyTitle}>THE LAST SEED</Text>
+        <HelpButton onPress={() => setHelp('open')} />
+      </View>
+      <AdventureScreen accent={accent} avatarId={avatarId} />
+      {helpOverlay}
+    </SafeAreaView>;
+  }
   return <View style={styles.screen}>
     <MapWorld motion={motion} />
     {fieldMode && <WindLayer fromDeg={wind.fromDeg} strength={windStrength(wind.kmh)} />}
@@ -266,7 +298,6 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
       <View style={styles.toastSlot} pointerEvents="box-none"><Toast /></View>
       <View style={styles.middle} pointerEvents="box-none">
         {activeNav === 'MAP' && modeRow}
-        {activeNav === 'MAP' && mode === 'adventure' && <AdventureScreen accent={accent} avatarId={avatarId} />}
         {tabContent}
       </View>
       <View>
@@ -301,6 +332,11 @@ function AdventureSide({ accent }: { accent: string }) {
 }
 
 const styles = StyleSheet.create({
+  storyScreen: { flex: 1, backgroundColor: '#1F3A2B' },
+  storyBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 4, minHeight: 48 },
+  storyBack: { flexDirection: 'row', gap: 6, alignItems: 'center', minHeight: 44, paddingRight: 12 },
+  storyBackText: { fontFamily: pixelFont, fontSize: 14, color: px.cream },
+  storyTitle: { fontFamily: pixelFont, fontSize: 18, color: px.cream },
   wideRoot: { flex: 1, flexDirection: 'row', backgroundColor: '#1F3A2B' },
   side: { backgroundColor: '#1F3A2B', paddingHorizontal: 12, paddingBottom: 8, borderRightWidth: 4, borderRightColor: '#0F1D15' },
   sideMiddle: { flex: 1, minHeight: 0 }, stage: { flex: 1, overflow: 'hidden', position: 'relative', backgroundColor: '#9ED66B' },

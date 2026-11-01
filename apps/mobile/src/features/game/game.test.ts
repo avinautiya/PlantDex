@@ -193,6 +193,13 @@ test('field save: keeps good records, drops junk and unknown species', () => {
   assert.equal(s.privacy, false);
 });
 
+test('field save: legacy sample observations never become real field evidence', () => {
+  const known = new Set(['liveoak']);
+  const row = { speciesId: 'liveoak', cellId: 'cell', at: 123, points: 10 };
+  const save = sanitizeField({ v: 1, sightings: [{ ...row, id: 'seed-0' }, { ...row, id: 'player-log-1' }] }, known);
+  assert.deepEqual(save?.sightings.map((x) => x.id), ['player-log-1']);
+});
+
 test('field save: notebook, chest and level claims are validated', () => {
   const s = sanitizeField({
     v: 1,

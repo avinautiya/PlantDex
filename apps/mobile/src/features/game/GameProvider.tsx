@@ -122,17 +122,16 @@ type Game = {
 };
 
 const WEEK = 7 * 86_400_000;
-const HOUR = 3_600_000;
 const BY_ID: Record<string, Species> = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
 const KNOWN = new Set(SPECIES.map((s) => s.id));
-const SEED_LOG: [string, number][] = [['liveoak', 70], ['dandelion', 50], ['bermuda', 49], ['crapemyrtle', 30], ['firewheel', 8]];
 
 const Ctx = createContext<Game | null>(null);
 
 function initial(originId: string): State {
-  const t0 = Date.now();
-  const sightings: Sighting[] = SEED_LOG.map(([id, hoursAgo], i) => ({ id: `seed-${i}`, status: 'confirmed' as const, speciesId: id, cellId: originId, at: t0 - hoursAgo * HOUR, points: sightingPoints(BY_ID[id], true), first: true, newCell: false }));
-  return { sightings, bonuses: [], claimed: [], territory: seedTerritory(gridCells(originId)), rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0, walk: { day: '', meters: 0, paid: 0 }, notebook: [], chest: { last: null, day: 1 }, levelClaims: [] };
+  const territory = seedTerritory(gridCells(originId));
+  // Rivals are game characters. The real player's record starts with their own work.
+  for (const influence of Object.values(territory)) delete influence[ME];
+  return { sightings: [], bonuses: [], claimed: [], territory, rivalScores: Object.fromEntries(RIVALS.map((r) => [r.id, r.weekly])), selectedId: null, feed: [], toast: null, seq: 1, votes: {}, privacy: true, rivalLogs: 0, walk: { day: '', meters: 0, paid: 0 }, notebook: [], chest: { last: null, day: 1 }, levelClaims: [] };
 }
 
 export function GameProvider({ originId, liveLocation, children }: { originId: string; liveLocation: boolean; children: ReactNode }) {

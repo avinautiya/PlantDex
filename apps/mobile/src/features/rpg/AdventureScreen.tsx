@@ -45,7 +45,7 @@ const SEARCHABLE: Record<string, string> = { B: 'bush', Y: 'hay bale', L: 'log' 
 const objective = (s: RpgState) => QUESTS.vault.objectives.find((o) => evalCond(o.when, s))?.text ?? '';
 
 export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }: { accent: string; avatarId: AvatarId; scale?: number; controls?: boolean }) {
-  const { rpg, setRpg } = useGame();
+  const { rpg, rpgReady, setRpg } = useGame();
   const [stageHeight, setStageHeight] = useState(700);
   const [hudHeight, setHudHeight] = useState(100);
   const controlSize = stageHeight < 540 ? 44 : 48;
@@ -369,6 +369,7 @@ export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }
     }
   };
   const tick = () => {
+    if (!rpgReady) return;
     const u = uiRef.current, p = posRef.current, base = MAPS[p.map];
     if (u.k !== 'explore' || base.indoor) return;
     // people stroll around near their spot
@@ -413,21 +414,24 @@ export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }
   useEffect(() => {
     api.current = { ...api.current, move, interact } as never;
   });
-  const onMove = useCallback((d: Dir) => (api.current.move as (d: Dir) => void)(d), []);
-  const onAct = useCallback(() => (api.current.interact as () => void)(), []);
-  const onMenu = useCallback(() => { const u = uiRef.current; if (u.k === 'explore') setUi({ k: 'menu', tab: 'TEAM' }); else if (u.k === 'menu') setUi({ k: 'explore' }); }, [setUi]);
+  const onMove = useCallback((d: Dir) => { if (rpgReady) (api.current.move as (d: Dir) => void)(d); }, [rpgReady]);
+  const onAct = useCallback(() => { if (rpgReady) (api.current.interact as () => void)(); }, [rpgReady]);
+  const onMenu = useCallback(() => { if (!rpgReady) return; const u = uiRef.current; if (u.k === 'explore') setUi({ k: 'menu', tab: 'TEAM' }); else if (u.k === 'menu') setUi({ k: 'explore' }); }, [rpgReady, setUi]);
   useKeyboard({ move: onMove, act: onAct, menu: onMenu });
 
   useEffect(() => {
-    if (synced.current) return;
+    if (!rpgReady || synced.current) return;
     if (rpg.started) {
       synced.current = true; endShown.current = rpg.finished;
+      // Async save hydration is an external subscription; reconcile its UI once.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setUi({ k: 'explore' });
       const p = rpg.pos; teleport(p.map, p.x, p.y, p.dir);
       if (!rpg.flags.prologue_done) startScript(PROLOGUE);
     }
     else if (uiRef.current.k === 'explore') setUi({ k: 'starter' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rpg.started, rpg.pos]);
+  }, [rpgReady, rpg.started, rpg.pos]);
 
   useEffect(() => {
     if (ui.k !== 'title') return;
@@ -437,6 +441,9 @@ export function AdventureScreen({ accent, avatarId, scale = 1, controls = true }
   }, [ui]);
 
   // ------------------------------------------------------------ render
+  // Every hook remains above this branch. An empty initial context is not a new
+  // game until AsyncStorage has finished loading, so it must never show a starter.
+  if (!rpgReady) return <View style={[styles.root, { alignItems: 'center', justifyContent: 'center' }]}><Text style={styles.hudSub}>Loading your save...</Text></View>;
   const map = withNpcs(MAPS[view.map], npcPos);
   const show = (c?: Parameters<typeof evalCond>[0]) => evalCond(c, rpg);
   const alive = rpg.party.filter((u) => (rpg.roster.find((c) => c.uid === u)?.hp ?? 0) > 0).length;

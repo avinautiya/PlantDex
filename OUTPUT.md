@@ -22,6 +22,10 @@ Read this file first. Older session details are archived in `docs/HANDOFF_HISTOR
 - Phone Adventure now has a dedicated full play screen with a compact FIELD/back bar, safe-area handling, adaptive 44–48px D-pad cells, measured HUD/camera spacing, and readable wrapping menu tabs.
 - Single taps and held movement work; movement stops on release, blur/background, disable, and unmount. Menus and combat are scrollable.
 - Avatar and chosen mode persist locally.
+- Native cold launch always enters offline Story, restoring saved avatar/progress. Location starts only after manually choosing Field. Web still restores the chosen mode.
+- Startup waits for RPG save hydration before offering a starter, preventing existing progress from being overwritten.
+- H3 4.5.0 startup is patched for React Native’s UTF-8-only TextDecoder in both normal and browser-mapped distributions. `postinstall` reapplies the versioned patch; regression tests exercise all four entry files.
+- `npm run ios:standalone` builds the bundled Release app without Metro. `plugins/withStandaloneIos.cjs` makes the generated Xcode Run action use Release too; `npm run ios` remains the Debug/Fast Refresh workflow.
 - New profiles no longer inherit fake confirmed plant sightings or player territory. Legacy sample sightings are removed during save loading; real observations remain.
 - Native backup restore uses the system document picker; export shares an actual JSON/CSV file. Browser saves can transfer to the installed phone app through Profile.
 - SDK 57 dependency patches aligned; production EAS profiles, build numbers, and Play AAB output configured.
@@ -61,7 +65,9 @@ npx expo export --platform ios --platform android
 # Native:
 npx expo prebuild --platform ios
 open ios/PlantDex.xcworkspace
-npm start -- --dev-client
+npm run ios:standalone
+# Fast Refresh development instead:
+npm run ios
 ```
 
 Do not use `CI=1` for visual development; it disables live watching. Use the Expo SDK 57 docs before changing Expo APIs.
@@ -69,9 +75,10 @@ Do not use `CI=1` for visual development; it disables live watching. Use the Exp
 ## Native / release status
 
 - CocoaPods installed successfully in the Developer checkout; workspace opened in Xcode.
-- Native iOS arm64 Simulator build **succeeded** with Xcode 26.3. Build log `/private/tmp/plantdex-verify-xcode.log`; Simulator bundle `/private/tmp/plantdex-local-derived/Build/Products/Debug-iphonesimulator/PlantDex.app`.
+- Standalone iOS arm64 Simulator Release build **succeeded** with Xcode 26.3. Build log `/private/tmp/plantdex-release-xcode.log`; bundled app `/private/tmp/plantdex-release-derived/Build/Products/Release-iphonesimulator/PlantDex.app` (temporary output). JS-only startup fixes were re-exported and compiled into that binary with Hermes.
+- Native XCTest UI smoke **passed** on Avi's Phone, iOS 18.5, with Metro stopped: actual Home Screen icon tap, native UI with zero WebViews, starter/prologue, all four walking controls, a verified one-tile objective-distance change, Trails/Journal, and companion/progress retention after terminate/relaunch. Runner: `apps/mobile/native-tests`; results `/private/tmp/plantdex-ui-smoke-results-fixed.xcresult`; log `/private/tmp/plantdex-ui-smoke-fixed.log`.
 - Both iOS and Android JavaScript bundles compile. Native compilation status is recorded in `docs/NATIVE_RELEASE.md`.
-- Typecheck, lint, and all 80 tests pass. Phone-size visual checks covered the introduction, walking taps, menus, and a completed battle.
+- Typecheck, lint, and all 86 tests pass, including the four native H3 import variants and the generated Xcode Run scheme.
 - `.env` currently contains a placeholder public Mapbox token. Supply a real `EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN` locally and in production build configuration for native field maps. Offline Adventure works independently.
 - Android SDK/JDK 17 available; NDK 27.1.12297006 installed during validation. Full APK/AAB validation is not yet complete.
 - Owner still needs Apple/Expo project association, signing, real-device QA, store assets/privacy disclosures, and TestFlight review. No store submission made.
@@ -79,7 +86,7 @@ Do not use `CI=1` for visual development; it disables live watching. Use the Exp
 
 ## Remaining work
 
-1. Finish native binary verification and real-device QA; do not equate browser checks with native validation.
+1. Test a signed physical-iPhone build, native field maps with a real token, permissions, and backup transfer before TestFlight; Simulator story gameplay is verified.
 2. Playtest the four new side chains for pacing, clarity, and balance with real users.
 3. Add sound, more unique NPC art, and richer world reactions if the playtests support them.
 4. Review factual plant information and simulation disclosures before store release.

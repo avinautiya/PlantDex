@@ -71,6 +71,8 @@ type Game = {
   liveLocation: boolean;
   /** Adventure (offline RPG) state. */
   rpg: RpgState;
+  /** True only after the saved Adventure has been read (or no save was found). */
+  rpgReady: boolean;
   setRpg: (update: (s: RpgState) => RpgState) => void;
   sketched: ReadonlySet<string>;
   journal: Sighting[];
@@ -434,7 +436,7 @@ export function GameProvider({ originId, liveLocation, children }: { originId: s
   const selectedCellId = state.selectedId && cells.some((c) => c.id === state.selectedId) ? state.selectedId : originId;
   const value: Game = {
     originId, selectedCellId, selectCell: (id) => commit({ ...ref.current, selectedId: id }),
-    entries, loggedCount: Object.keys(entries).length, total: SPECIES.length, logSighting, submitObservation, simulateScan, liveLocation, rpg, setRpg: setRpgState, sketched, journal, resolveDispute,
+    entries, loggedCount: Object.keys(entries).length, total: SPECIES.length, logSighting, submitObservation, simulateScan, liveLocation, rpg, rpgReady, setRpg: setRpgState, sketched, journal, resolveDispute,
     verifyItems, castVote, verifiedCount: voteList.length, accuracy, streak, badges, privacy: state.privacy, setPrivacy: (on) => commit({ ...ref.current, privacy: on }), exportCsv,
     community: { total: 612 + state.rivalLogs + state.sightings.length, goal: 1000 },
     territory: state.territory, held, myScore, leaderboard, quests, questCells, claimQuest,

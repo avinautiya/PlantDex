@@ -27,6 +27,7 @@
       "versionCode": 1
     },
     "plugins": [
+      "./plugins/withStandaloneIos.cjs",
       "expo-router",
       [
         "expo-location",

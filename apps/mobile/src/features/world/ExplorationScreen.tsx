@@ -30,6 +30,8 @@ import { MapWorld } from './MapWorld';
 import { AVATARS, type AvatarId, PlayerAvatar } from './PlayerAvatar';
 import { usePlayerMotion } from './usePlayerMotion';
 
+type GameMode = 'field' | 'adventure';
+
 const navItems: { label: string; icon: IconName }[] = [
   { label: 'MAP', icon: 'map' }, { label: 'DEX', icon: 'dex' }, { label: 'SCAN', icon: 'scan' }, { label: 'QUESTS', icon: 'quests' }, { label: 'PROFILE', icon: 'profile' },
 ];
@@ -47,9 +49,31 @@ function Toast() {
 
 /** Owns the game store: the player's H3 cell decides which neighbourhood the territory model covers. */
 export function ExplorationScreen() {
-  const motion = usePlayerMotion();
+  const [avatarId, setAvatarId] = useState<AvatarId>('fox');
+  // The installed app opens into the bundled, offline story. Real-world exploration
+  // starts only when the player explicitly chooses FIELD during this session.
+  const [mode, setMode] = useState<GameMode>(Platform.OS === 'web' ? 'field' : 'adventure');
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void loadText('plantdex.preferences.v1').then((text) => {
+      if (!active) return;
+      try {
+        const saved = text ? JSON.parse(text) as { avatar?: string; mode?: string } : null;
+        const avatar = AVATARS.find((a) => a.id === saved?.avatar);
+        if (avatar) setAvatarId(avatar.id);
+        if (Platform.OS === 'web' && (saved?.mode === 'adventure' || saved?.mode === 'field')) setMode(saved.mode);
+      } catch { /* Keep defaults if a local preference file is damaged. */ }
+      setPreferencesReady(true);
+    });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (preferencesReady) void saveText('plantdex.preferences.v1', JSON.stringify({ avatar: avatarId, mode }));
+  }, [avatarId, mode, preferencesReady]);
+  const motion = usePlayerMotion(Platform.OS === 'web' || (preferencesReady && mode === 'field'));
   const originId = latLngToCell(motion.coordinate[1], motion.coordinate[0], H3_RES);
-  return <GameProvider originId={originId} liveLocation={motion.isLive}><NearbyProvider coordinate={motion.coordinate} live={motion.isLive}><Screen motion={motion} /></NearbyProvider></GameProvider>;
+  return <GameProvider originId={originId} liveLocation={motion.isLive}><NearbyProvider coordinate={motion.coordinate} live={motion.isLive}><Screen motion={motion} mode={mode} setMode={setMode} avatarId={avatarId} setAvatarId={setAvatarId} /></NearbyProvider></GameProvider>;
 }
 
 /** Compass arrow: `deg` is a bearing (0 = north). Rotated on a View because SVG transforms are unreliable on web. */
@@ -134,33 +158,25 @@ function FieldCard({ accent, onQuests, onDex, onRewards }: { accent: string; onQ
   </PixelBox>;
 }
 
-function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
-  const [avatarId, setAvatarId] = useState<AvatarId>('fox');
+function Screen({ motion, mode, setMode, avatarId, setAvatarId }: {
+  motion: ReturnType<typeof usePlayerMotion>;
+  mode: GameMode;
+  setMode: (mode: GameMode | ((current: GameMode) => GameMode)) => void;
+  avatarId: AvatarId;
+  setAvatarId: (avatar: AvatarId) => void;
+}) {
   const [activeNav, setActiveNav] = useState('MAP');
-  const [mode, setMode] = useState<'field' | 'adventure'>('field');
-  const [preferencesReady, setPreferencesReady] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void loadText('plantdex.preferences.v1').then((text) => {
-      if (!active) return;
-      try {
-        const saved = text ? JSON.parse(text) as { avatar?: string; mode?: string } : null;
-        const avatar = AVATARS.find((a) => a.id === saved?.avatar);
-        if (avatar) setAvatarId(avatar.id);
-        if (saved?.mode === 'adventure' || saved?.mode === 'field') setMode(saved.mode);
-      } catch { /* Keep defaults if a local preference file is damaged. */ }
-      setPreferencesReady(true);
-    });
-    return () => { active = false; };
-  }, []);
-  useEffect(() => {
-    if (preferencesReady) void saveText('plantdex.preferences.v1', JSON.stringify({ avatar: avatarId, mode }));
-  }, [avatarId, mode, preferencesReady]);
   const { leaderboard, lifetimeXp, addWalk } = useGame();
   const { wind, selected: spot, select: selectSpot } = useNearby();
-  // the guide: opens by itself on a first visit, and any time from the ? button
+  // Web keeps its first-visit guide. The installed game opens directly into play;
+  // the guide is still available from the ? button at any time.
   const [help, setHelp] = useState<null | 'first' | 'open'>(null);
-  useEffect(() => { void loadText('plantdex.help.v1').then((t) => { if (!t) setHelp('first'); }); }, []);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    let active = true;
+    void loadText('plantdex.help.v1').then((t) => { if (active && !t) setHelp('first'); });
+    return () => { active = false; };
+  }, []);
   const closeHelp = () => { setHelp(null); void saveText('plantdex.help.v1', '1'); };
   const goHelp = (d: Destination) => { setActiveNav(d.nav); if (d.mode) setMode(d.mode); closeHelp(); };
   const lv = fieldLevel(lifetimeXp);
@@ -177,7 +193,7 @@ function Screen({ motion }: { motion: ReturnType<typeof usePlayerMotion> }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [setMode]);
   // count real walking: speed-filtered steps, flushed every ~25 m so the store is not hammered every frame
   const walkRef = useRef<{ at: [number, number]; t: number; pending: number } | null>(null);
   useEffect(() => {

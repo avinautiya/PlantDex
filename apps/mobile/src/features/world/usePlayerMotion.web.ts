@@ -16,21 +16,21 @@ const demo: PlayerMotion = { coordinate: pin ?? FALLBACK, heading: 18, speed: 0.
  * Web: follow the real device location through the browser (it asks the player first). Foreground only,
  * nothing stored. Without permission it falls back to a demo walk so the screen still works.
  */
-export function usePlayerMotion() {
+export function usePlayerMotion(enabled = true) {
   const [motion, setMotion] = useState(demo);
   useEffect(() => {
-    if (pin || typeof navigator === 'undefined' || !navigator.geolocation) return;
+    if (!enabled || pin || typeof navigator === 'undefined' || !navigator.geolocation) return;
     const id = navigator.geolocation.watchPosition(
       (p) => setMotion({ coordinate: [p.coords.longitude, p.coords.latitude], heading: p.coords.heading ?? 0, speed: Math.max(0, p.coords.speed ?? 0), isLive: true }),
       () => { /* declined or unavailable: keep the demo */ },
       { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 },
     );
     return () => navigator.geolocation.clearWatch(id);
-  }, []);
+  }, [enabled]);
   useEffect(() => {
-    if (motion.isLive) return;
+    if (!enabled || motion.isLive) return;
     const timer = setInterval(() => setMotion((current) => (current.isLive ? current : { ...current, heading: (current.heading + 7) % 360, speed: 0.35 + Math.abs(Math.sin(Date.now() / 1300)) * 0.85 })), 950);
     return () => clearInterval(timer);
-  }, [motion.isLive]);
-  return motion;
+  }, [enabled, motion.isLive]);
+  return enabled ? motion : { ...motion, speed: 0, isLive: false };
 }
